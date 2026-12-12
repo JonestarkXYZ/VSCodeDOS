@@ -1,8 +1,0 @@
-PLAYSB.C
-sampleRate=16000
-sampleStep=74
-sampleRemainderStep=9182
-config=C:\TURBOC3\SNDHZ.CFG
-rawPath=SOUND.RAW
-rawBytes=578874
-expectedSeconds=36

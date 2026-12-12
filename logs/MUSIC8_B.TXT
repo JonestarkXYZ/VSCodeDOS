@@ -1,7 +1,0 @@
-Turbo C++ Version 3.00 Copyright (c) 1992 Borland International
-c:\projects\sonido\musica8\music8.c:
-Warning c:\projects\sonido\musica8\music8.c 1433: Condition is always true in function catchUpLateSamples
-Warning c:\projects\sonido\musica8\music8.c 1438: Unreachable code in function catchUpLateSamples
-Turbo Link  Version 5.0 Copyright (c) 1992 Borland International
-
-	Available memory 3998016

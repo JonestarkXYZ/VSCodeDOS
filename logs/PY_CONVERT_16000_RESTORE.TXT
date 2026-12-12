@@ -1,8 +1,0 @@
-Conversion completada.
-Variable rate usada por Python: 16000 Hz
-RAW para PLAYSB.C: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.RAW
-WAV de revision: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.WAV
-Datos: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.TXT
-Copia lista para DOSBox: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.RAW
-Hz sincronizados en: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SNDHZ.CFG
-Metadata para PLAYSB.C: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.TXT

@@ -1,4 +1,0 @@
-SELHZ.C
-selectedIndex=1
-selectedRate=11025
-config=C:\TURBOC3\SNDHZ.CFG

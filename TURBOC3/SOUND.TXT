@@ -1,9 +1,0 @@
-Audio convertido para DOSBox + Sound Blaster
-
-Fuente: /home/jonathan/Documentos/MyProjects/FL Studio/Proyectos/trap raro.mp3
-Backend: ffmpeg
-Formato RAW: unsigned 8-bit, mono, 16000 Hz
-Duracion aproximada: 36.18 s
-RAW: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.RAW
-WAV de revision: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.WAV
-Copia para DOSBox: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.RAW
