@@ -8,7 +8,7 @@
     {
       "origen": "projects/FSSELECT/FSSEL.C",
       "contrato": "modo_pantalla",
-      "destino": "Guarda configuración y marca en C:/TURBOC3; la elección determina -fullscreen del programa"
+      "destino": "Guarda config/FULLSCR.CFG y marca TURBOC3/BUILD/FSSEL.OK; la elección determina -fullscreen del programa"
     },
     {
       "origen": "tools/setup_turboc3.py",
@@ -21,13 +21,143 @@
       "destino": "No versionados e ignorados concretos decididos por Git"
     },
     {
+      "origen": "tools/release.py",
+      "contrato": "publicacion",
+      "destino": "Copia, ZIP y manifiesto de fuentes; ningún remoto ni publicación en red"
+    },
+    {
       "origen": "tools/RUN.BAT",
-      "contrato": "fuente_activo",
+      "contrato": "compilacion_dos",
       "destino": "TCC compila ACTIVE, DOSDATE, enlaza GRAPHICS.LIB y escribe ejecutable/log/marca"
+    },
+    {
+      "origen": "src/main.c",
+      "destino": "Ejemplo elegido explícitamente: BGI local, models/model1.txt a model5.txt y espera de tecla final; no es un destino obligatorio del lanzador"
     },
     {
       "origen": "tools/project_map.py",
       "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"
+    }
+  ],
+  "flujo_ejecucion": [
+    {
+      "orden": 1,
+      "archivos": [
+        ".vscode/tasks.json"
+      ],
+      "accion": "Ctrl+Shift+B pasa el archivo activo guardado mediante ${file} a la entrada del sistema",
+      "referencia": "Tarea de build predeterminada"
+    },
+    {
+      "orden": 2,
+      "archivos": [
+        "tools/windows/build.py",
+        "tools/linux/build.py",
+        "tools/build.py"
+      ],
+      "accion": "Windows usa py -3; Linux usa python3; runpy delega en el main compartido",
+      "referencia": "runpy.run_path y main"
+    },
+    {
+      "orden": 3,
+      "archivos": [
+        "tools/build.py",
+        "config/settings.ini"
+      ],
+      "accion": "Leer INI y preparar preferencia local; localizar DOSBox; validar fuente/toolchain; copiar RUN.BAT y ACTIVE; borrar RESULT anterior",
+      "referencia": "load_settings, prepare_config, find_dosbox y prepare_source"
+    },
+    {
+      "orden": 4,
+      "archivos": [
+        "tools/build.py",
+        "projects/FSSELECT/FSSEL.C"
+      ],
+      "accion": "Si selector_enabled está activo, generar FSSEL.EXE solo si falta o cambió y abrirlo; si no, leer último modo de config sin ventana auxiliar",
+      "referencia": "main, ensure_selector y saved_screen"
+    },
+    {
+      "orden": 5,
+      "archivos": [
+        "projects/FSSELECT/FSSEL.C",
+        "tools/build.py"
+      ],
+      "condicion": "Selector activado",
+      "accion": "Leer último modo; dibujar marco una vez; Enter o plazo del INI guarda config/FULLSCR.CFG y FSSEL.OK",
+      "referencia": "FSSEL main, draw_options, draw_status y select_screen",
+      "fallo": "Escape o cerrar sin marca nueva cancela antes de compilar el fuente activo"
+    },
+    {
+      "orden": 6,
+      "archivos": [
+        "tools/build.py",
+        "tools/RUN.BAT"
+      ],
+      "accion": "Abrir sesión con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extensión",
+      "referencia": "build_command y subprocess.run"
+    },
+    {
+      "orden": 7,
+      "archivos": [
+        "tools/RUN.BAT",
+        "tools/DOSDATE.C"
+      ],
+      "accion": "Limpiar EXE/OBJ actuales, preparar fecha si se puede y compilar ACTIVE con includes de toolchain, projects/3D y D:, enlazando GRAPHICS.LIB",
+      "referencia": "TCC.EXE y bloque de fecha de RUN.BAT",
+      "fallo": "Error de TCC o ausencia de EXE impide ejecución y no produce marca OK"
+    },
+    {
+      "orden": 8,
+      "archivos": [
+        "tools/RUN.BAT"
+      ],
+      "accion": "Crear RESULT.TXT=OK y ejecutar ACTIVE.EXE desde C:/TURBOC3; CHECK salta la ejecución",
+      "referencia": "Marca de resultado, CD y llamada al EXE"
+    },
+    {
+      "orden": 9,
+      "archivos": [
+        "src/main.c"
+      ],
+      "condicion": "Solo si este es el fuente activo",
+      "accion": "Inicializar BGI, cargar y dibujar cinco modelos, esperar tecla y cerrar gráficos",
+      "referencia": "main, loadModel y drawModel"
+    },
+    {
+      "orden": 10,
+      "archivos": [
+        "tools/RUN.BAT",
+        "tools/build.py"
+      ],
+      "accion": "Añadir OUTPUT a LOG dentro de logs, cerrar DOSBox y comprobar RESULT; stdout/stderr también en logs por run_dosbox",
+      "referencia": "Etiqueta END, run_dosbox y main",
+      "limite": "La marca confirma compilación; no demuestra finalización correcta del programa C si se cerró DOSBox antes"
+    }
+  ],
+  "variantes": [
+    {
+      "opcion": "--prepare-only",
+      "efecto": "Prepara BAT y fuente y termina; no busca ni abre DOSBox"
+    },
+    {
+      "opcion": "--compile-only",
+      "efecto": "Omite selector y ejecuta RUN.BAT con CHECK; compila sin ejecutar el programa"
+    },
+    {
+      "opcion": "--fullscreen / --windowed",
+      "efecto": "Opciones mutuamente excluyentes; omiten selector y fijan el modo sin cambiar FULLSCR.CFG"
+    },
+    {
+      "opcion": "--dosbox / DOSBOX",
+      "efecto": "Elegir ejecutable antes de PATH y rutas habituales de Windows"
+    },
+    {
+      "opcion": "config/settings.ini",
+      "efecto": "Desactivar selector, ajustar plazo y ruta DOSBox; config/FULLSCR.CFG conserva el modo local"
+    },
+    {
+      "opcion": "tools/build-windows.bat / tools/build-linux.sh",
+      "efecto": "Entradas anteriores delegan en las nuevas por sistema"
     }
   ]
 }

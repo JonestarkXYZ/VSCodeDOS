@@ -26,6 +26,7 @@ def load_tool(name):
 builder = load_tool("build")
 installer = load_tool("setup_turboc3")
 project_map = load_tool("project_map")
+release = load_tool("release")
 
 
 def fake_toolchain(root):
@@ -70,6 +71,49 @@ class ToolsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builder.prepare_source(invalid, self.root)
 
+    def test_config_migrates_mode_and_loads_selector_options(self):
+        legacy = self.root / "TURBOC3/FULLSCR.CFG"
+        legacy.parent.mkdir()
+        legacy.write_text("0\n", encoding="ascii")
+        self.assertFalse(builder.saved_screen(self.root))
+        self.assertTrue(legacy.exists())
+        (self.root / "config/settings.ini").write_text(
+            "[display]\nselector_enabled=false\ncountdown_seconds=8\n"
+            "[dosbox]\nexecutable=dosbox-custom\n", encoding="ascii")
+        settings = builder.load_settings(self.root)
+        self.assertFalse(settings["selector_enabled"])
+        self.assertEqual(settings["countdown_seconds"], 8)
+        self.assertEqual(settings["dosbox"], "dosbox-custom")
+        legacy.write_text("1\n", encoding="ascii")
+        self.assertFalse(builder.saved_screen(self.root))
+
+    def test_disabled_selector_reuses_saved_mode_and_captures_logs(self):
+        (self.root / "config").mkdir()
+        (self.root / "config/settings.ini").write_text("[display]\nselector_enabled=false\n")
+        (self.root / "config/FULLSCR.CFG").write_text("0\n")
+        staged = self.root / "TURBOC3/BUILD/ACTIVE.C"
+        staged.parent.mkdir(parents=True)
+
+        def execute(command, **kwargs):
+            self.assertNotIn("-fullscreen", command)
+            self.assertEqual(kwargs["cwd"], self.root / "logs")
+            kwargs["stdout"].write(b"stdout fixture\n")
+            kwargs["stderr"].write(b"stderr fixture\n")
+            (staged.parent / "RESULT.TXT").write_text("OK\n")
+
+        with (patch.object(builder, "PROJECT_ROOT", self.root),
+              patch.object(builder, "find_dosbox", return_value="dosbox"),
+              patch.object(builder, "prepare_source", return_value=staged),
+              patch.object(builder, "select_screen") as selector,
+              patch.object(builder.subprocess, "run", side_effect=execute),
+              patch.object(sys, "argv", ["build.py", "src/main.c"])):
+            self.assertEqual(builder.main(), 0)
+            selector.assert_not_called()
+        self.assertIn(b"stdout fixture", (self.root / "logs/stdout.txt").read_bytes())
+        self.assertIn(b"stderr fixture", (self.root / "logs/stderr.txt").read_bytes())
+        self.assertFalse((self.root / "stdout.txt").exists())
+        self.assertFalse((self.root / "stderr.txt").exists())
+
     def test_selector_builds_once_and_reuses_cached_executable(self):
         source = self.root / "projects/FSSELECT/FSSEL.C"
         source.parent.mkdir(parents=True)
@@ -98,14 +142,15 @@ class ToolsTests(unittest.TestCase):
         build = self.root / "TURBOC3/BUILD"
         build.mkdir(parents=True)
         (build / "FSSEL.EXE").write_bytes(b"cached fixture")
-        config = self.root / "TURBOC3/FULLSCR.CFG"
+        config = self.root / "config/FULLSCR.CFG"
+        config.parent.mkdir(exist_ok=True)
         marker = build / "FSSEL.OK"
         with patch.object(builder, "PROJECT_ROOT", self.root):
             for choice in ("0", "1"):
                 marker.write_text("old")
 
                 def select(command, **kwargs):
-                    self.assertIn("C:\\TURBOC3\\BUILD\\FSSEL.EXE", command)
+                    self.assertIn("C:\\TURBOC3\\BUILD\\FSSEL.EXE 5", command)
                     self.assertFalse(marker.exists())
                     config.write_text(choice + "\n")
                     marker.write_text("OK\n")
@@ -122,7 +167,7 @@ class ToolsTests(unittest.TestCase):
         staged.parent.mkdir(parents=True)
         events = []
 
-        def select(executable):
+        def select(executable, countdown=5):
             events.append("select")
             return True
 
@@ -149,7 +194,8 @@ class ToolsTests(unittest.TestCase):
         folder = self.root / "TURBOC3/BUILD"
         folder.mkdir(parents=True)
         shutil.copy2(original, folder / "FSSEL.EXE")
-        config = self.root / "TURBOC3/FULLSCR.CFG"
+        config = self.root / "config/FULLSCR.CFG"
+        config.parent.mkdir(exist_ok=True)
         run = subprocess.run
 
         def run_with_timeout(*args, **kwargs):
@@ -172,7 +218,9 @@ class ToolsTests(unittest.TestCase):
         # Compilar el mismo fuente con teclado simulado y contadores conio.
         executable = builder.find_dosbox()
         (self.root / "TURBOC3/BUILD").mkdir(parents=True)
-        (self.root / "TURBOC3/FULLSCR.CFG").write_text("1\n", encoding="ascii")
+        (self.root / "config").mkdir(exist_ok=True)
+        (self.root / "logs").mkdir(exist_ok=True)
+        (self.root / "config/FULLSCR.CFG").write_text("1\n", encoding="ascii")
         shutil.copy2(ROOT / "projects/FSSELECT/FSSEL.C", self.root / "FSSEL.C")
         shutil.copy2(ROOT / "tests/fixtures/SELKEY.C", self.root / "SELKEY.C")
         command = [executable]
@@ -181,18 +229,18 @@ class ToolsTests(unittest.TestCase):
         commands = [f'mount c "{self.root}"', f'mount d "{ROOT}"',
                     "d:", "cd TURBOC3\\BIN",
                     "TCC.EXE -ID:\\TURBOC3\\INCLUDE -IC:\\ "
-                    "-LD:\\TURBOC3\\LIB -nC:\\ C:\\SELKEY.C > C:\\BUILD.TXT",
+                    "-LD:\\TURBOC3\\LIB -nC:\\ C:\\SELKEY.C > C:\\logs\\BUILD.TXT",
                     "C:\\SELKEY.EXE", "exit"]
         for value in commands:
             command.extend(["-c", value])
-        subprocess.run(command, cwd=ROOT, check=True, timeout=20)
-        report = self.root / "SELTEST.TXT"
-        log = (self.root / "BUILD.TXT").read_text(encoding="cp437")
+        subprocess.run(command, cwd=self.root / "logs", check=True, timeout=20)
+        report = self.root / "logs/SELTEST.TXT"
+        log = (self.root / "logs/BUILD.TXT").read_text(encoding="cp437")
         self.assertTrue(report.is_file(), log)
         # Inicial + dos cambios; repetir Arriba sobre la misma opción no repinta.
         self.assertEqual(report.read_text().strip(),
                          "result=0 clears=1 option_rows=6 keys=7")
-        self.assertEqual((self.root / "TURBOC3/FULLSCR.CFG").read_text().strip(), "1")
+        self.assertEqual((self.root / "config/FULLSCR.CFG").read_text().strip(), "1")
 
     def test_install_discovers_nested_toolchain_and_replaces(self):
         source = self.root / "package/WinRoot/TURBOC3"
@@ -307,6 +355,56 @@ class ToolsTests(unittest.TestCase):
         records = [json.loads(line) for line in bundle["archivos.jsonl"].splitlines()]
         self.assertEqual({row["ruta"]: row["id"] for row in records},
                          {"keep.txt": 7, "new.txt": 20})
+
+    @unittest.skipUnless(shutil.which("git"), "Requiere Git")
+    def test_public_export_excludes_toolchain_and_history_without_deleting(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        for name in ("README.md", "licenses/LICENSE", "licenses/THIRD_PARTY_NOTICES.md"):
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("**Versi\u00f3n: 1.0.0**\n" if name == "README.md" else "fixture\n", encoding="utf-8")
+        vendor = self.root / "TURBOC3/BIN/TCC.EXE"
+        vendor.parent.mkdir(parents=True)
+        vendor.write_bytes(b"MZ\0fixture")
+        (self.root / "config").mkdir()
+        (self.root / "config/settings.ini").write_text("[display]\nselector_enabled=true\n")
+        (self.root / "config/FULLSCR.CFG").write_text("0\n")
+        (self.root / ".gitignore").write_text("/config/FULLSCR.CFG\n")
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=Release Fixture",
+                        "-c", "user.email=release@example.invalid", "commit", "-qm", "fixture"], check=True)
+        public, excluded, issues = release.audit(self.root)
+        self.assertEqual(issues, [])
+        self.assertEqual(excluded, ["TURBOC3/BIN/TCC.EXE"])
+        self.assertIn("TURBOC3/BIN/TCC.EXE", release.history_exclusions(self.root))
+        destination = release.export_sources(self.root, public, "1.0.0")
+        self.assertTrue(vendor.is_file())
+        self.assertFalse((destination / ".git").exists())
+        self.assertFalse((destination / "TURBOC3").exists())
+        self.assertFalse((destination / "config/FULLSCR.CFG").exists())
+        self.assertTrue((destination / "config/settings.ini").is_file())
+        self.assertFalse((destination / "VERSION").exists())
+        self.assertEqual(release.read_version(destination), "1.0.0")
+        self.assertEqual(release.audit(destination)[1:], ([], []))
+        with zipfile.ZipFile(self.root / "dist/VSBOX-1.0.0.zip") as archive:
+            self.assertEqual(set(archive.namelist()), {"VSBOX-1.0.0/" + path for path in public})
+        manifest = json.loads((self.root / "dist/VSBOX-1.0.0-manifest.json").read_text())
+        self.assertEqual(manifest["version"], "1.0.0")
+        self.assertEqual(len(manifest["archivos"]), len(public))
+
+    def test_public_audit_flags_known_token_without_echoing_it(self):
+        for name in ("README.md", "licenses/LICENSE", "licenses/THIRD_PARTY_NOTICES.md"):
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("**Versi\u00f3n: 1.0.0**\n" if name == "README.md" else "fixture\n", encoding="utf-8")
+        token = "gh" + "p_" + "a" * 36
+        (self.root / "README.md").write_text("**Versi\u00f3n: 1.0.0**\ntoken=" + token, encoding="utf-8")
+        public, excluded, issues = release.audit(self.root)
+        self.assertEqual(issues, ["posible credencial: README.md:2"])
+        self.assertNotIn(token, "\n".join(issues))
+        self.assertTrue(release.blocked_path("nested/.env"))
+        with self.assertRaises(ValueError):
+            release.export_sources(self.root, public, "../invalid")
 
     @unittest.skipUnless(shutil.which("git"), "Requiere Git")
     def test_reset_refuses_apply_when_script_is_not_in_index(self):

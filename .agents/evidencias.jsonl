@@ -1,59 +1,79 @@
 {"origen": 3, "tipo": "c", "destino": 25, "archivo": ".vscode/tasks.json", "linea": 9, "motivo": "Tarea de proceso elige el lanzador según el sistema"}
 {"origen": 3, "tipo": "c", "destino": 30, "archivo": ".vscode/tasks.json", "linea": 16, "motivo": "Tarea de proceso elige el lanzador según el sistema"}
-{"origen": 5, "tipo": "d", "destino": 2, "archivo": "README.md", "linea": 134, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 4, "archivo": "README.md", "linea": 134, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 6, "archivo": "README.md", "linea": 134, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 7, "archivo": "README.md", "linea": 116, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 14, "archivo": "README.md", "linea": 120, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 15, "archivo": "README.md", "linea": 109, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 16, "archivo": "README.md", "linea": 51, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 17, "archivo": "README.md", "linea": 115, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 18, "archivo": "README.md", "linea": 120, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 19, "archivo": "README.md", "linea": 114, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 20, "archivo": "README.md", "linea": 114, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 21, "archivo": "README.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 22, "archivo": "README.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 23, "archivo": "README.md", "linea": 112, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 24, "archivo": "README.md", "linea": 109, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 25, "archivo": "README.md", "linea": 23, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 26, "archivo": "README.md", "linea": 23, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 27, "archivo": "README.md", "linea": 118, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 28, "archivo": "README.md", "linea": 98, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 29, "archivo": "README.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 30, "archivo": "README.md", "linea": 22, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 31, "archivo": "README.md", "linea": 22, "motivo": "Referencia documental a ruta existente"}
-{"origen": 5, "tipo": "d", "destino": 32, "archivo": "README.md", "linea": 56, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 2, "archivo": "README.md", "linea": 172, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 4, "archivo": "README.md", "linea": 172, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 6, "archivo": "README.md", "linea": 172, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 7, "archivo": "README.md", "linea": 139, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 14, "archivo": "README.md", "linea": 145, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 15, "archivo": "README.md", "linea": 132, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 16, "archivo": "README.md", "linea": 53, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 17, "archivo": "README.md", "linea": 138, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 18, "archivo": "README.md", "linea": 145, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 19, "archivo": "README.md", "linea": 137, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 20, "archivo": "README.md", "linea": 137, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 21, "archivo": "README.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 22, "archivo": "README.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 23, "archivo": "README.md", "linea": 135, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 24, "archivo": "README.md", "linea": 132, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 25, "archivo": "README.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 26, "archivo": "README.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 27, "archivo": "README.md", "linea": 143, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 28, "archivo": "README.md", "linea": 119, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 29, "archivo": "README.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 30, "archivo": "README.md", "linea": 24, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 31, "archivo": "README.md", "linea": 24, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 32, "archivo": "README.md", "linea": 58, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 36, "archivo": "README.md", "linea": 140, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 37, "archivo": "README.md", "linea": 141, "motivo": "Referencia documental a ruta existente"}
+{"origen": 5, "tipo": "d", "destino": 38, "archivo": "README.md", "linea": 56, "motivo": "Referencia documental a ruta existente"}
 {"origen": 7, "tipo": "d", "destino": 16, "archivo": "docs/ACTUALIZACION.md", "linea": 21, "motivo": "Referencia documental a ruta existente"}
+{"origen": 7, "tipo": "d", "destino": 23, "archivo": "docs/ACTUALIZACION.md", "linea": 108, "motivo": "Referencia documental a ruta existente"}
 {"origen": 7, "tipo": "d", "destino": 28, "archivo": "docs/ACTUALIZACION.md", "linea": 14, "motivo": "Referencia documental a ruta existente"}
 {"origen": 7, "tipo": "d", "destino": 32, "archivo": "docs/ACTUALIZACION.md", "linea": 28, "motivo": "Referencia documental a ruta existente"}
 {"origen": 7, "tipo": "d", "destino": 33, "archivo": "docs/ACTUALIZACION.md", "linea": 99, "motivo": "Referencia documental a ruta existente"}
+{"origen": 7, "tipo": "d", "destino": 38, "archivo": "docs/ACTUALIZACION.md", "linea": 119, "motivo": "Referencia documental a ruta existente"}
 {"origen": 14, "tipo": "d", "destino": 24, "archivo": "projects/3D/README.TXT", "linea": 41, "motivo": "Referencia documental a ruta existente"}
 {"origen": 16, "tipo": "r", "destino": 9, "archivo": "src/main.c", "linea": 106, "motivo": "loadModel abre el modelo por ruta DOS absoluta"}
 {"origen": 16, "tipo": "r", "destino": 10, "archivo": "src/main.c", "linea": 108, "motivo": "loadModel abre el modelo por ruta DOS absoluta"}
 {"origen": 16, "tipo": "r", "destino": 11, "archivo": "src/main.c", "linea": 110, "motivo": "loadModel abre el modelo por ruta DOS absoluta"}
 {"origen": 16, "tipo": "r", "destino": 12, "archivo": "src/main.c", "linea": 112, "motivo": "loadModel abre el modelo por ruta DOS absoluta"}
 {"origen": 16, "tipo": "r", "destino": 13, "archivo": "src/main.c", "linea": 114, "motivo": "loadModel abre el modelo por ruta DOS absoluta"}
-{"origen": 17, "tipo": "r", "destino": 32, "archivo": "tests/test_tools.py", "linea": 76, "motivo": "Usa el fuente del selector para verificar caché y recompilación"}
+{"origen": 17, "tipo": "r", "destino": 32, "archivo": "tests/test_tools.py", "linea": 120, "motivo": "Usa el fuente del selector para verificar caché y recompilación"}
 {"origen": 17, "tipo": "t", "destino": 23, "archivo": "tests/test_tools.py", "linea": 26, "motivo": "Carga y prueba la herramienta real con recursos temporales"}
 {"origen": 17, "tipo": "t", "destino": 27, "archivo": "tests/test_tools.py", "linea": 28, "motivo": "Comprueba estabilidad y reserva de IDs en árbol temporal"}
-{"origen": 17, "tipo": "t", "destino": 28, "archivo": "tests/test_tools.py", "linea": 269, "motivo": "Ejecuta limpieza en un repositorio temporal"}
+{"origen": 17, "tipo": "t", "destino": 28, "archivo": "tests/test_tools.py", "linea": 317, "motivo": "Ejecuta limpieza en un repositorio temporal"}
 {"origen": 17, "tipo": "t", "destino": 29, "archivo": "tests/test_tools.py", "linea": 27, "motivo": "Carga y prueba la herramienta real con recursos temporales"}
-{"origen": 17, "tipo": "t", "destino": 32, "archivo": "tests/test_tools.py", "linea": 145, "motivo": "Prueba opcional real en DOSBox: cuenta regresiva con modos guardados 0/1"}
-{"origen": 17, "tipo": "t", "destino": 33, "archivo": "tests/test_tools.py", "linea": 177, "motivo": "Compila y ejecuta la regresión del repintado en un montaje DOS temporal"}
+{"origen": 17, "tipo": "t", "destino": 32, "archivo": "tests/test_tools.py", "linea": 190, "motivo": "Prueba opcional real en DOSBox: cuenta regresiva con modos guardados 0/1"}
+{"origen": 17, "tipo": "t", "destino": 33, "archivo": "tests/test_tools.py", "linea": 225, "motivo": "Compila y ejecuta la regresión del repintado en un montaje DOS temporal"}
+{"origen": 17, "tipo": "t", "destino": 37, "archivo": "tests/test_tools.py", "linea": 29, "motivo": "Verifica exclusiones, detección y exportación sin historial en repositorios temporales"}
 {"origen": 20, "tipo": "c", "destino": 19, "archivo": "tools/RUN.BAT", "linea": 24, "motivo": "Compila auxiliar propio y ejecuta su binario"}
 {"origen": 21, "tipo": "c", "destino": 25, "archivo": "tools/build-linux.sh", "linea": 4, "motivo": "Entrada anterior delega en Python"}
 {"origen": 22, "tipo": "c", "destino": 30, "archivo": "tools/build-windows.bat", "linea": 3, "motivo": "Entrada anterior delega en Python"}
-{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 98, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
-{"origen": 23, "tipo": "r", "destino": 20, "archivo": "tools/build.py", "linea": 50, "motivo": "Lee BAT para instalarlo con CRLF"}
+{"origen": 23, "tipo": "c", "destino": 20, "archivo": "tools/build.py", "linea": 111, "motivo": "Invoca mediante DOSBox la copia del BAT propio instalada en BIN"}
+{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 139, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
+{"origen": 23, "tipo": "r", "destino": 20, "archivo": "tools/build.py", "linea": 91, "motivo": "Lee BAT para instalarlo con CRLF"}
+{"origen": 23, "tipo": "r", "destino": 38, "archivo": "tools/build.py", "linea": 31, "motivo": "Lee opciones compartidas del selector y la ruta DOSBox"}
 {"origen": 24, "tipo": "w", "destino": 15, "archivo": "tools/generate_trig_lut.py", "linea": 97, "motivo": "Escribe la tabla generada"}
 {"origen": 25, "tipo": "c", "destino": 23, "archivo": "tools/linux/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 26, "tipo": "c", "destino": 29, "archivo": "tools/linux/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
-{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 25, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 31, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 37, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 38, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 42, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 26, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 34, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 40, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 41, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 45, "motivo": "Lee este archivo para validar conexiones declaradas"}
 {"origen": 29, "tipo": "r", "destino": 20, "archivo": "tools/setup_turboc3.py", "linea": 23, "motivo": "Instala el BAT propio dentro del toolchain"}
 {"origen": 30, "tipo": "c", "destino": 23, "archivo": "tools/windows/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 31, "tipo": "c", "destino": 29, "archivo": "tools/windows/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 33, "tipo": "i", "destino": 32, "archivo": "tests/fixtures/SELKEY.C", "linea": 44, "motivo": "Incluye una copia del selector real con teclado simulado y contadores conio"}
+{"origen": 36, "tipo": "d", "destino": 1, "archivo": "docs/PUBLICACION.md", "linea": 47, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 2, "archivo": "docs/PUBLICACION.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 3, "archivo": "docs/PUBLICACION.md", "linea": 47, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 4, "archivo": "docs/PUBLICACION.md", "linea": 49, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 5, "archivo": "docs/PUBLICACION.md", "linea": 49, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 6, "archivo": "docs/PUBLICACION.md", "linea": 49, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 8, "archivo": "docs/PUBLICACION.md", "linea": 13, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 16, "archivo": "docs/PUBLICACION.md", "linea": 121, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 27, "archivo": "docs/PUBLICACION.md", "linea": 65, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 37, "archivo": "docs/PUBLICACION.md", "linea": 67, "motivo": "Referencia documental a ruta existente"}
+{"origen": 36, "tipo": "d", "destino": 38, "archivo": "docs/PUBLICACION.md", "linea": 48, "motivo": "Referencia documental a ruta existente"}
+{"origen": 37, "tipo": "r", "destino": 5, "archivo": "tools/release.py", "linea": 109, "motivo": "Lee la versión visible del README para nombrar el paquete"}

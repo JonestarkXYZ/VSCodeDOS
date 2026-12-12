@@ -4,7 +4,7 @@
       "id": "fuente_activo",
       "origen": "tools/build.py",
       "entrada": "source",
-      "regla": "Archivo .c/.cpp existente cuya ruta resuelta está dentro de la raíz",
+      "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; requiere toolchain local",
       "salidas": [
         "TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP",
         "TURBOC3/BIN/RUN.BAT"
@@ -15,13 +15,30 @@
       "id": "modo_pantalla",
       "origen": "tools/build.py",
       "entrada": "Elección interactiva en FSSEL.EXE",
-      "regla": "Reutilizar el EXE o compilar FSSEL.C; esperar Enter o cinco segundos sin teclas para aceptar el último modo; 1 completa / 0 ventana",
+      "regla": "settings.ini activa selector y plazo de 1 a 60 s; desactivado usa último modo sin abrirlo; activo reutiliza o compila EXE, Enter o plazo confirma, tecla detiene cuenta, Escape cancela; 1 completa / 0 ventana; migración inicial desde TURBOC3 o valor 1",
       "salidas": [
         "TURBOC3/BUILD/FSSEL.EXE",
-        "TURBOC3/FULLSCR.CFG",
+        "config/FULLSCR.CFG",
         "TURBOC3/BUILD/FSSEL.OK"
       ],
-      "evidencia": "ensure_selector, select_screen y projects/FSSELECT/FSSEL.C"
+      "evidencia": "load_settings, prepare_config, saved_screen, select_screen y projects/FSSELECT/FSSEL.C"
+    },
+    {
+      "id": "compilacion_dos",
+      "origen": "tools/RUN.BAT",
+      "entrada": "Carpeta, nombre, extensión y CHECK opcional",
+      "regla": "Eliminar EXE/OBJ anteriores; TCC debe terminar sin error y producir un EXE nuevo antes de escribir RESULT.TXT=OK; CHECK omite ejecución",
+      "salidas": [
+        "TURBOC3/EXECUTE/ACTIVE.EXE",
+        "TURBOC3/BUILD/RESULT.TXT",
+        "TURBOC3/BUILD/DOSDATE.EXE",
+        "logs/DATETIME.TXT",
+        "logs/OUTPUT.TXT",
+        "logs/LOG.TXT",
+        "logs/stdout.txt",
+        "logs/stderr.txt"
+      ],
+      "evidencia": "RUN.BAT, DOSDATE.C y comprobación de RESULT.TXT en tools/build.py:main"
     },
     {
       "id": "toolchain_local",
@@ -37,6 +54,18 @@
       "entrada": "índice Git local",
       "regla": "git clean -ndx; --apply usa -fdx desde la raíz comprobada; conserva repos anidados",
       "evidencia": "main"
+    },
+    {
+      "id": "publicacion",
+      "origen": "tools/release.py",
+      "entrada": "Fuentes locales permitidos y version en README",
+      "regla": "Excluir instalación, salidas y datos privados; auditar texto; exportar sin .git ni historial",
+      "salidas": [
+        "dist/VSBOX-version/",
+        "dist/VSBOX-version.zip",
+        "dist/VSBOX-version-manifest.json"
+      ],
+      "evidencia": "audit, history_exclusions y export_sources"
     }
   ]
 }

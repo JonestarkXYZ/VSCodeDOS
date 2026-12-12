@@ -15,7 +15,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / ".agents"
-EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__"}
+EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__",
+            "dist", ".venv", "venv"}
 ROOT_OUTPUTS = {"LOG.TXT", "OUTPUT.TXT", "stdout.txt", "stderr.txt"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
@@ -23,10 +24,12 @@ DESCRIPTIONS = {
     ".gitattributes": "Finales de línea portables y BAT con CRLF",
     ".gitignore": "Exclusiones de instalación y resultados locales",
     ".vscode/tasks.json": "Tarea de compilación por sistema operativo",
-    "LICENSE": "Licencia del código propio",
+    "config/settings.ini": "Selector activable, plazo y ejecutable DOSBox",
+    "licenses/LICENSE": "Licencia del código propio",
     "README.md": "Instalación, ejecución, limpieza y mapa",
-    "THIRD_PARTY_NOTICES.md": "Condiciones de herramientas de terceros",
+    "licenses/THIRD_PARTY_NOTICES.md": "Condiciones de herramientas de terceros",
     "docs/ACTUALIZACION.md": "Alcance y diagnóstico de actualización",
+    "docs/PUBLICACION.md": "Auditoría y publicación sin historial previo",
     "logs/.gitkeep": "Conserva el directorio de salida vacío",
     "src/main.c": "Visor BGI de cinco modelos geométricos",
     "projects/3D/README.TXT": "Guía 3D histórica; cita ejemplos ausentes",
@@ -41,6 +44,7 @@ DESCRIPTIONS = {
     "tools/generate_trig_lut.py": "Genera TRIGLUT.H con Python",
     "tools/setup_turboc3.py": "Instalador compartido desde ZIP o carpeta",
     "tools/reset_project.py": "Vista previa o limpieza de no versionados",
+    "tools/release.py": "Audita y exporta fuentes sin toolchain ni Git",
     "tools/project_map.py": "Publicación y verificación del mapa",
     "tests/test_tools.py": "Pruebas aisladas de instalación, build y limpieza",
     "tests/fixtures/SELKEY.C": "Prueba DOS de flechas y repintado del selector",
@@ -57,7 +61,7 @@ def inventory() -> list[str]:
         for name in sorted(files):
             path = Path(directory) / name
             relative = path.relative_to(ROOT).as_posix()
-            if path.is_symlink() or relative in ROOT_OUTPUTS:
+            if path.is_symlink() or relative in ROOT_OUTPUTS or relative == "config/FULLSCR.CFG":
                 continue
             if relative.startswith("logs/") and relative != "logs/.gitkeep":
                 continue
@@ -128,7 +132,9 @@ def collect_edges(paths, ids):
     add("tools/build-windows.bat", "c", "tools/windows/build.py", "windows\\build.py", "Entrada anterior delega en Python")
     add("tools/build-linux.sh", "c", "tools/linux/build.py", "linux/build.py", "Entrada anterior delega en Python")
     add("tools/build.py", "r", "tools/RUN.BAT", '"RUN.BAT"', "Lee BAT para instalarlo con CRLF")
+    add("tools/build.py", "c", "tools/RUN.BAT", 'f"RUN.BAT TURBOC3', "Invoca mediante DOSBox la copia del BAT propio instalada en BIN")
     add("tools/build.py", "c", "projects/FSSELECT/FSSEL.C", '"FSSEL.C"', "Compila el selector si hace falta y ejecuta su EXE antes del build")
+    add("tools/build.py", "r", "config/settings.ini", '"settings.ini"', "Lee opciones compartidas del selector y la ruta DOSBox")
     add("tools/setup_turboc3.py", "r", "tools/RUN.BAT", '"RUN.BAT"', "Instala el BAT propio dentro del toolchain")
     add("tools/RUN.BAT", "c", "tools/DOSDATE.C", "IF EXIST C:\\tools\\DOSDATE.C TCC.EXE", "Compila auxiliar propio y ejecuta su binario")
     add("tools/generate_trig_lut.py", "w", "projects/3D/TRIGLUT.H", '"TRIGLUT.H"', "Escribe la tabla generada")
@@ -138,6 +144,8 @@ def collect_edges(paths, ids):
         add("tests/test_tools.py", "t", f"tools/{name}.py", f'load_tool("{name}")', "Carga y prueba la herramienta real con recursos temporales")
     add("tests/test_tools.py", "t", "tools/reset_project.py", 'ROOT / "tools/reset_project.py"', "Ejecuta limpieza en un repositorio temporal")
     add("tests/test_tools.py", "t", "tools/project_map.py", 'load_tool("project_map")', "Comprueba estabilidad y reserva de IDs en árbol temporal")
+    add("tests/test_tools.py", "t", "tools/release.py", 'load_tool("release")', "Verifica exclusiones, detección y exportación sin historial en repositorios temporales")
+    add("tools/release.py", "r", "README.md", '(root / "README.md")', "Lee la versión visible del README para nombrar el paquete")
     add("tests/test_tools.py", "r", "projects/FSSELECT/FSSEL.C", 'ROOT / "projects/FSSELECT/FSSEL.C"', "Usa el fuente del selector para verificar caché y recompilación")
     add("tests/test_tools.py", "t", "projects/FSSELECT/FSSEL.C", "def test_real_selector_timeout_preserves_both_saved_modes", "Prueba opcional real en DOSBox: cuenta regresiva con modos guardados 0/1")
     add("tests/test_tools.py", "t", "tests/fixtures/SELKEY.C", 'ROOT / "tests/fixtures/SELKEY.C"', "Compila y ejecuta la regresión del repintado en un montaje DOS temporal")
@@ -180,39 +188,71 @@ def build_bundle(date, old_revision=None):
     project = {
         "nombre": "VSBOX", "raiz": "..", "actualizado_utc": date,
         "revision_git_base": revision, "estado": "árbol de trabajo; incluye cambios locales",
-        "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/setup_turboc3.py",
-                     "tools/linux/setup_turboc3.py", "src/main.c"],
+        "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/build.py",
+                     "tools/linux/build.py", "tools/windows/setup_turboc3.py",
+                     "tools/linux/setup_turboc3.py", "src/main.c", "tools/reset_project.py",
+                     "tools/release.py"],
         "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
-        "exclusiones": sorted(EXCLUDED) + ["logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
+        "exclusiones": sorted(EXCLUDED) + ["config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
-                    "TURBOC3 y logs históricos excluidos incluso si tienen archivos heredados versionados",
+                    "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
                     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"],
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
         {"id": "fuente_activo", "origen": "tools/build.py", "entrada": "source",
-         "regla": "Archivo .c/.cpp existente cuya ruta resuelta está dentro de la raíz",
+         "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; requiere toolchain local",
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
          "evidencia": "prepare_source y build_command"},
         {"id": "modo_pantalla", "origen": "tools/build.py", "entrada": "Elección interactiva en FSSEL.EXE",
-         "regla": "Reutilizar el EXE o compilar FSSEL.C; esperar Enter o cinco segundos sin teclas para aceptar el último modo; 1 completa / 0 ventana",
-         "salidas": ["TURBOC3/BUILD/FSSEL.EXE", "TURBOC3/FULLSCR.CFG", "TURBOC3/BUILD/FSSEL.OK"],
-         "evidencia": "ensure_selector, select_screen y projects/FSSELECT/FSSEL.C"},
+         "regla": "settings.ini activa selector y plazo de 1 a 60 s; desactivado usa último modo sin abrirlo; activo reutiliza o compila EXE, Enter o plazo confirma, tecla detiene cuenta, Escape cancela; 1 completa / 0 ventana; migración inicial desde TURBOC3 o valor 1",
+         "salidas": ["TURBOC3/BUILD/FSSEL.EXE", "config/FULLSCR.CFG", "TURBOC3/BUILD/FSSEL.OK"],
+         "evidencia": "load_settings, prepare_config, saved_screen, select_screen y projects/FSSELECT/FSSEL.C"},
+        {"id": "compilacion_dos", "origen": "tools/RUN.BAT", "entrada": "Carpeta, nombre, extensión y CHECK opcional",
+         "regla": "Eliminar EXE/OBJ anteriores; TCC debe terminar sin error y producir un EXE nuevo antes de escribir RESULT.TXT=OK; CHECK omite ejecución",
+         "salidas": ["TURBOC3/EXECUTE/ACTIVE.EXE", "TURBOC3/BUILD/RESULT.TXT",
+                     "TURBOC3/BUILD/DOSDATE.EXE", "logs/DATETIME.TXT", "logs/OUTPUT.TXT", "logs/LOG.TXT",
+                     "logs/stdout.txt", "logs/stderr.txt"],
+         "evidencia": "RUN.BAT, DOSDATE.C y comprobación de RESULT.TXT en tools/build.py:main"},
         {"id": "toolchain_local", "origen": "tools/setup_turboc3.py", "entrada": "source_path",
          "regla": "ZIP o carpeta local con BIN/TCC.EXE, INCLUDE, LIB y BGI; no solapar destino",
          "salida": "TURBOC3/", "evidencia": "find_toolchain_root, copy_toolchain, install_from_zip"},
         {"id": "limpieza_git", "origen": "tools/reset_project.py", "entrada": "índice Git local",
          "regla": "git clean -ndx; --apply usa -fdx desde la raíz comprobada; conserva repos anidados",
-         "evidencia": "main"}]}
+         "evidencia": "main"},
+        {"id": "publicacion", "origen": "tools/release.py", "entrada": "Fuentes locales permitidos y version en README",
+         "regla": "Excluir instalación, salidas y datos privados; auditar texto; exportar sin .git ni historial",
+         "salidas": ["dist/VSBOX-version/", "dist/VSBOX-version.zip", "dist/VSBOX-version-manifest.json"],
+         "evidencia": "audit, history_exclusions y export_sources"}]}
     dynamics = {"operaciones": [
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
-        {"origen": "projects/FSSELECT/FSSEL.C", "contrato": "modo_pantalla", "destino": "Guarda configuración y marca en C:/TURBOC3; la elección determina -fullscreen del programa"},
+        {"origen": "projects/FSSELECT/FSSEL.C", "contrato": "modo_pantalla", "destino": "Guarda config/FULLSCR.CFG y marca TURBOC3/BUILD/FSSEL.OK; la elección determina -fullscreen del programa"},
         {"origen": "tools/setup_turboc3.py", "contrato": "toolchain_local", "destino": "Selección GUI o argumento local; extracción y reemplazo temporal"},
         {"origen": "tools/reset_project.py", "contrato": "limpieza_git", "destino": "No versionados e ignorados concretos decididos por Git"},
-        {"origen": "tools/RUN.BAT", "contrato": "fuente_activo", "destino": "TCC compila ACTIVE, DOSDATE, enlaza GRAPHICS.LIB y escribe ejecutable/log/marca"},
-        {"origen": "tools/project_map.py", "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"}]}
+        {"origen": "tools/release.py", "contrato": "publicacion", "destino": "Copia, ZIP y manifiesto de fuentes; ningún remoto ni publicación en red"},
+        {"origen": "tools/RUN.BAT", "contrato": "compilacion_dos", "destino": "TCC compila ACTIVE, DOSDATE, enlaza GRAPHICS.LIB y escribe ejecutable/log/marca"},
+        {"origen": "src/main.c", "destino": "Ejemplo elegido explícitamente: BGI local, models/model1.txt a model5.txt y espera de tecla final; no es un destino obligatorio del lanzador"},
+        {"origen": "tools/project_map.py", "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"}],
+        "flujo_ejecucion": [
+            {"orden": 1, "archivos": [".vscode/tasks.json"], "accion": "Ctrl+Shift+B pasa el archivo activo guardado mediante ${file} a la entrada del sistema", "referencia": "Tarea de build predeterminada"},
+            {"orden": 2, "archivos": ["tools/windows/build.py", "tools/linux/build.py", "tools/build.py"], "accion": "Windows usa py -3; Linux usa python3; runpy delega en el main compartido", "referencia": "runpy.run_path y main"},
+            {"orden": 3, "archivos": ["tools/build.py", "config/settings.ini"], "accion": "Leer INI y preparar preferencia local; localizar DOSBox; validar fuente/toolchain; copiar RUN.BAT y ACTIVE; borrar RESULT anterior", "referencia": "load_settings, prepare_config, find_dosbox y prepare_source"},
+            {"orden": 4, "archivos": ["tools/build.py", "projects/FSSELECT/FSSEL.C"], "accion": "Si selector_enabled está activo, generar FSSEL.EXE solo si falta o cambió y abrirlo; si no, leer último modo de config sin ventana auxiliar", "referencia": "main, ensure_selector y saved_screen"},
+            {"orden": 5, "archivos": ["projects/FSSELECT/FSSEL.C", "tools/build.py"], "condicion": "Selector activado", "accion": "Leer último modo; dibujar marco una vez; Enter o plazo del INI guarda config/FULLSCR.CFG y FSSEL.OK", "referencia": "FSSEL main, draw_options, draw_status y select_screen", "fallo": "Escape o cerrar sin marca nueva cancela antes de compilar el fuente activo"},
+            {"orden": 6, "archivos": ["tools/build.py", "tools/RUN.BAT"], "accion": "Abrir sesión con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extensión", "referencia": "build_command y subprocess.run"},
+            {"orden": 7, "archivos": ["tools/RUN.BAT", "tools/DOSDATE.C"], "accion": "Limpiar EXE/OBJ actuales, preparar fecha si se puede y compilar ACTIVE con includes de toolchain, projects/3D y D:, enlazando GRAPHICS.LIB", "referencia": "TCC.EXE y bloque de fecha de RUN.BAT", "fallo": "Error de TCC o ausencia de EXE impide ejecución y no produce marca OK"},
+            {"orden": 8, "archivos": ["tools/RUN.BAT"], "accion": "Crear RESULT.TXT=OK y ejecutar ACTIVE.EXE desde C:/TURBOC3; CHECK salta la ejecución", "referencia": "Marca de resultado, CD y llamada al EXE"},
+            {"orden": 9, "archivos": ["src/main.c"], "condicion": "Solo si este es el fuente activo", "accion": "Inicializar BGI, cargar y dibujar cinco modelos, esperar tecla y cerrar gráficos", "referencia": "main, loadModel y drawModel"},
+            {"orden": 10, "archivos": ["tools/RUN.BAT", "tools/build.py"], "accion": "Añadir OUTPUT a LOG dentro de logs, cerrar DOSBox y comprobar RESULT; stdout/stderr también en logs por run_dosbox", "referencia": "Etiqueta END, run_dosbox y main", "limite": "La marca confirma compilación; no demuestra finalización correcta del programa C si se cerró DOSBox antes"}],
+        "variantes": [
+            {"opcion": "--prepare-only", "efecto": "Prepara BAT y fuente y termina; no busca ni abre DOSBox"},
+            {"opcion": "--compile-only", "efecto": "Omite selector y ejecuta RUN.BAT con CHECK; compila sin ejecutar el programa"},
+            {"opcion": "--fullscreen / --windowed", "efecto": "Opciones mutuamente excluyentes; omiten selector y fijan el modo sin cambiar FULLSCR.CFG"},
+            {"opcion": "--dosbox / DOSBOX", "efecto": "Elegir ejecutable antes de PATH y rutas habituales de Windows"},
+            {"opcion": "config/settings.ini", "efecto": "Desactivar selector, ajustar plazo y ruta DOSBox; config/FULLSCR.CFG conserva el modo local"},
+            {"opcion": "tools/build-windows.bat / tools/build-linux.sh", "efecto": "Entradas anteriores delegan en las nuevas por sistema"}]}
     validation = {"estado": "válido", "actualizado_utc": date, "archivos": len(paths), "conexiones": len(edges),
                   "evidencias": len(evidence), "sha256": "bytes reales del árbol de trabajo",
                   "comprobaciones": ["rutas existentes", "IDs y rutas únicos", "extremos válidos",
@@ -231,6 +271,66 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 `archivos.jsonl` registra IDs, revisión base y SHA-256 de bytes actuales.
 `contratos.json` y `dinamicos.json` separan entradas variables de archivos concretos.
 `revision.json` valida el mapa y no acredita pruebas de ejecución.
+
+## Flujo actual de ejecución
+
+```mermaid
+flowchart TD
+    A["Ctrl + Shift + B: archivo guardado"] --> B[".vscode/tasks.json"]
+    B --> W["Windows: tools/windows/build.py"]
+    B --> L["Linux: tools/linux/build.py"]
+    W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
+    L --> P
+    P --> Q{"¿Selector activado en config/settings.ini?"}
+    Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
+    Q -->|No: modo guardado| D
+    S --> C["Enter o plazo del INI: config/FULLSCR.CFG + FSSEL.OK"]
+    S --> X["Escape o cierre: cancelar antes de compilar"]
+    C --> D["DOSBox con modo elegido: C: proyecto, D: fuente"]
+    D --> E["RUN.BAT: fecha con DOSDATE y compilación con TCC"]
+    E --> F{"¿TCC correcto y EXE nuevo?"}
+    F -->|No| R["Log de error; no ejecutar"]
+    F -->|Sí| G["RESULT.TXT = OK"]
+    G --> H["Ejecutar ACTIVE.EXE desde C:/TURBOC3"]
+    H --> I["Añadir historial y cerrar DOSBox"]
+    R --> I
+    I --> J["Python comprueba RESULT.TXT y devuelve éxito o fallo"]
+```
+
+El detalle ordenado, las funciones responsables y las variantes están en
+`dinamicos.json`: `flujo_ejecucion` y `variantes`. Las rutas locales variables
+se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
+
+- Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
+  config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
+- FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia
+  en completa. Cualquier tecla detiene la cuenta. Las flechas actualizan solo
+  las dos opciones; el marco se dibuja una vez. Escape cancela sin guardar.
+- `select_screen` exige una marca FSSEL.OK nueva y un valor 0/1 antes de continuar.
+- TCC usa INCLUDE/LIB del toolchain, projects/3D y D: para headers locales;
+  enlaza GRAPHICS.LIB. La fecha DOS es un auxiliar opcional, con texto de respaldo.
+- Si el elegido es `src/main.c`, inicializa BGI, dibuja los cinco modelos de
+  `models/`, espera una tecla y cierra gráficos. Otros fuentes tienen su propio
+  comportamiento: no se registra una llamada fija del lanzador a main.c.
+- OUTPUT.TXT es el último log y LOG.TXT su historial. RESULT.TXT acredita
+  compilación, no la finalización correcta del programa si se cierra DOSBox.
+- run_dosbox usa logs como cwd y captura allí stdout.txt y stderr.txt; las rutas
+  DOS siguen resolviéndose por las unidades montadas, no por el cwd del host.
+- `--prepare-only` no abre DOSBox; `--compile-only` omite selector y ejecución;
+  `--fullscreen`/`--windowed` omiten selector sin guardar una nueva preferencia.
+
+## Operaciones auxiliares y alcance
+
+El instalador por sistema delega en `tools/setup_turboc3.py` y prepara TURBOC3
+desde una fuente local. `tools/reset_project.py` muestra primero los no
+versionados y solo borra con --apply. `tools/release.py` audita el estado actual
+y exporta una copia sin .git; las exportaciones previas en dist son instantáneas
+y no sustituyen este mapa del árbol de trabajo.
+Las licencias se agrupan en licenses y la versión se lee exclusivamente del
+README. config/settings.ini se publica; config/FULLSCR.CFG y logs son locales.
+
+## Mantenimiento
 
 Mantener IDs existentes y no reciclar IDs retirados. Para renombrar, actualizar
 primero la ruta del nodo conservando ID; publicar después. Añadir relaciones

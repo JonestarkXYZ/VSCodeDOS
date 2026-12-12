@@ -18,3 +18,26 @@ __pycache__/
 *.py[cod]
 logs/*
 !logs/.gitkeep
+
+# Publicación: paquetes locales y datos privados no deben entrar al repositorio.
+/dist/
+vsbox-install-*/
+vsbox-release-*/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.exe
+*.obj
+*.lib
+*.dll
+*.bgi
+*.raw
+
+# Estado local del selector; settings.ini conserva los valores compartidos.
+/config/FULLSCR.CFG

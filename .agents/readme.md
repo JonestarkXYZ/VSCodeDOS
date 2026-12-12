@@ -12,6 +12,66 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 `contratos.json` y `dinamicos.json` separan entradas variables de archivos concretos.
 `revision.json` valida el mapa y no acredita pruebas de ejecución.
 
+## Flujo actual de ejecución
+
+```mermaid
+flowchart TD
+    A["Ctrl + Shift + B: archivo guardado"] --> B[".vscode/tasks.json"]
+    B --> W["Windows: tools/windows/build.py"]
+    B --> L["Linux: tools/linux/build.py"]
+    W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
+    L --> P
+    P --> Q{"¿Selector activado en config/settings.ini?"}
+    Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
+    Q -->|No: modo guardado| D
+    S --> C["Enter o plazo del INI: config/FULLSCR.CFG + FSSEL.OK"]
+    S --> X["Escape o cierre: cancelar antes de compilar"]
+    C --> D["DOSBox con modo elegido: C: proyecto, D: fuente"]
+    D --> E["RUN.BAT: fecha con DOSDATE y compilación con TCC"]
+    E --> F{"¿TCC correcto y EXE nuevo?"}
+    F -->|No| R["Log de error; no ejecutar"]
+    F -->|Sí| G["RESULT.TXT = OK"]
+    G --> H["Ejecutar ACTIVE.EXE desde C:/TURBOC3"]
+    H --> I["Añadir historial y cerrar DOSBox"]
+    R --> I
+    I --> J["Python comprueba RESULT.TXT y devuelve éxito o fallo"]
+```
+
+El detalle ordenado, las funciones responsables y las variantes están en
+`dinamicos.json`: `flujo_ejecucion` y `variantes`. Las rutas locales variables
+se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
+
+- Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
+  config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
+- FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia
+  en completa. Cualquier tecla detiene la cuenta. Las flechas actualizan solo
+  las dos opciones; el marco se dibuja una vez. Escape cancela sin guardar.
+- `select_screen` exige una marca FSSEL.OK nueva y un valor 0/1 antes de continuar.
+- TCC usa INCLUDE/LIB del toolchain, projects/3D y D: para headers locales;
+  enlaza GRAPHICS.LIB. La fecha DOS es un auxiliar opcional, con texto de respaldo.
+- Si el elegido es `src/main.c`, inicializa BGI, dibuja los cinco modelos de
+  `models/`, espera una tecla y cierra gráficos. Otros fuentes tienen su propio
+  comportamiento: no se registra una llamada fija del lanzador a main.c.
+- OUTPUT.TXT es el último log y LOG.TXT su historial. RESULT.TXT acredita
+  compilación, no la finalización correcta del programa si se cierra DOSBox.
+- run_dosbox usa logs como cwd y captura allí stdout.txt y stderr.txt; las rutas
+  DOS siguen resolviéndose por las unidades montadas, no por el cwd del host.
+- `--prepare-only` no abre DOSBox; `--compile-only` omite selector y ejecución;
+  `--fullscreen`/`--windowed` omiten selector sin guardar una nueva preferencia.
+
+## Operaciones auxiliares y alcance
+
+El instalador por sistema delega en `tools/setup_turboc3.py` y prepara TURBOC3
+desde una fuente local. `tools/reset_project.py` muestra primero los no
+versionados y solo borra con --apply. `tools/release.py` audita el estado actual
+y exporta una copia sin .git; las exportaciones previas en dist son instantáneas
+y no sustituyen este mapa del árbol de trabajo.
+Las licencias se agrupan en licenses y la versión se lee exclusivamente del
+README. config/settings.ini se publica; config/FULLSCR.CFG y logs son locales.
+
+## Mantenimiento
+
 Mantener IDs existentes y no reciclar IDs retirados. Para renombrar, actualizar
 primero la ruta del nodo conservando ID; publicar después. Añadir relaciones
 solo tras verificarlas en código y actualizar `tools/project_map.py`.

@@ -103,6 +103,36 @@ no redibuja. Las pruebas reales de aceptación automática 0/1 también pasan.
 El teclado de esta regresión está simulado dentro del programa DOS; no se
 afirma una comprobación manual de las teclas en la ventana de Windows.
 
+## Mapa del estado y flujo de ejecución actual
+
+Se contrastaron la tarea de VSCode, las entradas por sistema, `tools/build.py`,
+FSSEL, RUN.BAT, DOSDATE y el ejemplo principal. Se ampliará el mapa vigente
+con el recorrido ordenado desde Ctrl+Shift+B hasta la comprobación final del
+resultado, incluyendo selector, cancelación, rutas locales, flags y errores.
+Estos datos se mantendrán en el generador para no perderlos al republicar.
+Los archivos generados e instalados seguirán separados del inventario de fuentes
+y descritos mediante contratos. No se modificará la lógica de ejecución.
+
+## Configuración, licencias y salidas
+
+Antes de modificar se revisaron las entradas Python, el selector DOS, el
+instalador, la exportación y las pruebas. Se creará `config/settings.ini` con
+selector activable, plazo de espera y ruta DOSBox opcional. La preferencia local
+pasará de TURBOC3 a `config/FULLSCR.CFG`, migrándose si existe; no se publicará.
+Los procesos DOSBox trabajarán desde logs para que stdout/stderr de SDL y las
+salidas de compilación se generen allí. Los registros viejos de la raíz se
+conservarán en un subdirectorio de logs.
+
+Se moverán íntegros los textos legales a licenses. La versión y el historial
+se integrarán en README; la exportación leerá la versión de ese documento.
+Se actualizarán referencias, mapa, pruebas y la copia pública preparada.
+
+Validación de esta organización: diecinueve pruebas correctas con DOSBox,
+incluidas migración de preferencia, selector desactivado y captura de salidas.
+Se compiló main.c con la nueva disposición; las cuatro salidas se verificaron
+en logs y no reaparecieron en la raíz. Los textos legales se movieron sin
+alterar el contenido del usuario.
+
 ## Validación realizada en Windows
 
 - Reinstalación desde el ZIP local de Descargas con `--force`.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import os
 from pathlib import Path
 import shutil
@@ -10,6 +11,46 @@ import subprocess
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+
+def prepare_config(root: Path) -> Path:
+    """Conserva la preferencia anterior al sacar la configuración del toolchain."""
+    folder = root / "config"
+    folder.mkdir(exist_ok=True)
+    preference = folder / "FULLSCR.CFG"
+    if not preference.exists():
+        legacy = root / "TURBOC3" / "FULLSCR.CFG"
+        choice = legacy.read_text(encoding="ascii").strip() if legacy.is_file() else "1"
+        preference.write_text((choice if choice in ("0", "1") else "1") + "\n", encoding="ascii")
+    return preference
+
+
+def load_settings(root: Path) -> dict:
+    """INI extensible con valores predeterminados para un clon recién instalado."""
+    parser = configparser.ConfigParser()
+    parser.read(root / "config" / "settings.ini", encoding="utf-8")
+    seconds = parser.getint("display", "countdown_seconds", fallback=5)
+    if not 1 <= seconds <= 60:
+        raise ValueError("countdown_seconds debe estar entre 1 y 60.")
+    return {"selector_enabled": parser.getboolean("display", "selector_enabled", fallback=True),
+            "countdown_seconds": seconds,
+            "dosbox": parser.get("dosbox", "executable", fallback="").strip()}
+
+
+def saved_screen(root: Path) -> bool:
+    """Lee el formato DOS 1 completa / 0 ventana; no descarta valores inválidos."""
+    choice = prepare_config(root).read_text(encoding="ascii").strip()
+    if choice not in ("0", "1"):
+        raise ValueError("config/FULLSCR.CFG debe contener 0 (ventana) o 1 (pantalla completa).")
+    return choice == "1"
+
+
+def run_dosbox(command: list[str]) -> None:
+    """El cwd mantiene también los stdout.txt/stderr.txt internos de SDL en logs."""
+    logs = PROJECT_ROOT / "logs"
+    logs.mkdir(exist_ok=True)
+    with (logs / "stdout.txt").open("ab") as out, (logs / "stderr.txt").open("ab") as err:
+        subprocess.run(command, cwd=logs, stdout=out, stderr=err, check=True)
 
 
 def find_dosbox(explicit: str | None = None) -> str:
@@ -74,7 +115,7 @@ def build_command(executable: str, source: Path, staged: Path,
     return command
 
 
-def selector_command(executable: str, compile_selector: bool) -> list[str]:
+def selector_command(executable: str, compile_selector: bool, countdown: int = 5) -> list[str]:
     """Abre una sesión auxiliar DOS, separada de la compilación del usuario."""
     command = [executable]
     if os.name == "nt":
@@ -87,7 +128,7 @@ def selector_command(executable: str, compile_selector: bool) -> list[str]:
             "-nC:\\TURBOC3\\BUILD C:\\projects\\FSSELECT\\FSSEL.C "
             "> C:\\logs\\FSSEL.TXT"])
     else:
-        commands.append("C:\\TURBOC3\\BUILD\\FSSEL.EXE")
+        commands.append(f"C:\\TURBOC3\\BUILD\\FSSEL.EXE {countdown}")
     for value in commands + ["exit"]:
         command.extend(["-c", value])
     return command
@@ -106,26 +147,23 @@ def ensure_selector(executable: str) -> Path:
         (PROJECT_ROOT / "logs").mkdir(exist_ok=True)
         selector.unlink(missing_ok=True)
         print("DOSBox: preparando el ejecutable del selector de pantalla", flush=True)
-        subprocess.run(selector_command(executable, True), cwd=PROJECT_ROOT, check=True)
+        run_dosbox(selector_command(executable, True))
         if not selector.is_file():
             raise RuntimeError("No se pudo compilar FSSEL. Revisa logs/FSSEL.TXT.")
     return selector
 
 
-def select_screen(executable: str) -> bool:
+def select_screen(executable: str, countdown: int = 5) -> bool:
     """Espera confirmación o cuenta regresiva y lee 1 completa / 0 ventana."""
     ensure_selector(executable)
     marker = PROJECT_ROOT / "TURBOC3" / "BUILD" / "FSSEL.OK"
-    config = PROJECT_ROOT / "TURBOC3" / "FULLSCR.CFG"
+    prepare_config(PROJECT_ROOT)
     marker.unlink(missing_ok=True)
     print("DOSBox: elige un modo o espera para usar el último guardado", flush=True)
-    subprocess.run(selector_command(executable, False), cwd=PROJECT_ROOT, check=True)
+    run_dosbox(selector_command(executable, False, countdown))
     if not marker.is_file() or marker.read_text(encoding="ascii").strip() != "OK":
         raise RuntimeError("Selección cancelada: no se confirmó un modo de pantalla.")
-    choice = config.read_text(encoding="ascii").strip()
-    if choice not in ("0", "1"):
-        raise ValueError("FULLSCR.CFG debe contener 0 (ventana) o 1 (pantalla completa).")
-    return choice == "1"
+    return saved_screen(PROJECT_ROOT)
 
 
 def main() -> int:
@@ -140,19 +178,23 @@ def main() -> int:
     parser.add_argument("--prepare-only", action="store_true", help="Preparar sin abrir DOSBox.")
     args = parser.parse_args()
     try:
-        executable = None if args.prepare_only else find_dosbox(args.dosbox)
+        settings = load_settings(PROJECT_ROOT)
+        prepare_config(PROJECT_ROOT)
+        requested = args.dosbox or os.environ.get("DOSBOX") or settings["dosbox"] or None
+        executable = None if args.prepare_only else find_dosbox(requested)
         staged = prepare_source(args.source)
         if args.prepare_only:
             print(f"Preparado: {staged}")
             return 0
         source = (PROJECT_ROOT / args.source).resolve()
         fullscreen = args.fullscreen
-        # El build normal siempre espera al selector antes de compilar el fuente.
+        # La opción explícita prevalece; sin selector se reutiliza el modo guardado.
         if not (args.compile_only or args.fullscreen or args.windowed):
-            fullscreen = select_screen(executable)
+            fullscreen = (select_screen(executable, settings["countdown_seconds"])
+                          if settings["selector_enabled"] else saved_screen(PROJECT_ROOT))
         command = build_command(executable, source, staged, args.compile_only, fullscreen)
         print(f"DOSBox: {source}", flush=True)
-        subprocess.run(command, cwd=PROJECT_ROOT, check=True)
+        run_dosbox(command)
         result = PROJECT_ROOT / "TURBOC3" / "BUILD" / "RESULT.TXT"
         output = PROJECT_ROOT / "logs" / "OUTPUT.TXT"
         print(f"Log: {output}")
@@ -160,7 +202,7 @@ def main() -> int:
             if output.is_file():
                 print(output.read_text(encoding="cp437", errors="replace"))
             raise RuntimeError("No se completó la compilación. Revisa el log.")
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, RuntimeError, configparser.Error, subprocess.CalledProcessError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
     return 0

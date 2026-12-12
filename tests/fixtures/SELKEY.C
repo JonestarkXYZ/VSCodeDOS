@@ -51,9 +51,10 @@ static int scripted_key(void)
 int main(void)
 {
     FILE *file;
-    int result = selector_main();
+    char *args[] = {"FSSEL", "5"};
+    int result = selector_main(2, args);
 
-    file = fopen("C:\\SELTEST.TXT", "w");
+    file = fopen("C:\\logs\\SELTEST.TXT", "w");
     if (file == NULL) {
         return 1;
     }

@@ -2,6 +2,7 @@
 #include <conio.h>
 #include <dos.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #define AUTO_SECONDS 5
 #define DAY_HUNDREDTHS 8640000UL
@@ -100,7 +101,7 @@ static void draw_menu(int fullscreen, int remaining)
     gotoxy(1, 25);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     FILE *file;
     int fullscreen = 1;
@@ -113,9 +114,20 @@ int main(void)
     unsigned long started;
     unsigned long now;
     unsigned long elapsed;
+    long seconds = AUTO_SECONDS;
+    char *end;
+
+    /* Python valida el INI; validar también el argumento si se invoca a mano. */
+    if (argc == 2) {
+        seconds = strtol(argv[1], &end, 10);
+        if (*end != '\0' || seconds < 1 || seconds > 60) {
+            return 1;
+        }
+        remaining = displayed = (int)seconds;
+    }
 
     /* Mostrar la ultima eleccion; no modificarla si se pulsa Escape. */
-    file = fopen("C:\\TURBOC3\\FULLSCR.CFG", "r");
+    file = fopen("C:\\config\\FULLSCR.CFG", "r");
     if (file != NULL) {
         previous = fgetc(file);
         fclose(file);
@@ -133,8 +145,8 @@ int main(void)
             now = current_hundredths();
             elapsed = now >= started ? now - started :
                       DAY_HUNDREDTHS - started + now;
-            remaining = elapsed >= AUTO_SECONDS * 100UL ? 0 :
-                        AUTO_SECONDS - (int)(elapsed / 100UL);
+            remaining = elapsed >= (unsigned long)seconds * 100UL ? 0 :
+                        (int)seconds - (int)(elapsed / 100UL);
         } else {
             remaining = -1;
         }
@@ -179,7 +191,7 @@ int main(void)
         }
     }
 
-    file = fopen("C:\\TURBOC3\\FULLSCR.CFG", "w");
+    file = fopen("C:\\config\\FULLSCR.CFG", "w");
     if (file == NULL) {
         return 1;
     }

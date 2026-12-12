@@ -1,15 +1,19 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-12T17:42:10+00:00",
-  "revision_git_base": "fc54391abf720e07d992e3f8ab818502828345b5",
+  "actualizado_utc": "2026-12-12T18:07:29+00:00",
+  "revision_git_base": "39739413415b279c3292fa3e22db637b5687eac2",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
     ".vscode/tasks.json",
+    "tools/windows/build.py",
+    "tools/linux/build.py",
     "tools/windows/setup_turboc3.py",
     "tools/linux/setup_turboc3.py",
-    "src/main.c"
+    "src/main.c",
+    "tools/reset_project.py",
+    "tools/release.py"
   ],
   "cobertura": {
     "inventario": "completa dentro del alcance",
@@ -19,10 +23,14 @@
   "exclusiones": [
     ".agents",
     ".git",
+    ".venv",
     "TURBOC3",
     "Turbo.C.3.2",
     "__pycache__",
+    "dist",
     "test",
+    "venv",
+    "config/FULLSCR.CFG",
     "logs excepto .gitkeep",
     "salidas raíz",
     "ZIP/EXE/OBJ/bytecode",
@@ -31,9 +39,9 @@
   ],
   "limites": [
     "Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
-    "TURBOC3 y logs históricos excluidos incluso si tienen archivos heredados versionados",
+    "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 34
+  "siguiente_id": 39
 }
