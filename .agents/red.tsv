@@ -1,0 +1,93 @@
+# F id ruta descripcion / E origen tipo destino; cuatro columnas TSV
+F	1	.gitattributes	Finales de línea portables y BAT con CRLF
+F	2	.gitignore	Exclusiones de instalación y resultados locales
+F	3	.vscode/tasks.json	Tarea de compilación por sistema operativo
+F	4	LICENSE	Licencia del código propio
+F	5	README.md	Instalación, ejecución, limpieza y mapa
+F	6	THIRD_PARTY_NOTICES.md	Condiciones de herramientas de terceros
+F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
+F	8	logs/.gitkeep	Conserva el directorio de salida vacío
+F	9	models/model1.txt	Modelo geométrico de vértices y aristas
+F	10	models/model2.txt	Modelo geométrico de vértices y aristas
+F	11	models/model3.txt	Modelo geométrico de vértices y aristas
+F	12	models/model4.txt	Modelo geométrico de vértices y aristas
+F	13	models/model5.txt	Modelo geométrico de vértices y aristas
+F	14	projects/3D/README.TXT	Guía 3D histórica; cita ejemplos ausentes
+F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
+F	32	projects/FSSELECT/FSSEL.C	Selector DOS con último modo y cuenta regresiva
+F	16	src/main.c	Visor BGI de cinco modelos geométricos
+F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
+F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
+F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
+F	19	tools/DOSDATE.C	Escribe fecha y hora DOS para el log
+F	20	tools/RUN.BAT	Compila, registra resultado y ejecuta en DOS
+F	21	tools/build-linux.sh	Entrada Linux anterior compatible
+F	22	tools/build-windows.bat	Entrada Windows anterior compatible
+F	23	tools/build.py	Preparación y lanzamiento compartido de DOSBox
+F	24	tools/generate_trig_lut.py	Genera TRIGLUT.H con Python
+F	25	tools/linux/build.py	Entrada por sistema para build
+F	26	tools/linux/setup_turboc3.py	Entrada por sistema para setup_turboc3
+F	27	tools/project_map.py	Publicación y verificación del mapa
+F	28	tools/reset_project.py	Vista previa o limpieza de no versionados
+F	29	tools/setup_turboc3.py	Instalador compartido desde ZIP o carpeta
+F	30	tools/windows/build.py	Entrada por sistema para build
+F	31	tools/windows/setup_turboc3.py	Entrada por sistema para setup_turboc3
+E	3	c	25
+E	3	c	30
+E	5	d	2
+E	5	d	4
+E	5	d	6
+E	5	d	7
+E	5	d	14
+E	5	d	15
+E	5	d	16
+E	5	d	17
+E	5	d	18
+E	5	d	19
+E	5	d	20
+E	5	d	21
+E	5	d	22
+E	5	d	23
+E	5	d	24
+E	5	d	25
+E	5	d	26
+E	5	d	27
+E	5	d	28
+E	5	d	29
+E	5	d	30
+E	5	d	31
+E	5	d	32
+E	7	d	16
+E	7	d	28
+E	7	d	32
+E	7	d	33
+E	14	d	24
+E	16	r	9
+E	16	r	10
+E	16	r	11
+E	16	r	12
+E	16	r	13
+E	17	r	32
+E	17	t	23
+E	17	t	27
+E	17	t	28
+E	17	t	29
+E	17	t	32
+E	17	t	33
+E	20	c	19
+E	21	c	25
+E	22	c	30
+E	23	c	32
+E	23	r	20
+E	24	w	15
+E	25	c	23
+E	26	c	29
+E	27	r	3
+E	27	r	16
+E	27	r	20
+E	27	r	23
+E	27	r	29
+E	29	r	20
+E	30	c	23
+E	31	c	29
+E	33	i	32

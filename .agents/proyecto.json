@@ -1,0 +1,39 @@
+{
+  "nombre": "VSBOX",
+  "raiz": "..",
+  "actualizado_utc": "2026-12-12T17:42:10+00:00",
+  "revision_git_base": "fc54391abf720e07d992e3f8ab818502828345b5",
+  "estado": "árbol de trabajo; incluye cambios locales",
+  "entradas": [
+    "README.md",
+    ".vscode/tasks.json",
+    "tools/windows/setup_turboc3.py",
+    "tools/linux/setup_turboc3.py",
+    "src/main.c"
+  ],
+  "cobertura": {
+    "inventario": "completa dentro del alcance",
+    "conexiones": "parcial"
+  },
+  "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
+  "exclusiones": [
+    ".agents",
+    ".git",
+    "TURBOC3",
+    "Turbo.C.3.2",
+    "__pycache__",
+    "test",
+    "logs excepto .gitkeep",
+    "salidas raíz",
+    "ZIP/EXE/OBJ/bytecode",
+    "vsbox-install-*",
+    "enlaces simbólicos"
+  ],
+  "limites": [
+    "Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
+    "TURBOC3 y logs históricos excluidos incluso si tienen archivos heredados versionados",
+    "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
+    "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
+  ],
+  "siguiente_id": 34
+}

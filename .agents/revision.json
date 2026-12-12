@@ -1,0 +1,18 @@
+{
+  "estado": "válido",
+  "actualizado_utc": "2026-12-12T17:42:10+00:00",
+  "archivos": 33,
+  "conexiones": 59,
+  "evidencias": 59,
+  "sha256": "bytes reales del árbol de trabajo",
+  "comprobaciones": [
+    "rutas existentes",
+    "IDs y rutas únicos",
+    "extremos válidos",
+    "conexiones sin duplicados",
+    "evidencia textual y línea",
+    "huellas e inventario",
+    "solo metadatos vigentes"
+  ],
+  "pruebas_runtime": "No se ejecutan durante publicación/verificación del mapa"
+}

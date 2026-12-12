@@ -1,0 +1,42 @@
+{
+  "contratos": [
+    {
+      "id": "fuente_activo",
+      "origen": "tools/build.py",
+      "entrada": "source",
+      "regla": "Archivo .c/.cpp existente cuya ruta resuelta está dentro de la raíz",
+      "salidas": [
+        "TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP",
+        "TURBOC3/BIN/RUN.BAT"
+      ],
+      "evidencia": "prepare_source y build_command"
+    },
+    {
+      "id": "modo_pantalla",
+      "origen": "tools/build.py",
+      "entrada": "Elección interactiva en FSSEL.EXE",
+      "regla": "Reutilizar el EXE o compilar FSSEL.C; esperar Enter o cinco segundos sin teclas para aceptar el último modo; 1 completa / 0 ventana",
+      "salidas": [
+        "TURBOC3/BUILD/FSSEL.EXE",
+        "TURBOC3/FULLSCR.CFG",
+        "TURBOC3/BUILD/FSSEL.OK"
+      ],
+      "evidencia": "ensure_selector, select_screen y projects/FSSELECT/FSSEL.C"
+    },
+    {
+      "id": "toolchain_local",
+      "origen": "tools/setup_turboc3.py",
+      "entrada": "source_path",
+      "regla": "ZIP o carpeta local con BIN/TCC.EXE, INCLUDE, LIB y BGI; no solapar destino",
+      "salida": "TURBOC3/",
+      "evidencia": "find_toolchain_root, copy_toolchain, install_from_zip"
+    },
+    {
+      "id": "limpieza_git",
+      "origen": "tools/reset_project.py",
+      "entrada": "índice Git local",
+      "regla": "git clean -ndx; --apply usa -fdx desde la raíz comprobada; conserva repos anidados",
+      "evidencia": "main"
+    }
+  ]
+}

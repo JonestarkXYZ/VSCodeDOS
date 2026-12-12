@@ -7,3 +7,14 @@ OUTPUT.TXT
 
 stdout.txt
 stderr.txt
+
+# Instalación local, compilaciones y cachés; conserva lo ya versionado.
+TURBOC3/
+Turbo.C.3.2/
+*.zip
+*.EXE
+*.OBJ
+__pycache__/
+*.py[cod]
+logs/*
+!logs/.gitkeep

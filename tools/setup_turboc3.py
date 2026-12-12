@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -87,14 +88,15 @@ def choose_source_gui() -> Path | None:
 
 def is_toolchain_root(path: Path) -> bool:
     """Comprueba si una carpeta tiene la estructura minima esperada."""
-    return all((path / required).exists() for required in REQUIRED_PATHS)
+    return ((path / REQUIRED_PATHS[0]).is_file()
+            and all((path / name).is_dir() for name in REQUIRED_PATHS[1:]))
 
 
 def find_toolchain_root(extracted_root: Path) -> Path:
     """Busca la carpeta que contiene BIN/TCC.EXE, INCLUDE, LIB y BGI."""
+    # Buscar compiladores evita probar cada archivo del árbol como posible raíz.
     candidates = [extracted_root]
-    candidates.extend(path for path in extracted_root.rglob("*") if path.is_dir())
-
+    candidates.extend(path.parent.parent for path in extracted_root.rglob("TCC.EXE"))
     for candidate in candidates:
         if is_toolchain_root(candidate):
             return candidate
@@ -105,22 +107,49 @@ def find_toolchain_root(extracted_root: Path) -> Path:
 
 
 def copy_toolchain(source: Path, destination: Path, force: bool) -> None:
-    """Copia el toolchain detectado hacia TURBOC3/."""
-    if destination.exists():
-        if not force:
-            raise FileExistsError(
-                f"Ya existe {destination}. Usa --force para reemplazarla."
-            )
-        shutil.rmtree(destination)
-
-    shutil.copytree(source, destination)
+    """Prepara una instalación completa antes de reemplazar la anterior."""
+    source, destination = source.resolve(), destination.resolve()
+    if source == destination or source.is_relative_to(destination) or destination.is_relative_to(source):
+        raise ValueError("La fuente y el destino no pueden solaparse.")
+    if destination.exists() and not force:
+        raise FileExistsError(f"Ya existe {destination}. Usa --force para reemplazarla.")
+    # Todo permanece en el mismo volumen para poder renombrar y recuperar en error.
+    with tempfile.TemporaryDirectory(prefix="vsbox-install-", dir=destination.parent) as name:
+        stage = Path(name) / "new"
+        backup = Path(name) / "old"
+        shutil.copytree(source, stage)
+        install_run_bat(stage)
+        # No eliminar archivos propios heredados que el repositorio aún versiona.
+        if (destination == DEST_DIR.resolve() and destination.exists()
+                and (PROJECT_ROOT / ".git").exists() and shutil.which("git")):
+            tracked = subprocess.run(
+                ["git", "-C", str(PROJECT_ROOT), "ls-files", "-z", "--", "TURBOC3/"],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+            for relative in tracked.stdout.decode("utf-8").split("\0"):
+                if not relative:
+                    continue
+                old_file = PROJECT_ROOT / relative
+                new_file = stage / Path(relative).relative_to("TURBOC3")
+                if old_file.is_file() and not new_file.exists():
+                    new_file.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(old_file, new_file)
+        if destination.exists():
+            destination.rename(backup)
+        try:
+            stage.rename(destination)
+        except OSError:
+            if backup.exists():
+                backup.rename(destination)
+            raise
 
 
 def install_run_bat(destination: Path) -> None:
     """Instala el RUN.BAT versionado dentro de TURBOC3/BIN."""
     bin_dir = destination / "BIN"
     bin_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(RUN_BAT, bin_dir / "RUN.BAT")
+    # Normalizar a CRLF incluso cuando Git haya entregado LF en Linux.
+    content = RUN_BAT.read_text(encoding="ascii").replace("\r\n", "\n")
+    (bin_dir / "RUN.BAT").write_bytes(content.replace("\n", "\r\n").encode("ascii"))
 
 
 def install_from_directory(directory_path: Path, force: bool) -> None:
@@ -130,7 +159,6 @@ def install_from_directory(directory_path: Path, force: bool) -> None:
 
     toolchain_root = find_toolchain_root(directory_path)
     copy_toolchain(toolchain_root, DEST_DIR, force)
-    install_run_bat(DEST_DIR)
 
 
 def install_from_zip(zip_path: Path, force: bool) -> None:
@@ -145,11 +173,15 @@ def install_from_zip(zip_path: Path, force: bool) -> None:
         temp_dir = Path(temp_name)
 
         with zipfile.ZipFile(zip_path, "r") as zip_file:
+            # Rechazar rutas que escapen del temporal antes de extraer el archivo.
+            for member in zip_file.infolist():
+                member_path = temp_dir / member.filename.replace("\\", "/")
+                if not member_path.resolve().is_relative_to(temp_dir.resolve()):
+                    raise ValueError(f"Ruta fuera del ZIP: {member.filename}")
             zip_file.extractall(temp_dir)
 
         toolchain_root = find_toolchain_root(temp_dir)
         copy_toolchain(toolchain_root, DEST_DIR, force)
-        install_run_bat(DEST_DIR)
 
 
 def install_from_path(source_path: Path, force: bool) -> None:
@@ -194,7 +226,7 @@ def main() -> int:
             print("Instalacion cancelada.")
             return 1
 
-        if DEST_DIR.exists():
+        if DEST_DIR.exists() and not force:
             force = ask_yes_no(
                 "Reemplazar TURBOC3",
                 f"Ya existe {DEST_DIR}.\n\n¿Quieres reemplazarla?",

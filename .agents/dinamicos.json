@@ -1,0 +1,33 @@
+{
+  "operaciones": [
+    {
+      "origen": "tools/build.py",
+      "contrato": "fuente_activo",
+      "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"
+    },
+    {
+      "origen": "projects/FSSELECT/FSSEL.C",
+      "contrato": "modo_pantalla",
+      "destino": "Guarda configuración y marca en C:/TURBOC3; la elección determina -fullscreen del programa"
+    },
+    {
+      "origen": "tools/setup_turboc3.py",
+      "contrato": "toolchain_local",
+      "destino": "Selección GUI o argumento local; extracción y reemplazo temporal"
+    },
+    {
+      "origen": "tools/reset_project.py",
+      "contrato": "limpieza_git",
+      "destino": "No versionados e ignorados concretos decididos por Git"
+    },
+    {
+      "origen": "tools/RUN.BAT",
+      "contrato": "fuente_activo",
+      "destino": "TCC compila ACTIVE, DOSDATE, enlaza GRAPHICS.LIB y escribe ejecutable/log/marca"
+    },
+    {
+      "origen": "tools/project_map.py",
+      "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"
+    }
+  ]
+}

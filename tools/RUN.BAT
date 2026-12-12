@@ -3,6 +3,8 @@ CLS
 
 IF NOT EXIST C:\TURBOC3\EXECUTE MD C:\TURBOC3\EXECUTE
 IF NOT EXIST C:\logs MD C:\logs
+IF NOT EXIST C:\TURBOC3\BUILD MD C:\TURBOC3\BUILD
+IF EXIST C:\TURBOC3\BUILD\RESULT.TXT DEL C:\TURBOC3\BUILD\RESULT.TXT
 
 REM Validar parametros recibidos desde DOSBox/VSCode:
 REM %1 = carpeta relativa, %2 = nombre sin extension, %3 = extension.
@@ -11,8 +13,8 @@ IF "%2"=="" GOTO USAGE
 IF "%3"=="" GOTO USAGE
 
 REM Limpiar solo la salida del archivo actual para no borrar otros builds.
-IF EXIST C:\TURBOC3\EXECUTE\%2%.EXE DEL C:\TURBOC3\EXECUTE\%2%.EXE >NUL
-IF EXIST C:\TURBOC3\EXECUTE\%2%.OBJ DEL C:\TURBOC3\EXECUTE\%2%.OBJ >NUL
+IF EXIST C:\TURBOC3\EXECUTE\%2.EXE DEL C:\TURBOC3\EXECUTE\%2.EXE >NUL
+IF EXIST C:\TURBOC3\EXECUTE\%2.OBJ DEL C:\TURBOC3\EXECUTE\%2.OBJ >NUL
 
 ECHO =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= INICIO =-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-= > C:\logs\OUTPUT.TXT
 ECHO. >> C:\logs\OUTPUT.TXT
@@ -35,18 +37,23 @@ ECHO =============================== COMPILANDO =============================== 
 
 REM Compilar usando INCLUDE, LIB y salida en EXECUTE.
 REM C:\projects\3D permite compartir TRIGLUT.H entre todos los ejemplos 3D.
-TCC.EXE -IC:\TURBOC3\INCLUDE -IC:\projects\3D -LC:\TURBOC3\LIB -nC:\TURBOC3\EXECUTE C:\%1\%2%3 GRAPHICS.LIB >> C:\logs\OUTPUT.TXT
+REM D: contiene los headers locales de la carpeta original del fuente.
+TCC.EXE -IC:\TURBOC3\INCLUDE -IC:\projects\3D -ID:\ -LC:\TURBOC3\LIB -nC:\TURBOC3\EXECUTE C:\%1\%2%3 GRAPHICS.LIB >> C:\logs\OUTPUT.TXT
+IF ERRORLEVEL 1 GOTO ERROR
 
 REM Verificar si el EXE fue creado
-IF NOT EXIST C:\TURBOC3\EXECUTE\%2%.EXE GOTO ERROR
+IF NOT EXIST C:\TURBOC3\EXECUTE\%2.EXE GOTO ERROR
+REM El lanzador comprueba esta marca porque DOSBox no propaga el fallo de TCC.
+ECHO OK > C:\TURBOC3\BUILD\RESULT.TXT
+IF "%4"=="CHECK" GOTO END
 
-ECHO Archivo compilado .EXE guardado en C:\TURBOC3\EXECUTE\%2%.EXE >> C:\logs\OUTPUT.TXT
+ECHO Archivo compilado .EXE guardado en C:\TURBOC3\EXECUTE\%2.EXE >> C:\logs\OUTPUT.TXT
 ECHO. >> C:\logs\OUTPUT.TXT
 
 REM Ejecutar desde C:\TURBOC3 para que rutas relativas como "BGI" funcionen.
 CD C:\TURBOC3
 CLS
-C:\TURBOC3\EXECUTE\%2%.EXE
+C:\TURBOC3\EXECUTE\%2.EXE
 GOTO END
 
 :USAGE

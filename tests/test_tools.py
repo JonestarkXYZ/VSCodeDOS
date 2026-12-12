@@ -1,0 +1,326 @@
+"""Pruebas con toolchains ficticios y repositorios Git desechables."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_tool(name):
+    """Carga herramientas por ruta, sin modificar sys.path ni crear bytecode."""
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+builder = load_tool("build")
+installer = load_tool("setup_turboc3")
+project_map = load_tool("project_map")
+
+
+def fake_toolchain(root):
+    """Crea solo los archivos necesarios para probar preparación sin ejecutar DOS."""
+    for name in ("BIN/TCC.EXE", "INCLUDE/GRAPHICS.H", "LIB/GRAPHICS.LIB"):
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"fixture")
+    (root / "BGI").mkdir()
+
+
+class ToolsTests(unittest.TestCase):
+    """Los efectos destructivos se restringen a TemporaryDirectory."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="vsbox-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def test_prepare_spaces_headers_and_crlf(self):
+        fake_toolchain(self.root / "TURBOC3")
+        (self.root / "tools").mkdir()
+        shutil.copy2(ROOT / "tools/RUN.BAT", self.root / "tools/RUN.BAT")
+        source = self.root / "carpeta con espacios" / "nombre largo.cpp"
+        source.parent.mkdir()
+        source.write_text('#include "local.h"\n', encoding="ascii")
+        result = builder.prepare_source(source, self.root)
+        self.assertEqual(result.name, "ACTIVE.CPP")
+        self.assertEqual(result.read_bytes(), source.read_bytes())
+        batch = (self.root / "TURBOC3/BIN/RUN.BAT").read_bytes()
+        self.assertNotIn(b"\n", batch.replace(b"\r\n", b""))
+        command = builder.build_command("dosbox", source, result, True, False)
+        self.assertIn(f'mount d "{source.parent}"', command)
+        self.assertIn("RUN.BAT TURBOC3\\BUILD ACTIVE .CPP CHECK", command)
+
+    def test_prepare_rejects_outside_and_wrong_extension(self):
+        outside = self.root.parent / "outside.c"
+        with self.assertRaises(ValueError):
+            builder.prepare_source(outside, self.root)
+        invalid = self.root / "not-c.txt"
+        invalid.write_text("no")
+        with self.assertRaises(ValueError):
+            builder.prepare_source(invalid, self.root)
+
+    def test_selector_builds_once_and_reuses_cached_executable(self):
+        source = self.root / "projects/FSSELECT/FSSEL.C"
+        source.parent.mkdir(parents=True)
+        shutil.copy2(ROOT / "projects/FSSELECT/FSSEL.C", source)
+        selector = self.root / "TURBOC3/BUILD/FSSEL.EXE"
+
+        def compile_selector(command, **kwargs):
+            self.assertTrue(any("TCC.EXE" in value and "FSSEL.C" in value for value in command))
+            selector.write_bytes(b"compiled fixture")
+            # Un EXE más reciente que su fuente no debe recompilarse al volver.
+            timestamp = source.stat().st_mtime + 2
+            os.utime(selector, (timestamp, timestamp))
+
+        with patch.object(builder, "PROJECT_ROOT", self.root):
+            with patch.object(builder.subprocess, "run", side_effect=compile_selector) as run:
+                builder.ensure_selector("dosbox")
+                builder.ensure_selector("dosbox")
+                self.assertEqual(run.call_count, 1)
+            timestamp = selector.stat().st_mtime + 2
+            os.utime(source, (timestamp, timestamp))
+            with patch.object(builder.subprocess, "run", side_effect=compile_selector) as run:
+                builder.ensure_selector("dosbox")
+                self.assertEqual(run.call_count, 1)
+
+    def test_selector_reads_both_choices_and_rejects_cancelled_selection(self):
+        build = self.root / "TURBOC3/BUILD"
+        build.mkdir(parents=True)
+        (build / "FSSEL.EXE").write_bytes(b"cached fixture")
+        config = self.root / "TURBOC3/FULLSCR.CFG"
+        marker = build / "FSSEL.OK"
+        with patch.object(builder, "PROJECT_ROOT", self.root):
+            for choice in ("0", "1"):
+                marker.write_text("old")
+
+                def select(command, **kwargs):
+                    self.assertIn("C:\\TURBOC3\\BUILD\\FSSEL.EXE", command)
+                    self.assertFalse(marker.exists())
+                    config.write_text(choice + "\n")
+                    marker.write_text("OK\n")
+
+                with patch.object(builder.subprocess, "run", side_effect=select):
+                    self.assertEqual(builder.select_screen("dosbox"), choice == "1")
+            with patch.object(builder.subprocess, "run"):
+                with self.assertRaisesRegex(RuntimeError, "cancelada"):
+                    builder.select_screen("dosbox")
+            self.assertEqual(config.read_text().strip(), "1")
+
+    def test_normal_build_selects_before_compiling_and_uses_chosen_mode(self):
+        staged = self.root / "TURBOC3/BUILD/ACTIVE.C"
+        staged.parent.mkdir(parents=True)
+        events = []
+
+        def select(executable):
+            events.append("select")
+            return True
+
+        def execute(command, **kwargs):
+            events.append("compile_and_run")
+            self.assertIn("-fullscreen", command)
+            (staged.parent / "RESULT.TXT").write_text("OK\n")
+
+        with (patch.object(builder, "PROJECT_ROOT", self.root),
+              patch.object(builder, "find_dosbox", return_value="dosbox"),
+              patch.object(builder, "prepare_source", return_value=staged),
+              patch.object(builder, "select_screen", side_effect=select),
+              patch.object(builder.subprocess, "run", side_effect=execute),
+              patch.object(sys, "argv", ["build.py", "src/main.c"])):
+            self.assertEqual(builder.main(), 0)
+        self.assertEqual(events, ["select", "compile_and_run"])
+
+    @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
+                         "Prueba real opcional: VSBOX_TEST_DOSBOX=1")
+    def test_real_selector_timeout_preserves_both_saved_modes(self):
+        # Ejecutar una copia del EXE en un montaje temporal sin tocar FULLSCR local.
+        executable = builder.find_dosbox()
+        original = builder.ensure_selector(executable)
+        folder = self.root / "TURBOC3/BUILD"
+        folder.mkdir(parents=True)
+        shutil.copy2(original, folder / "FSSEL.EXE")
+        config = self.root / "TURBOC3/FULLSCR.CFG"
+        run = subprocess.run
+
+        def run_with_timeout(*args, **kwargs):
+            return run(*args, timeout=20, **kwargs)
+
+        with (patch.object(builder, "PROJECT_ROOT", self.root),
+              patch.object(builder.subprocess, "run", side_effect=run_with_timeout)):
+            for choice in ("0", "1"):
+                with self.subTest(saved_mode=choice):
+                    config.write_text(choice + "\n", encoding="ascii")
+                    started = time.monotonic()
+                    self.assertEqual(builder.select_screen(executable), choice == "1")
+                    self.assertGreaterEqual(time.monotonic() - started, 4.0)
+                    self.assertEqual(config.read_text(encoding="ascii").strip(), choice)
+                    self.assertEqual((folder / "FSSEL.OK").read_text().strip(), "OK")
+
+    @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
+                         "Prueba real opcional: VSBOX_TEST_DOSBOX=1")
+    def test_real_selector_arrows_do_not_redraw_frame(self):
+        # Compilar el mismo fuente con teclado simulado y contadores conio.
+        executable = builder.find_dosbox()
+        (self.root / "TURBOC3/BUILD").mkdir(parents=True)
+        (self.root / "TURBOC3/FULLSCR.CFG").write_text("1\n", encoding="ascii")
+        shutil.copy2(ROOT / "projects/FSSELECT/FSSEL.C", self.root / "FSSEL.C")
+        shutil.copy2(ROOT / "tests/fixtures/SELKEY.C", self.root / "SELKEY.C")
+        command = [executable]
+        if os.name == "nt":
+            command.append("-noconsole")
+        commands = [f'mount c "{self.root}"', f'mount d "{ROOT}"',
+                    "d:", "cd TURBOC3\\BIN",
+                    "TCC.EXE -ID:\\TURBOC3\\INCLUDE -IC:\\ "
+                    "-LD:\\TURBOC3\\LIB -nC:\\ C:\\SELKEY.C > C:\\BUILD.TXT",
+                    "C:\\SELKEY.EXE", "exit"]
+        for value in commands:
+            command.extend(["-c", value])
+        subprocess.run(command, cwd=ROOT, check=True, timeout=20)
+        report = self.root / "SELTEST.TXT"
+        log = (self.root / "BUILD.TXT").read_text(encoding="cp437")
+        self.assertTrue(report.is_file(), log)
+        # Inicial + dos cambios; repetir Arriba sobre la misma opción no repinta.
+        self.assertEqual(report.read_text().strip(),
+                         "result=0 clears=1 option_rows=6 keys=7")
+        self.assertEqual((self.root / "TURBOC3/FULLSCR.CFG").read_text().strip(), "1")
+
+    def test_install_discovers_nested_toolchain_and_replaces(self):
+        source = self.root / "package/WinRoot/TURBOC3"
+        fake_toolchain(source)
+        self.assertEqual(installer.find_toolchain_root(self.root / "package"), source)
+        target = self.root / "target"
+        target.mkdir()
+        (target / "old.txt").write_text("old")
+        with self.assertRaises(FileExistsError):
+            installer.copy_toolchain(source, target, False)
+        installer.copy_toolchain(source, target, True)
+        self.assertTrue((target / "BIN/TCC.EXE").exists())
+        self.assertTrue((target / "BIN/RUN.BAT").exists())
+        self.assertFalse((target / "old.txt").exists())
+
+    def test_install_copy_failure_preserves_previous_install(self):
+        source = self.root / "source"
+        fake_toolchain(source)
+        target = self.root / "target"
+        target.mkdir()
+        (target / "keep").write_text("previous")
+        with patch.object(installer.shutil, "copytree", side_effect=OSError("copy failed")):
+            with self.assertRaises(OSError):
+                installer.copy_toolchain(source, target, True)
+        self.assertEqual((target / "keep").read_text(), "previous")
+
+    def test_install_rename_failure_rolls_back(self):
+        source = self.root / "source"
+        fake_toolchain(source)
+        target = self.root / "target"
+        target.mkdir()
+        (target / "keep").write_text("previous")
+        rename = Path.rename
+
+        def fail_new(path, destination):
+            # Fallar solo al publicar; permitir mover y recuperar la copia previa.
+            if path.name == "new":
+                raise OSError("publication failed")
+            return rename(path, destination)
+
+        with patch.object(Path, "rename", fail_new):
+            with self.assertRaises(OSError):
+                installer.copy_toolchain(source, target, True)
+        self.assertEqual((target / "keep").read_text(), "previous")
+
+    def test_install_rejects_overlapping_paths(self):
+        fake_toolchain(self.root / "source")
+        source = self.root / "source"
+        for target in (source, source / "nested", self.root):
+            with self.assertRaises(ValueError):
+                installer.copy_toolchain(source, target, True)
+
+    def test_zip_install_and_traversal_rejection(self):
+        archive = self.root / "tool.zip"
+        with zipfile.ZipFile(archive, "w") as zip_file:
+            for name in ("BIN/TCC.EXE", "INCLUDE/GRAPHICS.H", "LIB/GRAPHICS.LIB", "BGI/"):
+                zip_file.writestr("package/TURBOC3/" + name, b"fixture")
+        target = self.root / "installed"
+        with patch.object(installer, "DEST_DIR", target):
+            installer.install_from_zip(archive, False)
+        self.assertTrue((target / "BIN/RUN.BAT").is_file())
+        with zipfile.ZipFile(archive, "w") as zip_file:
+            zip_file.writestr("../escape.txt", "invalid")
+        with self.assertRaises(ValueError):
+            installer.install_from_zip(archive, False)
+        self.assertFalse((self.root / "escape.txt").exists())
+
+    @unittest.skipUnless(shutil.which("git"), "Requiere Git")
+    def test_reset_preview_and_apply_preserve_index_and_nested_repo(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        tools = self.root / "tools"
+        tools.mkdir()
+        script = tools / "reset_project.py"
+        shutil.copy2(ROOT / "tools/reset_project.py", script)
+        tracked = self.root / "tracked.txt"
+        tracked.write_text("original")
+        (self.root / ".gitignore").write_text("cache/\n")
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        tracked.write_text("modified")
+        cache = self.root / "cache"
+        cache.mkdir()
+        (cache / "ignored").write_text("delete")
+        untracked = self.root / "new.txt"
+        untracked.write_text("delete")
+        nested = self.root / "nested"
+        subprocess.run(["git", "init", "-q", str(nested)], check=True)
+        (nested / "keep").write_text("keep")
+        preview = subprocess.run([sys.executable, "-B", str(script)], capture_output=True)
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertTrue(untracked.exists())
+        self.assertTrue(cache.exists())
+        applied = subprocess.run([sys.executable, "-B", str(script), "--apply"], capture_output=True)
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertFalse(untracked.exists())
+        self.assertFalse(cache.exists())
+        self.assertEqual(tracked.read_text(), "modified")
+        self.assertTrue(script.exists())
+        self.assertTrue((nested / "keep").exists())
+        self.assertTrue((self.root / ".git").exists())
+
+    def test_map_preserves_ids_and_does_not_reuse_retired_ids(self):
+        folder = self.root / ".agents"
+        folder.mkdir()
+        (folder / "red.tsv").write_text("F\t7\tkeep.txt\tKeep\n", encoding="utf-8")
+        (folder / "proyecto.json").write_text(json.dumps({"siguiente_id": 20}), encoding="utf-8")
+        for name in ("keep.txt", "new.txt"):
+            (self.root / name).write_text("fixture")
+        with (patch.object(project_map, "ROOT", self.root),
+              patch.object(project_map, "MAP", folder),
+              patch.object(project_map, "collect_edges", return_value=([], []))):
+            bundle = project_map.build_bundle("test", "base")
+        records = [json.loads(line) for line in bundle["archivos.jsonl"].splitlines()]
+        self.assertEqual({row["ruta"]: row["id"] for row in records},
+                         {"keep.txt": 7, "new.txt": 20})
+
+    @unittest.skipUnless(shutil.which("git"), "Requiere Git")
+    def test_reset_refuses_apply_when_script_is_not_in_index(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / "tools").mkdir()
+        script = self.root / "tools/reset_project.py"
+        shutil.copy2(ROOT / "tools/reset_project.py", script)
+        untracked = self.root / "keep.txt"
+        untracked.write_text("keep")
+        result = subprocess.run([sys.executable, "-B", str(script), "--apply"], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(untracked.exists())
+        self.assertTrue(script.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

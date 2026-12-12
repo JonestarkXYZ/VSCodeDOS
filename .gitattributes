@@ -1,0 +1,4 @@
+# Checkouts reproducibles entre Windows y Linux; DOS necesita BAT con CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.BAT text eol=crlf
