@@ -1,0 +1,10 @@
+VSBOX - Musica 8-bit escrita a mano
+
+Archivo: C:\PROJECTS\SONIDO\MUSICA8\MUSIC.TXT
+Tempo: 120 BPM, velocidad: 100%, pitch: 100%
+Sample rate: 11025 Hz, loop: SI
+
+Frecuencia: 238 eventos (Frecuencia), LOOP en evento 26
+Bateria: 1 eventos (Bateria)
+
+CHECK: archivo cargado correctamente.

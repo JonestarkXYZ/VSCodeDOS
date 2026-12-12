@@ -1,0 +1,37 @@
+// .vscode/tasks.json — Ejecutar DOSBox en Windows con ruta absoluta
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "DOSBox (Windows)",
+      "type": "process", // ejecuta directamente el binario
+      // Ruta completa a DOSBox.exe (barras escapadas)
+      "command": "C:\\Program Files (x86)\\DOSBox-0.74-3\\DOSBox.exe",
+      "args": [
+        "-noconsole",
+        //"-fullscreen",
+        //"-fullresolution=desktop",
+        // Monta la carpeta del proyecto como C:
+        "-c", "mount c \"${workspaceFolder}\"",
+        // Cambia a la unidad C:
+        "-c", "c:",
+        // Entra al directorio de Turbo C
+        "-c", "cd TURBOC3\\BIN",
+        // Ejecuta tu RUN.BAT con variables de VS Code
+        "-c", "RUN.BAT ${relativeFileDirname} ${fileBasenameNoExtension} ${fileExtname}"
+      ],
+      "options": {
+        // Directorio de trabajo del proceso
+        "cwd": "${workspaceFolder}"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}

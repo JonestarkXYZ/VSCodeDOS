@@ -1,0 +1,5 @@
+Turbo C++ Version 3.00 Copyright (c) 1992 Borland International
+c:\turboc3\build\conway.cpp:
+Turbo Link  Version 5.0 Copyright (c) 1992 Borland International
+
+	Available memory 4036584

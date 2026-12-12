@@ -1,0 +1,25 @@
+VSBOX conversion log
+Inicio: 2026-05-19T22:29:26
+Fuente recibida: /home/jonathan/Documentos/MyProjects/FL Studio/Proyectos/trap raro.mp3
+Fuente absoluta: /home/jonathan/Documentos/MyProjects/FL Studio/Proyectos/trap raro.mp3
+Variable rate usada por Python: 16000 Hz
+Nombre DOS base: SOUND
+Tamano fuente: 868379 bytes
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.RAW
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.WAV
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/SOUND.TXT
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/projects/Sonido/Reproducir sonido/CONVERT_LOG.TXT
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.RAW
+Borrado previo: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.TXT
+Backend: ffmpeg
+WAV verificado: mono, unsigned 8-bit, 16000 Hz
+Frames WAV: 578874
+Bytes RAW: 578874
+Bytes WAV: 578996
+Duracion esperada: 36.180 s
+Runtime RAW: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.RAW
+Runtime RAW bytes: 578874
+Runtime Hz cfg: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SNDHZ.CFG
+Runtime metadata: /home/jonathan/Documentos/MyProjects/VSCode/DOSbox/VSBOX/TURBOC3/SOUND.TXT
+Tiempo total conversion: 1.196 s
+Fin: 2026-05-19T22:29:27
