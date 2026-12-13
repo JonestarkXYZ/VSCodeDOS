@@ -7,6 +7,7 @@ import configparser
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -62,12 +63,23 @@ def saved_screen(root: Path) -> bool:
     return choice == "1"
 
 
-def run_dosbox(command: list[str]) -> None:
+def uses_wheel_keys(source: Path) -> bool:
+    """El adaptador es optativo por fuente, nunca se activa en el selector."""
+    return source.is_file() and bool(re.search(
+        r'^\s*#\s*define\s+VSBOX_MOUSE_WHEEL_KEYS\s+1\b',
+        source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE))
+
+
+def run_dosbox(command: list[str], *, wheel_keys: bool = False) -> None:
     """El cwd mantiene también los stdout.txt/stderr.txt internos de SDL en logs."""
     logs = PROJECT_ROOT / "logs"
     logs.mkdir(exist_ok=True)
     with (logs / "stdout.txt").open("ab") as out, (logs / "stderr.txt").open("ab") as err:
-        subprocess.run(command, cwd=logs, stdout=out, stderr=err, check=True)
+        if wheel_keys and os.name == "nt":
+            adapter = runpy.run_path(str(PROJECT_ROOT / "tools/windows/mouse_wheel.py"))
+            adapter["run_with_wheel"](command, cwd=logs, stdout=out, stderr=err)
+        else:
+            subprocess.run(command, cwd=logs, stdout=out, stderr=err, check=True)
 
 
 def find_dosbox(explicit: str | None = None) -> str:
@@ -221,7 +233,10 @@ def main() -> int:
         command = build_command(executable, source, staged, args.compile_only, fullscreen,
                                 settings["machine"], settings["cycles"])
         print(f"DOSBox: {source}", flush=True)
-        run_dosbox(command)
+        if not args.compile_only and os.name == "nt" and uses_wheel_keys(staged):
+            run_dosbox(command, wheel_keys=True)
+        else:
+            run_dosbox(command)
         result = PROJECT_ROOT / "TURBOC3" / "BUILD" / "RESULT.TXT"
         output = PROJECT_ROOT / "logs" / "OUTPUT.TXT"
         print(f"Log: {output}")

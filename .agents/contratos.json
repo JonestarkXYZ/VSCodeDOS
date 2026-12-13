@@ -25,6 +25,13 @@
       "evidencia": "prepare_source y build_command"
     },
     {
+      "id": "rueda_windows",
+      "origen": "tools/build.py",
+      "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
+      "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. MONA consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
+      "evidencia": "uses_wheel_keys, run_dosbox, run_with_wheel, forward_wheel y handleKey"
+    },
+    {
       "id": "perfil_video",
       "origen": "tools/build.py",
       "entrada": "dosbox.machine en config/settings.ini",

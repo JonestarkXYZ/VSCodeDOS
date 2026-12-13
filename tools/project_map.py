@@ -18,17 +18,22 @@ MAP = ROOT / ".agents"
 EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__",
             "dist", ".venv", "venv"}
 # Ejemplo revisado expresamente; el resto del archivo historico sigue excluido.
-INCLUDED_TEST_FILES = ("test/Cubo/COLOR.CPP",)
+INCLUDED_TEST_FILES = ("test/Cubo/COLOR.CPP", "test/Show3D/MONA.CPP")
 ROOT_OUTPUTS = {"LOG.TXT", "OUTPUT.TXT", "stdout.txt", "stderr.txt"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
 DESCRIPTIONS = {
+    "test/Show3D/MONA.CPP": "Visor OBJ con luz fija, giro, zoom y contornos conmutables",
+    "tools/windows/mouse_wheel.py": "Puente optativo de rueda a RePag/AvPag solo para la ventana DOSBox propia",
+    "tests/test_mouse_wheel.py": "Regresion de acumulacion, foco, teclado dirigido y activacion del puente",
+    "models/model_mona.obj": "Malla Suzanne de 507 vertices y 500 caras OBJ",
+    "docs/VISOR_MONA.md": "Plan, uso y limites del visor OBJ con mouse",
     "test/Cubo/COLOR.CPP": "Cubo relleno con visibilidad en perspectiva y doble pagina parcial",
     "doc/OBJETOS_3D_EN_MOVIMIENTO.md": "Diagnostico, captura y dibujo parcial de objetos 3D",
     "tools/windows/capture_dosbox.py": "Secuencia PNG de la ventana DOSBox o captura nativa",
-    "src/paint_polygons.c": "Pintado BGI de poligonos persistentes con descarte horario",
-    "src/paint_polygons.h": "API de escenas, visibilidad y coordenadas XY; alias PPOLY.H",
-    "tests/fixtures/POLYTEST.C": "Regresion DOS de pixels, paginas y geometria persistente",
+    "src/paint_polygons.c": "Pintado BGI persistente, descarte horario y tonos de luz direccional",
+    "src/paint_polygons.h": "API de escenas XY e iluminacion gris; alias PPOLY.H",
+    "tests/fixtures/POLYTEST.C": "Regresion DOS de pixels, paginas, geometria y luz direccional",
     ".gitattributes": "Finales de línea portables y BAT con CRLF",
     ".gitignore": "Exclusiones de instalación y resultados locales",
     ".vscode/tasks.json": "Tarea de compilación por sistema operativo",
@@ -84,7 +89,8 @@ def inventory() -> list[str]:
                 continue
             if relative.startswith("logs/") and relative != "logs/.gitkeep":
                 continue
-            if path.suffix.lower() in {".zip", ".exe", ".obj", ".pyc", ".pyo"}:
+            # Este OBJ es una malla fuente, no un resultado del compilador.
+            if path.suffix.lower() in {".zip", ".exe", ".obj", ".pyc", ".pyo"} and relative != "models/model_mona.obj":
                 continue
             paths.append(relative)
     for relative in INCLUDED_TEST_FILES:
@@ -157,19 +163,31 @@ def collect_edges(paths, ids):
         add(runner, "r", "environments/python-version", "environments/python-version", "Lee la version fijada antes de preparar el entorno")
     add("tools/windows/capture_dosbox.py", "i", "tools/build.py", 'ROOT / "tools/build.py"',
         "Carga localizacion de DOSBox y configuracion compartidas sin compilar")
+    add("tools/build.py", "c", "tools/windows/mouse_wheel.py", '"tools/windows/mouse_wheel.py"',
+        "Carga el puente optativo de rueda al ejecutar un fuente marcado en Windows")
+    add("tests/test_mouse_wheel.py", "t", "tools/windows/mouse_wheel.py", '"tools/windows/mouse_wheel.py"',
+        "Comprueba acumulacion, aislamiento por foco/PID, mensajes y entorno SDL local")
+    add("tests/test_mouse_wheel.py", "t", "tools/build.py", '"tools/build.py"',
+        "Comprueba la marca optativa y el camino sin puente")
     add("src/paint_polygons.c", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
         "Incluye el header preparado con alias DOS 8.3")
     add("test/Cubo/COLOR.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
         "Usa la API persistente mediante su alias DOS")
     add("test/Cubo/COLOR.CPP", "c", "src/paint_polygons.c", "pp_paint(&scene",
         "Actualiza y pinta las caras XY mediante el modulo enlazado")
+    add("test/Show3D/MONA.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Reutiliza la API BGI existente mediante su alias DOS")
+    add("test/Show3D/MONA.CPP", "c", "src/paint_polygons.c", "pp_paint(&batch",
+        "Pinta caras en lotes de 64 y fija tonos solares con pp_light_gray al cargar")
+    add("test/Show3D/MONA.CPP", "r", "models/model_mona.obj", "model_mona.obj",
+        "Carga el OBJ por ruta DOS o localiza el alias 8.3 del objeto Suzanne")
     for path in ("src/paint_polygons.c", "src/paint_polygons.h"):
         add("tools/build.py", "r", path, '"' + Path(path).name + '"',
             "Copia el modulo optativo como PPOLY.C/H en BUILD")
     add("tests/fixtures/POLYTEST.C", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
         "Prueba mediante el header publico preparado para DOS")
     add("tests/fixtures/POLYTEST.C", "t", "src/paint_polygons.c", "pp_paint(&scene",
-        "Verifica pixeles reales BGI, visibilidad, movimiento y cache de pagina")
+        "Verifica pixels BGI, paginas, geometria, cuatro tonos difusos y vectores nulos")
     add("tests/test_tools.py", "t", "src/paint_polygons.c", '"src/paint_polygons.c"',
         "Prepara y enlaza el modulo real en un montaje DOS temporal")
     add("tests/test_tools.py", "r", "tests/fixtures/POLYTEST.C", '"tests/fixtures/POLYTEST.C"',
@@ -245,7 +263,7 @@ def build_bundle(date, old_revision=None):
                      "tools/release.py"],
         "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
-        "exclusiones": sorted(EXCLUDED - {"test"}) + ["test excepto test/Cubo/COLOR.CPP", "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
+        "exclusiones": sorted(EXCLUDED - {"test"}) + ["test excepto " + " y ".join(INCLUDED_TEST_FILES), "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode excepto models/model_mona.obj", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
                     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
@@ -261,6 +279,9 @@ def build_bundle(date, old_revision=None):
          "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; include PPOLY.H prepara src/paint_polygons.c y .h como PPOLY.C/H y anade el modulo optativo; requiere toolchain local",
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
          "evidencia": "prepare_source y build_command"},
+        {"id": "rueda_windows", "origen": "tools/build.py", "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
+         "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. MONA consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
+         "evidencia": "uses_wheel_keys, run_dosbox, run_with_wheel, forward_wheel y handleKey"},
         {"id": "perfil_video", "origen": "tools/build.py", "entrada": "dosbox.machine en config/settings.ini",
          "regla": "vgaonly predeterminado evita bandas observadas en BGI a 3000 ciclos; -machine configura compilacion/ejecucion; admite perfiles DOSBox oficiales incluido svga_s3 para VESA; dosbox.cycles configura CPU fija (30000 predeterminado, 1000..1000000) mediante CONFIG interno; no altera el selector ni AppData; capturas reutilizan el perfil y tienen --cycles propio",
          "evidencia": "load_settings, build_command y tools/windows/capture_dosbox.py"},
@@ -288,6 +309,7 @@ def build_bundle(date, old_revision=None):
     dynamics = {"operaciones": [
         {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
+        {"origen": "tools/build.py", "contrato": "rueda_windows", "destino": "tools/windows/mouse_wheel.py instala un hook temporal, filtra rueda por ventana/PID y mantiene la espera del proceso hijo"},
         {"origen": "projects/FSSELECT/FSSEL.C", "contrato": "modo_pantalla", "destino": "Guarda config/FULLSCR.CFG y marca TURBOC3/BUILD/FSSEL.OK; la elección determina -fullscreen del programa"},
         {"origen": "tools/setup_turboc3.py", "contrato": "toolchain_local", "destino": "Selección GUI o argumento local; extracción y reemplazo temporal"},
         {"origen": "tools/reset_project.py", "contrato": "limpieza_git", "destino": "No versionados e ignorados concretos decididos por Git"},
@@ -365,6 +387,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
 - Se prepara una unidad C/C++; incluir PPOLY.H activa exclusivamente el modulo
   src/paint_polygons.c, preparado como PPOLY.C/H y enlazado en RUN.BAT.
+- La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
+  al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
+  SDL 1.2 usa windib solo en ese proceso. Selector y compile-only no lo activan.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
@@ -417,9 +442,11 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
-El ejemplo test/Cubo/COLOR.CPP se incluye expresamente; el resto de test sigue
-fuera del inventario. Su guia esta en doc/OBJETOS_3D_EN_MOVIMIENTO.md y la
-herramienta de secuencias en tools/windows/capture_dosbox.py.
+Los ejemplos test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP se incluyen expresamente;
+el resto de test sigue fuera del inventario. Sus guias estan en
+doc/OBJETOS_3D_EN_MOVIMIENTO.md y docs/VISOR_MONA.md. La malla fuente
+models/model_mona.obj se incluye aunque otros OBJ compilados se excluyan.
+La herramienta de secuencias esta en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del
 inventario para evitar huellas autorreferentes; su conjunto se valida aparte.

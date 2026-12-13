@@ -8,6 +8,7 @@ F	46	doc/OBJETOS_3D_EN_MOVIMIENTO.md	Diagnostico, captura y dibujo parcial de ob
 F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
 F	39	docs/ENTORNOS_PYTHON.md	Plan, requisitos y limites del Python local y EXE
 F	36	docs/PUBLICACION.md	Auditoría y publicación sin historial previo
+F	52	docs/VISOR_MONA.md	Plan, uso y limites del visor OBJ con mouse
 F	40	environments/README.md	Uso de los interpretes locales por sistema
 F	41	environments/linux/.gitkeep	Conserva la carpeta del entorno Linux
 F	42	environments/python-version	Version fijada del Python del proyecto
@@ -20,15 +21,18 @@ F	10	models/model2.txt	Modelo geométrico de vértices y aristas
 F	11	models/model3.txt	Modelo geométrico de vértices y aristas
 F	12	models/model4.txt	Modelo geométrico de vértices y aristas
 F	13	models/model5.txt	Modelo geométrico de vértices y aristas
+F	53	models/model_mona.obj	Malla Suzanne de 507 vertices y 500 caras OBJ
 F	14	projects/3D/README.TXT	Guía 3D histórica; cita ejemplos ausentes
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	32	projects/FSSELECT/FSSEL.C	Selector DOS con último modo y cuenta regresiva
 F	16	src/main.c	Visor BGI de cinco modelos geométricos
-F	49	src/paint_polygons.c	Pintado BGI de poligonos persistentes con descarte horario
-F	50	src/paint_polygons.h	API de escenas, visibilidad y coordenadas XY; alias PPOLY.H
+F	49	src/paint_polygons.c	Pintado BGI persistente, descarte horario y tonos de luz direccional
+F	50	src/paint_polygons.h	API de escenas XY e iluminacion gris; alias PPOLY.H
 F	47	test/Cubo/COLOR.CPP	Cubo relleno con visibilidad en perspectiva y doble pagina parcial
-F	51	tests/fixtures/POLYTEST.C	Regresion DOS de pixels, paginas y geometria persistente
+F	54	test/Show3D/MONA.CPP	Visor OBJ con luz fija, giro, zoom y contornos conmutables
+F	51	tests/fixtures/POLYTEST.C	Regresion DOS de pixels, paginas, geometria y luz direccional
 F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
+F	55	tests/test_mouse_wheel.py	Regresion de acumulacion, foco, teclado dirigido y activacion del puente
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
 F	19	tools/DOSDATE.C	Escribe fecha y hora DOS para el log
@@ -46,6 +50,7 @@ F	28	tools/reset_project.py	Vista previa o limpieza de no versionados
 F	29	tools/setup_turboc3.py	Instalador compartido desde ZIP o carpeta
 F	30	tools/windows/build.py	Entrada por sistema para build
 F	48	tools/windows/capture_dosbox.py	Secuencia PNG de la ventana DOSBox o captura nativa
+F	56	tools/windows/mouse_wheel.py	Puente optativo de rueda a RePag/AvPag solo para la ventana DOSBox propia
 F	45	tools/windows/run_python.ps1	Descarga Python local y crea o reutiliza venv Windows
 F	31	tools/windows/setup_turboc3.py	Entrada por sistema para setup_turboc3
 E	3	c	25
@@ -114,6 +119,7 @@ E	22	c	30
 E	22	c	45
 E	23	c	20
 E	23	c	32
+E	23	c	56
 E	23	r	20
 E	23	r	38
 E	23	r	49
@@ -169,3 +175,13 @@ E	48	r	38
 E	49	i	50
 E	51	i	50
 E	51	t	49
+E	52	d	47
+E	52	d	49
+E	52	d	53
+E	52	d	54
+E	52	d	56
+E	54	c	49
+E	54	i	50
+E	54	r	53
+E	55	t	23
+E	55	t	56

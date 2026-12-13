@@ -45,6 +45,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
 - Se prepara una unidad C/C++; incluir PPOLY.H activa exclusivamente el modulo
   src/paint_polygons.c, preparado como PPOLY.C/H y enlazado en RUN.BAT.
+- La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
+  al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
+  SDL 1.2 usa windib solo en ese proceso. Selector y compile-only no lo activan.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
@@ -97,9 +100,11 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
-El ejemplo test/Cubo/COLOR.CPP se incluye expresamente; el resto de test sigue
-fuera del inventario. Su guia esta en doc/OBJETOS_3D_EN_MOVIMIENTO.md y la
-herramienta de secuencias en tools/windows/capture_dosbox.py.
+Los ejemplos test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP se incluyen expresamente;
+el resto de test sigue fuera del inventario. Sus guias estan en
+doc/OBJETOS_3D_EN_MOVIMIENTO.md y docs/VISOR_MONA.md. La malla fuente
+models/model_mona.obj se incluye aunque otros OBJ compilados se excluyan.
+La herramienta de secuencias esta en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del
 inventario para evitar huellas autorreferentes; su conjunto se valida aparte.

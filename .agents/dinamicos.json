@@ -11,6 +11,11 @@
       "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"
     },
     {
+      "origen": "tools/build.py",
+      "contrato": "rueda_windows",
+      "destino": "tools/windows/mouse_wheel.py instala un hook temporal, filtra rueda por ventana/PID y mantiene la espera del proceso hijo"
+    },
+    {
       "origen": "projects/FSSELECT/FSSEL.C",
       "contrato": "modo_pantalla",
       "destino": "Guarda config/FULLSCR.CFG y marca TURBOC3/BUILD/FSSEL.OK; la elección determina -fullscreen del programa"

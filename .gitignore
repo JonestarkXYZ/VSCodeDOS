@@ -38,6 +38,9 @@ venv/
 *.bgi
 *.raw
 
+# Geometria OBJ de entrada; no es un objeto compilado de Turbo C.
+!models/model_mona.obj
+
 # Estado local del selector; settings.ini conserva los valores compartidos.
 /config/FULLSCR.CFG
 

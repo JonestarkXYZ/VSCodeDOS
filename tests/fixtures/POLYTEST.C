@@ -15,6 +15,7 @@ static void check(int condition, int line) {
 
 int main(void) {
     int gd = VGA, gm = VGAMED, front, back, i;
+    int gray[4] = {BLACK, DARKGRAY, LIGHTGRAY, WHITE};
     unsigned long revision;
     PPPoint clockwise[4] = {{30,30},{70,30},{70,70},{30,70}};
     PPPoint reverse[4] = {{100,30},{100,70},{140,70},{140,30}};
@@ -23,6 +24,16 @@ int main(void) {
     PPPoint zero[3] = {{0,0},{0,0},{0,0}};
     report = fopen("C:\\logs\\POLYTEST.TXT", "w");
     if (!report) return 1;
+    /* Iluminacion independiente de BGI: direccion, escala y entradas nulas. */
+    CHECK(pp_light_gray(0,0,1, 0,0,1) == WHITE);
+    CHECK(pp_light_gray(0,0,1, 1,0,1) == LIGHTGRAY);
+    CHECK(pp_light_gray(0,0,1, 3,0,1) == DARKGRAY);
+    CHECK(pp_light_gray(0,0,1, 0,0,-1) == BLACK);
+    CHECK(pp_light_gray(0,0,1, 1,0,0) == BLACK);
+    CHECK(pp_light_gray(0,0,10, 10,0,10) == LIGHTGRAY);
+    CHECK(pp_light_gray(0,0,1.0e30f, 0,0,1.0e30f) == WHITE);
+    CHECK(pp_light_gray(0,0,0, 0,0,1) == -1);
+    CHECK(pp_light_gray(0,0,1, 0,0,0) == -1);
     initgraph(&gd, &gm, "BGI");
     if (graphresult() != grOk) { fprintf(report, "BGI error\n"); fclose(report); return 1; }
     setactivepage(0); cleardevice();
@@ -74,6 +85,11 @@ int main(void) {
     CHECK(pp_paint(&scene, 0) == 2 && getpixel(50,50) == RED);
     CHECK(pp_set_color(&scene, front, YELLOW, WHITE));
     CHECK(pp_paint(&scene, 0) == 2 && getpixel(50,50) == YELLOW);
+    /* Comprobar los cuatro rellenos reales en ambas paginas, incluido negro. */
+    for (i = 0; i < 4; ++i) {
+        CHECK(pp_set_color(&scene, front, gray[i], gray[i]));
+        CHECK(pp_paint(&scene, i%2) == 2 && getpixel(50,50) == gray[i]);
+    }
     CHECK(pp_set_visible(&scene, back, 0));
     CHECK(pp_set_position(&scene, front, -2000, -2000));
     CHECK(pp_paint(&scene, 0) == 1 && !scene.dirty[0].valid);

@@ -62,20 +62,21 @@
 {"origen": 21, "tipo": "c", "destino": 44, "archivo": "tools/build-linux.sh", "linea": 4, "motivo": "Entrada Bash usa el entorno Linux"}
 {"origen": 22, "tipo": "c", "destino": 30, "archivo": "tools/build-windows.bat", "linea": 3, "motivo": "Entrada anterior delega en Python"}
 {"origen": 22, "tipo": "c", "destino": 45, "archivo": "tools/build-windows.bat", "linea": 3, "motivo": "Entrada BAT usa el entorno Windows"}
-{"origen": 23, "tipo": "c", "destino": 20, "archivo": "tools/build.py", "linea": 137, "motivo": "Invoca mediante DOSBox la copia del BAT propio instalada en BIN"}
-{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 165, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
-{"origen": 23, "tipo": "r", "destino": 20, "archivo": "tools/build.py", "linea": 108, "motivo": "Lee BAT para instalarlo con CRLF"}
-{"origen": 23, "tipo": "r", "destino": 38, "archivo": "tools/build.py", "linea": 41, "motivo": "Lee opciones compartidas del selector y la ruta DOSBox"}
-{"origen": 23, "tipo": "r", "destino": 49, "archivo": "tools/build.py", "linea": 115, "motivo": "Copia el modulo optativo como PPOLY.C/H en BUILD"}
-{"origen": 23, "tipo": "r", "destino": 50, "archivo": "tools/build.py", "linea": 115, "motivo": "Copia el modulo optativo como PPOLY.C/H en BUILD"}
+{"origen": 23, "tipo": "c", "destino": 20, "archivo": "tools/build.py", "linea": 149, "motivo": "Invoca mediante DOSBox la copia del BAT propio instalada en BIN"}
+{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 177, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
+{"origen": 23, "tipo": "c", "destino": 56, "archivo": "tools/build.py", "linea": 79, "motivo": "Carga el puente optativo de rueda al ejecutar un fuente marcado en Windows"}
+{"origen": 23, "tipo": "r", "destino": 20, "archivo": "tools/build.py", "linea": 120, "motivo": "Lee BAT para instalarlo con CRLF"}
+{"origen": 23, "tipo": "r", "destino": 38, "archivo": "tools/build.py", "linea": 42, "motivo": "Lee opciones compartidas del selector y la ruta DOSBox"}
+{"origen": 23, "tipo": "r", "destino": 49, "archivo": "tools/build.py", "linea": 127, "motivo": "Copia el modulo optativo como PPOLY.C/H en BUILD"}
+{"origen": 23, "tipo": "r", "destino": 50, "archivo": "tools/build.py", "linea": 127, "motivo": "Copia el modulo optativo como PPOLY.C/H en BUILD"}
 {"origen": 24, "tipo": "w", "destino": 15, "archivo": "tools/generate_trig_lut.py", "linea": 97, "motivo": "Escribe la tabla generada"}
 {"origen": 25, "tipo": "c", "destino": 23, "archivo": "tools/linux/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 26, "tipo": "c", "destino": 29, "archivo": "tools/linux/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
-{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 34, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 42, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 48, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 49, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 53, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 39, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 47, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 53, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 54, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 58, "motivo": "Lee este archivo para validar conexiones declaradas"}
 {"origen": 29, "tipo": "r", "destino": 20, "archivo": "tools/setup_turboc3.py", "linea": 23, "motivo": "Instala el BAT propio dentro del toolchain"}
 {"origen": 30, "tipo": "c", "destino": 23, "archivo": "tools/windows/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 31, "tipo": "c", "destino": 29, "archivo": "tools/windows/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
@@ -118,4 +119,14 @@
 {"origen": 48, "tipo": "r", "destino": 38, "archivo": "tools/windows/capture_dosbox.py", "linea": 156, "motivo": "Reutiliza el mismo perfil VGA del build al preparar la sesion de capturas"}
 {"origen": 49, "tipo": "i", "destino": 50, "archivo": "src/paint_polygons.c", "linea": 1, "motivo": "Incluye el header preparado con alias DOS 8.3"}
 {"origen": 51, "tipo": "i", "destino": 50, "archivo": "tests/fixtures/POLYTEST.C", "linea": 2, "motivo": "Prueba mediante el header publico preparado para DOS"}
-{"origen": 51, "tipo": "t", "destino": 49, "archivo": "tests/fixtures/POLYTEST.C", "linea": 38, "motivo": "Verifica pixeles reales BGI, visibilidad, movimiento y cache de pagina"}
+{"origen": 51, "tipo": "t", "destino": 49, "archivo": "tests/fixtures/POLYTEST.C", "linea": 49, "motivo": "Verifica pixels BGI, paginas, geometria, cuatro tonos difusos y vectores nulos"}
+{"origen": 52, "tipo": "d", "destino": 47, "archivo": "docs/VISOR_MONA.md", "linea": 41, "motivo": "Referencia documental a ruta existente"}
+{"origen": 52, "tipo": "d", "destino": 49, "archivo": "docs/VISOR_MONA.md", "linea": 21, "motivo": "Referencia documental a ruta existente"}
+{"origen": 52, "tipo": "d", "destino": 53, "archivo": "docs/VISOR_MONA.md", "linea": 34, "motivo": "Referencia documental a ruta existente"}
+{"origen": 52, "tipo": "d", "destino": 54, "archivo": "docs/VISOR_MONA.md", "linea": 24, "motivo": "Referencia documental a ruta existente"}
+{"origen": 52, "tipo": "d", "destino": 56, "archivo": "docs/VISOR_MONA.md", "linea": 61, "motivo": "Referencia documental a ruta existente"}
+{"origen": 54, "tipo": "c", "destino": 49, "archivo": "test/Show3D/MONA.CPP", "linea": 303, "motivo": "Pinta caras en lotes de 64 y fija tonos solares con pp_light_gray al cargar"}
+{"origen": 54, "tipo": "i", "destino": 50, "archivo": "test/Show3D/MONA.CPP", "linea": 10, "motivo": "Reutiliza la API BGI existente mediante su alias DOS"}
+{"origen": 54, "tipo": "r", "destino": 53, "archivo": "test/Show3D/MONA.CPP", "linea": 323, "motivo": "Carga el OBJ por ruta DOS o localiza el alias 8.3 del objeto Suzanne"}
+{"origen": 55, "tipo": "t", "destino": 23, "archivo": "tests/test_mouse_wheel.py", "linea": 21, "motivo": "Comprueba la marca optativa y el camino sin puente"}
+{"origen": 55, "tipo": "t", "destino": 56, "archivo": "tests/test_mouse_wheel.py", "linea": 20, "motivo": "Comprueba acumulacion, aislamiento por foco/PID, mensajes y entorno SDL local"}

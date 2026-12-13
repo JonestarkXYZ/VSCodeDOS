@@ -34,6 +34,10 @@ int pp_set_color(PPScene *scene, int id, int fill, int border);
 int pp_set_position(PPScene *scene, int id, int x, int y);
 int pp_set_depth(PPScene *scene, int id, float depth);
 int pp_is_front(const PPPoint *points, int count);
+/* Luz difusa: normal exterior y vector HACIA el sol, en el mismo espacio 3D.
+   Devuelve BLACK/DARKGRAY/LIGHTGRAY/WHITE; -1 si algun vector es nulo o no finito.
+   No cambia escenas: guardar el resultado para conservar el tono al rotar. */
+int pp_light_gray(float nx, float ny, float nz, float lx, float ly, float lz);
 /* Dibuja la pagina 0/1 oculta. El llamador hace setvisualpage al presentarla. */
 int pp_paint(PPScene *scene, int page);
 void pp_invalidate(PPScene *scene);

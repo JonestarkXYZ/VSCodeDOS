@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-13T05:56:08+00:00",
-  "revision_git_base": "e0392bf72a05cf0b8696e07f16766663521784bf",
+  "actualizado_utc": "2026-12-13T15:27:57+00:00",
+  "revision_git_base": "abcf63d87610331d24c0d1e40a4346e251942786",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -31,12 +31,12 @@
     "__pycache__",
     "dist",
     "venv",
-    "test excepto test/Cubo/COLOR.CPP",
+    "test excepto test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP",
     "environments/windows y environments/linux excepto .gitkeep",
     "config/FULLSCR.CFG",
     "logs excepto .gitkeep",
     "salidas raíz",
-    "ZIP/EXE/OBJ/bytecode",
+    "ZIP/EXE/OBJ/bytecode excepto models/model_mona.obj",
     "vsbox-install-*",
     "enlaces simbólicos"
   ],
@@ -46,5 +46,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 52
+  "siguiente_id": 57
 }

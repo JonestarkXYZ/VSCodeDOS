@@ -1,6 +1,8 @@
 #include "PPOLY.H"
 #include <graphics.h>
 #include <string.h>
+#include <math.h>
+#include <float.h>
 
 /* Todos los calculos de area se hacen en long: int es de 16 bits en Turbo C. */
 static int pp_valid_points(const PPPoint *points, int count) {
@@ -127,6 +129,22 @@ int pp_is_front(const PPPoint *points, int count) {
     }
     /* Y crece hacia abajo: area positiva corresponde a recorrido horario. */
     return area > 0L;
+}
+
+int pp_light_gray(float nx, float ny, float nz, float lx, float ly, float lz) {
+    /* double evita desbordar al elevar al cuadrado componentes float grandes. */
+    double normal_length = sqrt((double)nx*nx + (double)ny*ny + (double)nz*nz);
+    double light_length = sqrt((double)lx*lx + (double)ly*ly + (double)lz*lz);
+    double intensity;
+    if (!(normal_length > 0.0 && normal_length <= DBL_MAX) ||
+        !(light_length > 0.0 && light_length <= DBL_MAX)) return -1;
+    intensity = ((double)nx*lx + (double)ny*ly + (double)nz*lz) /
+                (normal_length * light_length);
+    /* Lambert: max(0, coseno). Cuantizar al nivel mas cercano de 0, 1/3, 2/3, 1. */
+    if (intensity < 1.0/6.0) return BLACK;
+    if (intensity < 0.5) return DARKGRAY;
+    if (intensity < 5.0/6.0) return LIGHTGRAY;
+    return WHITE;
 }
 
 int pp_paint(PPScene *scene, int page) {
