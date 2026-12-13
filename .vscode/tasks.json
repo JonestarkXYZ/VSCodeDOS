@@ -4,15 +4,20 @@
     {
       "label": "DOSBox: compilar y ejecutar archivo activo",
       "type": "process",
-      "command": "python3",
+      "command": "bash",
       "args": [
+        "${workspaceFolder}/tools/linux/run_python.sh",
         "${workspaceFolder}/tools/linux/build.py",
         "${file}"
       ],
       "windows": {
-        "command": "py",
+        "command": "powershell",
         "args": [
-          "-3",
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/tools/windows/run_python.ps1",
           "${workspaceFolder}/tools/windows/build.py",
           "${file}"
         ]

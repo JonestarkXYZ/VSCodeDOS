@@ -1,6 +1,11 @@
 {
   "operaciones": [
     {
+      "origen": ".vscode/tasks.json",
+      "contrato": "python_local",
+      "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"
+    },
+    {
       "origen": "tools/build.py",
       "contrato": "fuente_activo",
       "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"
@@ -51,12 +56,15 @@
     {
       "orden": 2,
       "archivos": [
+        "tools/windows/run_python.ps1",
+        "tools/linux/run_python.sh",
+        "environments/python-version",
         "tools/windows/build.py",
         "tools/linux/build.py",
         "tools/build.py"
       ],
-      "accion": "Windows usa py -3; Linux usa python3; runpy delega en el main compartido",
-      "referencia": "runpy.run_path y main"
+      "accion": "PowerShell/Bash prepara o reutiliza Python local y venv por sistema; ejecuta build.py con ese interprete; runpy delega en el main compartido",
+      "referencia": "Comprobacion de sys.base_prefix, uv python install, uv venv y runpy.run_path"
     },
     {
       "orden": 3,
@@ -111,8 +119,8 @@
       "archivos": [
         "tools/RUN.BAT"
       ],
-      "accion": "Crear RESULT.TXT=OK y ejecutar ACTIVE.EXE desde C:/TURBOC3; CHECK salta la ejecución",
-      "referencia": "Marca de resultado, CD y llamada al EXE"
+      "accion": "Copiar EXE nuevo a logs/build/ACTIVE.EXE, comprobar copia, crear RESULT.TXT=OK y ejecutar desde C:/TURBOC3; CHECK salta ejecucion pero conserva copia",
+      "referencia": "COPY /B, marca de resultado, CD y llamada al EXE"
     },
     {
       "orden": 9,

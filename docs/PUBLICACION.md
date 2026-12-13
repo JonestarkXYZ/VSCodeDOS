@@ -48,6 +48,7 @@ Se conservará este límite explícito en la documentación de 1.0.0.
 | `config/settings.ini` | Incluir opciones predeterminadas; excluir `config/FULLSCR.CFG`, que es estado personal. |
 | `licenses/LICENSE`, `licenses/THIRD_PARTY_NOTICES.md`, `README.md` | Incluir identificación, instrucciones y condiciones existentes. |
 | `logs/.gitkeep` | Incluir solo este marcador vacío. |
+| `environments/README.md`, `environments/python-version`, marcadores por sistema | Incluir instrucciones y versión; excluir Python, venv, uv y cachés locales. |
 | `TURBOC3/`, ZIP del toolchain, EXE/OBJ/LIB/BGI y audio local | Excluir por completo de la publicación. |
 | Logs, cachés, temporales, credenciales y `dist/` | Conservar localmente y excluir. |
 | `.git` actual | No copiar: su historial contiene los archivos excluidos. |

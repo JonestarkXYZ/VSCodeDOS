@@ -17,8 +17,10 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 ```mermaid
 flowchart TD
     A["Ctrl + Shift + B: archivo guardado"] --> B[".vscode/tasks.json"]
-    B --> W["Windows: tools/windows/build.py"]
-    B --> L["Linux: tools/linux/build.py"]
+    B --> RW["Windows: run_python.ps1 crea o reutiliza Python local y venv"]
+    B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
+    RW --> W["tools/windows/build.py con environments/windows/venv"]
+    RL --> L["tools/linux/build.py con environments/linux/venv"]
     W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     L --> P
     P --> Q{"¿Selector activado en config/settings.ini?"}
@@ -30,7 +32,7 @@ flowchart TD
     D --> E["RUN.BAT: fecha con DOSDATE y compilación con TCC"]
     E --> F{"¿TCC correcto y EXE nuevo?"}
     F -->|No| R["Log de error; no ejecutar"]
-    F -->|Sí| G["RESULT.TXT = OK"]
+    F -->|Sí| G["Copiar EXE a logs/build; RESULT.TXT = OK"]
     G --> H["Ejecutar ACTIVE.EXE desde C:/TURBOC3"]
     H --> I["Añadir historial y cerrar DOSBox"]
     R --> I
@@ -42,6 +44,11 @@ El detalle ordenado, las funciones responsables y las variantes están en
 se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
 - Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- El Python fijado en environments/python-version se instala localmente con uv;
+  los lanzadores conservan venv invalidos y propagan el codigo de salida.
+  Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
+- RUN.BAT copia el EXE nuevo a logs/build/ACTIVE.EXE antes de ejecutar; CHECK
+  tambien conserva la copia. Un fallo de compilacion no reemplaza la anterior.
 - config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
   config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
 - FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia

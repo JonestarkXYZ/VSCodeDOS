@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Genera una tabla seno/coseno compacta para los proyectos 3D de Turbo C."""
 
 from pathlib import Path

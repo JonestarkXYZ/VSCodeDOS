@@ -6,12 +6,20 @@ Entorno Windows/Linux para compilar y ejecutar una unidad C/C++ con Turbo C 3 de
 
 ## Requisitos
 
-- VSCode, Python 3.10 o posterior y DOSBox.
+- VSCode y DOSBox. Python 3.12.12 se prepara automáticamente dentro del proyecto.
+- Internet en el primer uso para descargar Python y uv; después se reutilizan.
+- Windows x64 con PowerShell 5.1, o Linux x86_64/aarch64 con glibc, Bash, curl,
+  tar y sha256sum.
 - Git para el reinicio y el mantenimiento del mapa.
 - Una copia local autorizada de Turbo C 3, en ZIP o carpeta. No se distribuye aquí.
 - `tkinter` solo para el selector gráfico del instalador; no hace falta al pasar una ruta.
 
-En Windows se usa `py -3`. En Linux se usa `python3`; en Debian/Ubuntu puedes instalar DOSBox con `sudo apt install dosbox` y el selector con `sudo apt install python3-tk`.
+La tarea usa `tools/windows/run_python.ps1` o `tools/linux/run_python.sh` para
+crear y reutilizar el entorno de `environments/`. No necesita el Python del
+equipo ni cambia su PATH. Consulta [los entornos](environments/README.md) y
+[los requisitos y límites](docs/ENTORNOS_PYTHON.md). En Debian/Ubuntu puedes
+instalar DOSBox con `sudo apt install dosbox`. Los comandos antiguos `py -3`
+y `python3` siguen disponibles si tienes Python 3.10 o posterior instalado.
 
 El lanzador busca DOSBox en PATH y, en Windows, en `Program Files (x86)/DOSBox-0.74-3` y `Program Files/DOSBox-0.74-3`. Para otras instalaciones usa `--dosbox "ruta/al/ejecutable"` o define la variable de entorno `DOSBOX` con la ruta del ejecutable, sin comillas internas.
 
@@ -30,9 +38,9 @@ En Windows, desde PowerShell:
 
 ```powershell
 # Seleccionar ZIP o carpeta con la interfaz gráfica.
-py -3 tools/windows/setup_turboc3.py
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 tools/windows/setup_turboc3.py
 # Instalación limpia desde una ruta explícita; --force sustituye la anterior.
-py -3 tools/windows/setup_turboc3.py "C:/ruta/Descargas/Turbo.C.3.2.zip" --force
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 tools/windows/setup_turboc3.py "C:/ruta/Descargas/Turbo.C.3.2.zip" --force
 ```
 
 Descargas puede estar redirigida a OneDrive: comprueba su ubicación real en el Explorador y sustituye la ruta del ejemplo.
@@ -40,7 +48,7 @@ Descargas puede estar redirigida a OneDrive: comprueba su ubicación real en el 
 En Linux:
 
 ```bash
-python3 tools/linux/setup_turboc3.py "$HOME/Descargas/Turbo.C.3.2.zip" --force
+bash tools/linux/run_python.sh tools/linux/setup_turboc3.py "$HOME/Descargas/Turbo.C.3.2.zip" --force
 ```
 
 Sin instalación previa, omite `--force`. También se admite una carpeta descomprimida: el instalador busca `BIN/TCC.EXE`, `INCLUDE/`, `LIB/` y `BGI/`. En el ZIP usado aquí la raíz está en `Turbo.C.3.2/WinRoot/TURBOC3`.
@@ -83,13 +91,13 @@ El programa de ejemplo dibuja los cinco modelos de `models/` y espera una tecla 
 Por consola:
 
 ```powershell
-py -3 tools/windows/build.py src/main.c
-py -3 tools/windows/build.py src/main.c --compile-only
+tools\build-windows.bat src/main.c
+tools\build-windows.bat src/main.c --compile-only
 ```
 
 ```bash
-python3 tools/linux/build.py src/main.c
-python3 tools/linux/build.py src/main.c --fullscreen
+bash tools/build-linux.sh src/main.c
+bash tools/build-linux.sh src/main.c --fullscreen
 ```
 
 Opciones comunes: `--dosbox RUTA`, `--compile-only` y `--prepare-only`. La ejecución normal consulta la configuración del selector. `--fullscreen` y `--windowed` permiten elegir directamente y omitirlo. `--compile-only` compila sin selector ni ejecución del programa.
@@ -101,7 +109,7 @@ Opciones comunes: `--dosbox RUTA`, `--compile-only` y `--prepare-only`. La ejecu
 3. Si está activado, una sesión DOSBox abre `FSSEL.EXE` y espera a que guarde `config/FULLSCR.CFG`, por Enter o al terminar la cuenta. La marca `TURBOC3/BUILD/FSSEL.OK` confirma la selección; cerrar o pulsar Escape cancela el build. Si está desactivado, se lee la preferencia sin abrir el selector.
 4. Se abre la sesión de compilación/ejecución con o sin `-fullscreen`, según lo guardado. Monta el proyecto como `C:` y la carpeta original del fuente como `D:` para resolver headers locales.
 5. `RUN.BAT` compila con INCLUDE/LIB del toolchain, `projects/3D` y `D:` como rutas de headers, y enlaza `GRAPHICS.LIB`.
-6. El ejecutable se genera en `TURBOC3/EXECUTE/ACTIVE.EXE`. Se ejecuta desde `C:/TURBOC3` para resolver `BGI`.
+6. El ejecutable se genera en `TURBOC3/EXECUTE/ACTIVE.EXE` y se copia a `logs/build/ACTIVE.EXE` antes de ejecutarlo, también con `--compile-only`. Una compilación fallida conserva la copia válida anterior. Se ejecuta desde `C:/TURBOC3` para resolver `BGI`.
 7. El lanzador exige la marca `TURBOC3/BUILD/RESULT.TXT` con `OK`: un cierre de DOSBox por sí solo no confirma compilación.
 
 La última compilación queda en `logs/OUTPUT.TXT`; el historial, en `logs/LOG.TXT`. Las salidas del proceso y de SDL quedan en `logs/stdout.txt` y `logs/stderr.txt`. DOSBox trabaja desde `logs/`, manteniendo el proyecto montado como C:. Los errores de compilación se muestran también en la terminal de la tarea. Si cierras DOSBox durante el programa, la marca solo acredita compilación, no finalización correcta del programa C.
@@ -109,6 +117,9 @@ La última compilación queda en `logs/OUTPUT.TXT`; el historial, en `logs/LOG.T
 El error anterior `Illegal command: RUN.BAT` ocurría porque la tarea abría DOSBox sin copiar ese BAT ni preparar el fuente. Se corrige delegando siempre en el lanzador.
 
 Solo se compila el fuente activo; no se enlazan automáticamente otros `.c`/`.cpp`. Los includes y recursos dentro de DOS siguen las limitaciones de nombres 8.3. No ejecutes dos builds simultáneos: ambos usan `ACTIVE` y los mismos logs.
+
+Puedes copiar `logs/build/ACTIVE.EXE` para guardarlo aparte. Es un ejecutable DOS;
+puede necesitar DOSBox, BGI y los recursos del programa original.
 
 ## Reiniciar archivos locales
 
@@ -132,6 +143,8 @@ En Linux usa `python3` con los mismos argumentos. Antes de aplicar, guarda en Gi
 - `projects/3D/TRIGLUT.H`: tabla trigonométrica compartida; se regenera con `python3 tools/generate_trig_lut.py`.
 - `projects/FSSELECT/FSSEL.C`: selector DOS que guarda el modo de pantalla.
 - `tools/windows/` y `tools/linux/`: entradas por sistema operativo.
+- `environments/windows/` y `environments/linux/`: Python base, venv, uv y caché locales; `environments/python-version` fija la versión.
+- `logs/build/ACTIVE.EXE`: copia de la última compilación válida, lista para guardar aparte.
 - `tools/build.py`, `tools/setup_turboc3.py`: lógica compartida.
 - `tools/reset_project.py`: limpieza según el índice Git.
 - `tools/RUN.BAT` y `tools/DOSDATE.C`: compilación DOS y fecha del log.

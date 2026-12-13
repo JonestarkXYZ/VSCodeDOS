@@ -1,7 +1,6 @@
 TURBOC3/EXECUTE/*
 TURBOC3/DOC/*
 
-test/*
 LOG.TXT
 OUTPUT.TXT
 
@@ -41,3 +40,9 @@ venv/
 
 # Estado local del selector; settings.ini conserva los valores compartidos.
 /config/FULLSCR.CFG
+
+# Python, venv, uv y cache locales; compartir solo version, guia y marcadores.
+/environments/windows/*
+!/environments/windows/.gitkeep
+/environments/linux/*
+!/environments/linux/.gitkeep

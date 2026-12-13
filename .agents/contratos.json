@@ -1,6 +1,19 @@
 {
   "contratos": [
     {
+      "id": "python_local",
+      "origen": ".vscode/tasks.json",
+      "entrada": "Sistema operativo, script y argumentos",
+      "regla": "PowerShell/Bash descarga uv 0.9.18 con SHA-256 fijado y CPython segun environments/python-version; crea o reutiliza un venv aislado; no depende del Python del equipo; conserva entornos invalidos y propaga el codigo de salida",
+      "salidas": [
+        "environments/windows/python",
+        "environments/windows/venv",
+        "environments/linux/python",
+        "environments/linux/venv"
+      ],
+      "evidencia": "tools/windows/run_python.ps1 y tools/linux/run_python.sh"
+    },
+    {
       "id": "fuente_activo",
       "origen": "tools/build.py",
       "entrada": "source",
@@ -27,10 +40,11 @@
       "id": "compilacion_dos",
       "origen": "tools/RUN.BAT",
       "entrada": "Carpeta, nombre, extensión y CHECK opcional",
-      "regla": "Eliminar EXE/OBJ anteriores; TCC debe terminar sin error y producir un EXE nuevo antes de escribir RESULT.TXT=OK; CHECK omite ejecución",
+      "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.TXT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
       "salidas": [
         "TURBOC3/EXECUTE/ACTIVE.EXE",
         "TURBOC3/BUILD/RESULT.TXT",
+        "logs/build/ACTIVE.EXE",
         "TURBOC3/BUILD/DOSDATE.EXE",
         "logs/DATETIME.TXT",
         "logs/OUTPUT.TXT",

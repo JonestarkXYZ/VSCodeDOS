@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Prepara una unidad C/C++ y la compila y ejecuta dentro de DOSBox."""
 from __future__ import annotations
 

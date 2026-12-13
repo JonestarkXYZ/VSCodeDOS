@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Vista previa o eliminación de no versionados, incluidos los ignorados."""
 import argparse
 from pathlib import Path

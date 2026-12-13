@@ -1,12 +1,14 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-12T18:07:29+00:00",
-  "revision_git_base": "39739413415b279c3292fa3e22db637b5687eac2",
+  "actualizado_utc": "2026-12-13T03:46:32+00:00",
+  "revision_git_base": "c77b74c1d50eca7ebb2fc8fc1e63694d6bed8a79",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
     ".vscode/tasks.json",
+    "tools/windows/run_python.ps1",
+    "tools/linux/run_python.sh",
     "tools/windows/build.py",
     "tools/linux/build.py",
     "tools/windows/setup_turboc3.py",
@@ -30,6 +32,7 @@
     "dist",
     "test",
     "venv",
+    "environments/windows y environments/linux excepto .gitkeep",
     "config/FULLSCR.CFG",
     "logs excepto .gitkeep",
     "salidas raíz",
@@ -43,5 +46,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 39
+  "siguiente_id": 46
 }

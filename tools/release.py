@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Audita fuentes publicables o exporta VSBOX sin Git ni herramientas externas."""
 from __future__ import annotations
 
@@ -16,6 +16,9 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_ROOT = {".gitattributes", ".gitignore", "AGENTS.md", "README.md"}
 ALLOWED_DIRS = {"src", "models", "projects", "tools", "tests", "docs", "licenses", "config"}
+# Exportar instrucciones de entornos, nunca sus distribuciones de terceros.
+ENVIRONMENT_FILES = {"environments/README.md", "environments/python-version",
+                     "environments/windows/.gitkeep", "environments/linux/.gitkeep"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
 BLOCKED_DIRS = {".git", "turboc3", "turbo.c.3.2", "__pycache__", ".venv", "venv",
@@ -39,6 +42,7 @@ def blocked_path(name: str) -> bool:
     if not parts:
         return False
     return (any(part in BLOCKED_DIRS for part in parts)
+            or (parts[0] == "environments" and name not in ENVIRONMENT_FILES)
             or name == "config/FULLSCR.CFG"
             or (parts[0] == "logs" and name != "logs/.gitkeep")
             or path.suffix.lower() in BLOCKED_SUFFIXES
@@ -71,6 +75,7 @@ def audit(root: Path) -> tuple[list[str], list[str], list[str]]:
             excluded.append(name)
             continue
         allowed = (name in ALLOWED_ROOT or parts[0] in ALLOWED_DIRS
+                   or name in ENVIRONMENT_FILES
                    or name == "logs/.gitkeep" or name == ".vscode/tasks.json"
                    or (len(parts) == 2 and parts[0] == ".agents" and parts[1] in MAP_FILES))
         if not allowed:

@@ -3,6 +3,7 @@ CLS
 
 IF NOT EXIST C:\TURBOC3\EXECUTE MD C:\TURBOC3\EXECUTE
 IF NOT EXIST C:\logs MD C:\logs
+IF NOT EXIST C:\logs\build MD C:\logs\build
 IF NOT EXIST C:\TURBOC3\BUILD MD C:\TURBOC3\BUILD
 IF EXIST C:\TURBOC3\BUILD\RESULT.TXT DEL C:\TURBOC3\BUILD\RESULT.TXT
 
@@ -43,6 +44,11 @@ IF ERRORLEVEL 1 GOTO ERROR
 
 REM Verificar si el EXE fue creado
 IF NOT EXIST C:\TURBOC3\EXECUTE\%2.EXE GOTO ERROR
+REM Conservar el ultimo EXE valido antes de CHECK o de ejecutar el programa.
+COPY /B C:\TURBOC3\EXECUTE\%2.EXE C:\logs\build\%2.EXE >NUL
+IF ERRORLEVEL 1 GOTO ERROR
+IF NOT EXIST C:\logs\build\%2.EXE GOTO ERROR
+ECHO Copia del ultimo .EXE: C:\logs\build\%2.EXE >> C:\logs\OUTPUT.TXT
 REM El lanzador comprueba esta marca porque DOSBox no propaga el fallo de TCC.
 ECHO OK > C:\TURBOC3\BUILD\RESULT.TXT
 IF "%4"=="CHECK" GOTO END

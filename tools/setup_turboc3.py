@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """
 Instala un toolchain local compatible con Turbo C 3 desde un ZIP o carpeta.
 

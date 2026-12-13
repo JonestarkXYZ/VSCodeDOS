@@ -1,3 +1,4 @@
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Pruebas con toolchains ficticios y repositorios Git desechables."""
 import importlib.util
 import json
@@ -70,6 +71,101 @@ class ToolsTests(unittest.TestCase):
         invalid.write_text("no")
         with self.assertRaises(ValueError):
             builder.prepare_source(invalid, self.root)
+
+    @unittest.skipUnless(os.name == "nt" and (ROOT / "environments/windows/venv/Scripts/python.exe").is_file(),
+                         "Requiere el entorno Windows preparado por run_python.ps1")
+    def test_windows_runner_reuses_local_python_and_preserves_arguments_and_exit(self):
+        # Un cwd ajeno y PYTHONHOME/PYTHONPATH incorrectos no deben afectar al venv.
+        python = ROOT / "environments/windows/venv/Scripts/python.exe"
+        before = python.stat().st_mtime_ns
+        script = self.root / "argumentos con espacios.py"
+        script.write_text("import json, sys\nprint(json.dumps([sys.executable, sys.version.split()[0], sys.argv[1:]]))\nsys.exit(7)\n",
+                          encoding="utf-8")
+        env = dict(os.environ, PYTHONHOME=str(self.root / "missing"), PYTHONPATH=str(self.root / "missing"))
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+             str(ROOT / "tools/windows/run_python.ps1"), str(script), "un argumento", "--opcion"],
+            cwd=self.root, env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        executable, version, arguments = json.loads(result.stdout)
+        self.assertEqual(Path(executable), python)
+        self.assertEqual(version, (ROOT / "environments/python-version").read_text().strip())
+        self.assertEqual(arguments, ["un argumento", "--opcion"])
+        self.assertEqual(python.stat().st_mtime_ns, before)
+
+    @unittest.skipUnless(os.name == "nt" and (ROOT / "environments/windows/uv/uv.exe").is_file(),
+                         "Requiere el Python Windows local instalado")
+    def test_windows_runner_recovers_invalid_venv_offline_in_project_with_spaces(self):
+        # Copiar el runtime ya descargado permite comprobar creacion y recuperacion sin red.
+        project = self.root / "proyecto con espacios"
+        runner = project / "tools/windows/run_python.ps1"
+        runner.parent.mkdir(parents=True)
+        shutil.copy2(ROOT / "tools/windows/run_python.ps1", runner)
+        folder = project / "environments/windows"
+        shutil.copytree(ROOT / "environments/windows/python", folder / "python")
+        (folder / "uv").mkdir()
+        shutil.copy2(ROOT / "environments/windows/uv/uv.exe", folder / "uv/uv.exe")
+        shutil.copy2(ROOT / "environments/python-version", project / "environments/python-version")
+        (folder / "venv").mkdir()
+        (folder / "venv/keep.txt").write_text("conservar", encoding="ascii")
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(runner)],
+            cwd=self.root, env=dict(os.environ, UV_OFFLINE="1"),
+            capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Python 3.12.12", result.stdout)
+        self.assertTrue((folder / "venv/Scripts/python.exe").is_file())
+        backups = list(folder.glob("venv.invalid-*"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "keep.txt").read_text(), "conservar")
+
+    def test_environments_are_excluded_from_map_and_export(self):
+        # Incluir incluso archivos sin extension: el Python Linux no termina en .exe.
+        for name in ("environments/linux/venv/bin/python", "environments/windows/python/runtime.dat",
+                     "environments/linux/cache/data", "environments/linux/.gitkeep",
+                     "environments/windows/.gitkeep", "environments/README.md", "environments/python-version"):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture", encoding="utf-8")
+        with patch.object(project_map, "ROOT", self.root):
+            paths = project_map.inventory()
+        self.assertEqual(set(paths), release.ENVIRONMENT_FILES)
+        for name in release.candidates(self.root):
+            self.assertEqual(release.blocked_path(name), name not in release.ENVIRONMENT_FILES)
+
+    @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
+                         "Prueba real opcional: VSBOX_TEST_DOSBOX=1")
+    def test_real_compile_archives_exe_and_failed_compile_preserves_previous_copy(self):
+        # Ejecutar en un montaje temporal con el toolchain local, sin tocar el build real.
+        for name in ("BIN", "INCLUDE", "LIB", "BGI"):
+            shutil.copytree(ROOT / "TURBOC3" / name, self.root / "TURBOC3" / name)
+        (self.root / "tools").mkdir()
+        shutil.copy2(ROOT / "tools/RUN.BAT", self.root / "tools/RUN.BAT")
+        source = self.root / "TEST.C"
+        source.write_text("int main(void) { return 0; }\n", encoding="ascii")
+        executable = builder.find_dosbox()
+        run = subprocess.run
+
+        def bounded_run(*args, **kwargs):
+            return run(*args, timeout=30, **kwargs)
+
+        with (patch.object(builder, "PROJECT_ROOT", self.root),
+              patch.object(builder.subprocess, "run", side_effect=bounded_run)):
+            staged = builder.prepare_source(source, self.root)
+            builder.run_dosbox(builder.build_command(executable, source, staged, True, False))
+            result = self.root / "TURBOC3/BUILD/RESULT.TXT"
+            archived = self.root / "logs/build/ACTIVE.EXE"
+            output = (self.root / "logs/OUTPUT.TXT").read_text(encoding="cp437")
+            self.assertTrue(result.is_file(), output)
+            self.assertTrue(archived.is_file(), output)
+            previous = archived.read_bytes()
+            self.assertEqual(previous[:2], b"MZ")
+            self.assertEqual(previous, (self.root / "TURBOC3/EXECUTE/ACTIVE.EXE").read_bytes())
+            source.write_text("int main(void) { INVALID C; }\n", encoding="ascii")
+            staged = builder.prepare_source(source, self.root)
+            builder.run_dosbox(builder.build_command(executable, source, staged, True, False))
+            self.assertFalse(result.exists())
+            self.assertEqual(archived.read_bytes(), previous)
 
     def test_config_migrates_mode_and_loads_selector_options(self):
         legacy = self.root / "TURBOC3/FULLSCR.CFG"

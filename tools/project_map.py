@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Publica o valida el mapa documental; no ejecuta código dentro de .agents."""
 from __future__ import annotations
 
@@ -48,6 +48,13 @@ DESCRIPTIONS = {
     "tools/project_map.py": "Publicación y verificación del mapa",
     "tests/test_tools.py": "Pruebas aisladas de instalación, build y limpieza",
     "tests/fixtures/SELKEY.C": "Prueba DOS de flechas y repintado del selector",
+    "docs/ENTORNOS_PYTHON.md": "Plan, requisitos y limites del Python local y EXE",
+    "environments/README.md": "Uso de los interpretes locales por sistema",
+    "environments/python-version": "Version fijada del Python del proyecto",
+    "environments/windows/.gitkeep": "Conserva la carpeta del entorno Windows",
+    "environments/linux/.gitkeep": "Conserva la carpeta del entorno Linux",
+    "tools/windows/run_python.ps1": "Descarga Python local y crea o reutiliza venv Windows",
+    "tools/linux/run_python.sh": "Descarga Python local y crea o reutiliza venv Linux",
 }
 
 
@@ -55,6 +62,10 @@ def inventory() -> list[str]:
     """Recorre solo archivos propios; poda dependencias, salidas y metadatos."""
     paths = []
     for directory, dirs, files in os.walk(ROOT):
+        # No recorrer distribuciones ni miles de archivos del venv y cache.
+        if Path(directory) in {ROOT / "environments/windows", ROOT / "environments/linux"}:
+            dirs[:] = []
+            files = [name for name in files if name == ".gitkeep"]
         dirs[:] = sorted(name for name in dirs if name not in EXCLUDED
                          and not name.startswith("vsbox-install-")
                          and not (Path(directory) / name).is_symlink())
@@ -124,11 +135,16 @@ def collect_edges(paths, ids):
                 if target != path and target in content:
                     add(path, "d", target, target, "Referencia documental a ruta existente")
     for platform in ("windows", "linux"):
+        runner = f"tools/{platform}/run_python." + ("ps1" if platform == "windows" else "sh")
         for name in ("build", "setup_turboc3"):
             add(f"tools/{platform}/{name}.py", "c", f"tools/{name}.py", f'"{name}.py"',
                 "runpy ejecuta la implementación compartida")
         add(".vscode/tasks.json", "c", f"tools/{platform}/build.py", f"tools/{platform}/build.py",
-            "Tarea de proceso elige el lanzador según el sistema")
+            "Tarea pasa el build al lanzador Python del sistema")
+        add(".vscode/tasks.json", "c", runner, runner, "Prepara y reutiliza el Python local antes del build")
+        add(runner, "r", "environments/python-version", "environments/python-version", "Lee la version fijada antes de preparar el entorno")
+    add("tools/build-windows.bat", "c", "tools/windows/run_python.ps1", "windows\\run_python.ps1", "Entrada BAT usa el entorno Windows")
+    add("tools/build-linux.sh", "c", "tools/linux/run_python.sh", "linux/run_python.sh", "Entrada Bash usa el entorno Linux")
     add("tools/build-windows.bat", "c", "tools/windows/build.py", "windows\\build.py", "Entrada anterior delega en Python")
     add("tools/build-linux.sh", "c", "tools/linux/build.py", "linux/build.py", "Entrada anterior delega en Python")
     add("tools/build.py", "r", "tools/RUN.BAT", '"RUN.BAT"', "Lee BAT para instalarlo con CRLF")
@@ -145,6 +161,8 @@ def collect_edges(paths, ids):
     add("tests/test_tools.py", "t", "tools/reset_project.py", 'ROOT / "tools/reset_project.py"', "Ejecuta limpieza en un repositorio temporal")
     add("tests/test_tools.py", "t", "tools/project_map.py", 'load_tool("project_map")', "Comprueba estabilidad y reserva de IDs en árbol temporal")
     add("tests/test_tools.py", "t", "tools/release.py", 'load_tool("release")', "Verifica exclusiones, detección y exportación sin historial en repositorios temporales")
+    add("tests/test_tools.py", "t", "tools/windows/run_python.ps1", 'ROOT / "tools/windows/run_python.ps1"', "Comprueba reutilizacion, argumentos con espacios, aislamiento y codigo de salida")
+    add("tests/test_tools.py", "r", "environments/python-version", 'ROOT / "environments/python-version"', "Comprueba la version real del interprete local")
     add("tools/release.py", "r", "README.md", '(root / "README.md")', "Lee la versión visible del README para nombrar el paquete")
     add("tests/test_tools.py", "r", "projects/FSSELECT/FSSEL.C", 'ROOT / "projects/FSSELECT/FSSEL.C"', "Usa el fuente del selector para verificar caché y recompilación")
     add("tests/test_tools.py", "t", "projects/FSSELECT/FSSEL.C", "def test_real_selector_timeout_preserves_both_saved_modes", "Prueba opcional real en DOSBox: cuenta regresiva con modos guardados 0/1")
@@ -188,13 +206,13 @@ def build_bundle(date, old_revision=None):
     project = {
         "nombre": "VSBOX", "raiz": "..", "actualizado_utc": date,
         "revision_git_base": revision, "estado": "árbol de trabajo; incluye cambios locales",
-        "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/build.py",
+        "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/run_python.ps1", "tools/linux/run_python.sh", "tools/windows/build.py",
                      "tools/linux/build.py", "tools/windows/setup_turboc3.py",
                      "tools/linux/setup_turboc3.py", "src/main.c", "tools/reset_project.py",
                      "tools/release.py"],
         "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
-        "exclusiones": sorted(EXCLUDED) + ["config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
+        "exclusiones": sorted(EXCLUDED) + ["environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
                     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
@@ -202,6 +220,10 @@ def build_bundle(date, old_revision=None):
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
+        {"id": "python_local", "origen": ".vscode/tasks.json", "entrada": "Sistema operativo, script y argumentos",
+         "regla": "PowerShell/Bash descarga uv 0.9.18 con SHA-256 fijado y CPython segun environments/python-version; crea o reutiliza un venv aislado; no depende del Python del equipo; conserva entornos invalidos y propaga el codigo de salida",
+         "salidas": ["environments/windows/python", "environments/windows/venv", "environments/linux/python", "environments/linux/venv"],
+         "evidencia": "tools/windows/run_python.ps1 y tools/linux/run_python.sh"},
         {"id": "fuente_activo", "origen": "tools/build.py", "entrada": "source",
          "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; requiere toolchain local",
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
@@ -211,8 +233,9 @@ def build_bundle(date, old_revision=None):
          "salidas": ["TURBOC3/BUILD/FSSEL.EXE", "config/FULLSCR.CFG", "TURBOC3/BUILD/FSSEL.OK"],
          "evidencia": "load_settings, prepare_config, saved_screen, select_screen y projects/FSSELECT/FSSEL.C"},
         {"id": "compilacion_dos", "origen": "tools/RUN.BAT", "entrada": "Carpeta, nombre, extensión y CHECK opcional",
-         "regla": "Eliminar EXE/OBJ anteriores; TCC debe terminar sin error y producir un EXE nuevo antes de escribir RESULT.TXT=OK; CHECK omite ejecución",
+         "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.TXT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
          "salidas": ["TURBOC3/EXECUTE/ACTIVE.EXE", "TURBOC3/BUILD/RESULT.TXT",
+                     "logs/build/ACTIVE.EXE",
                      "TURBOC3/BUILD/DOSDATE.EXE", "logs/DATETIME.TXT", "logs/OUTPUT.TXT", "logs/LOG.TXT",
                      "logs/stdout.txt", "logs/stderr.txt"],
          "evidencia": "RUN.BAT, DOSDATE.C y comprobación de RESULT.TXT en tools/build.py:main"},
@@ -227,6 +250,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["dist/VSBOX-version/", "dist/VSBOX-version.zip", "dist/VSBOX-version-manifest.json"],
          "evidencia": "audit, history_exclusions y export_sources"}]}
     dynamics = {"operaciones": [
+        {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
         {"origen": "projects/FSSELECT/FSSEL.C", "contrato": "modo_pantalla", "destino": "Guarda config/FULLSCR.CFG y marca TURBOC3/BUILD/FSSEL.OK; la elección determina -fullscreen del programa"},
         {"origen": "tools/setup_turboc3.py", "contrato": "toolchain_local", "destino": "Selección GUI o argumento local; extracción y reemplazo temporal"},
@@ -237,13 +261,13 @@ def build_bundle(date, old_revision=None):
         {"origen": "tools/project_map.py", "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"}],
         "flujo_ejecucion": [
             {"orden": 1, "archivos": [".vscode/tasks.json"], "accion": "Ctrl+Shift+B pasa el archivo activo guardado mediante ${file} a la entrada del sistema", "referencia": "Tarea de build predeterminada"},
-            {"orden": 2, "archivos": ["tools/windows/build.py", "tools/linux/build.py", "tools/build.py"], "accion": "Windows usa py -3; Linux usa python3; runpy delega en el main compartido", "referencia": "runpy.run_path y main"},
+            {"orden": 2, "archivos": ["tools/windows/run_python.ps1", "tools/linux/run_python.sh", "environments/python-version", "tools/windows/build.py", "tools/linux/build.py", "tools/build.py"], "accion": "PowerShell/Bash prepara o reutiliza Python local y venv por sistema; ejecuta build.py con ese interprete; runpy delega en el main compartido", "referencia": "Comprobacion de sys.base_prefix, uv python install, uv venv y runpy.run_path"},
             {"orden": 3, "archivos": ["tools/build.py", "config/settings.ini"], "accion": "Leer INI y preparar preferencia local; localizar DOSBox; validar fuente/toolchain; copiar RUN.BAT y ACTIVE; borrar RESULT anterior", "referencia": "load_settings, prepare_config, find_dosbox y prepare_source"},
             {"orden": 4, "archivos": ["tools/build.py", "projects/FSSELECT/FSSEL.C"], "accion": "Si selector_enabled está activo, generar FSSEL.EXE solo si falta o cambió y abrirlo; si no, leer último modo de config sin ventana auxiliar", "referencia": "main, ensure_selector y saved_screen"},
             {"orden": 5, "archivos": ["projects/FSSELECT/FSSEL.C", "tools/build.py"], "condicion": "Selector activado", "accion": "Leer último modo; dibujar marco una vez; Enter o plazo del INI guarda config/FULLSCR.CFG y FSSEL.OK", "referencia": "FSSEL main, draw_options, draw_status y select_screen", "fallo": "Escape o cerrar sin marca nueva cancela antes de compilar el fuente activo"},
             {"orden": 6, "archivos": ["tools/build.py", "tools/RUN.BAT"], "accion": "Abrir sesión con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extensión", "referencia": "build_command y subprocess.run"},
             {"orden": 7, "archivos": ["tools/RUN.BAT", "tools/DOSDATE.C"], "accion": "Limpiar EXE/OBJ actuales, preparar fecha si se puede y compilar ACTIVE con includes de toolchain, projects/3D y D:, enlazando GRAPHICS.LIB", "referencia": "TCC.EXE y bloque de fecha de RUN.BAT", "fallo": "Error de TCC o ausencia de EXE impide ejecución y no produce marca OK"},
-            {"orden": 8, "archivos": ["tools/RUN.BAT"], "accion": "Crear RESULT.TXT=OK y ejecutar ACTIVE.EXE desde C:/TURBOC3; CHECK salta la ejecución", "referencia": "Marca de resultado, CD y llamada al EXE"},
+            {"orden": 8, "archivos": ["tools/RUN.BAT"], "accion": "Copiar EXE nuevo a logs/build/ACTIVE.EXE, comprobar copia, crear RESULT.TXT=OK y ejecutar desde C:/TURBOC3; CHECK salta ejecucion pero conserva copia", "referencia": "COPY /B, marca de resultado, CD y llamada al EXE"},
             {"orden": 9, "archivos": ["src/main.c"], "condicion": "Solo si este es el fuente activo", "accion": "Inicializar BGI, cargar y dibujar cinco modelos, esperar tecla y cerrar gráficos", "referencia": "main, loadModel y drawModel"},
             {"orden": 10, "archivos": ["tools/RUN.BAT", "tools/build.py"], "accion": "Añadir OUTPUT a LOG dentro de logs, cerrar DOSBox y comprobar RESULT; stdout/stderr también en logs por run_dosbox", "referencia": "Etiqueta END, run_dosbox y main", "limite": "La marca confirma compilación; no demuestra finalización correcta del programa C si se cerró DOSBox antes"}],
         "variantes": [
@@ -277,8 +301,10 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 ```mermaid
 flowchart TD
     A["Ctrl + Shift + B: archivo guardado"] --> B[".vscode/tasks.json"]
-    B --> W["Windows: tools/windows/build.py"]
-    B --> L["Linux: tools/linux/build.py"]
+    B --> RW["Windows: run_python.ps1 crea o reutiliza Python local y venv"]
+    B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
+    RW --> W["tools/windows/build.py con environments/windows/venv"]
+    RL --> L["tools/linux/build.py con environments/linux/venv"]
     W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     L --> P
     P --> Q{"¿Selector activado en config/settings.ini?"}
@@ -290,7 +316,7 @@ flowchart TD
     D --> E["RUN.BAT: fecha con DOSDATE y compilación con TCC"]
     E --> F{"¿TCC correcto y EXE nuevo?"}
     F -->|No| R["Log de error; no ejecutar"]
-    F -->|Sí| G["RESULT.TXT = OK"]
+    F -->|Sí| G["Copiar EXE a logs/build; RESULT.TXT = OK"]
     G --> H["Ejecutar ACTIVE.EXE desde C:/TURBOC3"]
     H --> I["Añadir historial y cerrar DOSBox"]
     R --> I
@@ -302,6 +328,11 @@ El detalle ordenado, las funciones responsables y las variantes están en
 se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
 - Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- El Python fijado en environments/python-version se instala localmente con uv;
+  los lanzadores conservan venv invalidos y propagan el codigo de salida.
+  Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
+- RUN.BAT copia el EXE nuevo a logs/build/ACTIVE.EXE antes de ejecutar; CHECK
+  tambien conserva la copia. Un fallo de compilacion no reemplaza la anterior.
 - config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
   config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
 - FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia
