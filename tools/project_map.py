@@ -17,10 +17,15 @@ ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / ".agents"
 EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__",
             "dist", ".venv", "venv"}
+# Ejemplo revisado expresamente; el resto del archivo historico sigue excluido.
+INCLUDED_TEST_FILES = ("test/Cubo/COLOR.CPP",)
 ROOT_OUTPUTS = {"LOG.TXT", "OUTPUT.TXT", "stdout.txt", "stderr.txt"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
 DESCRIPTIONS = {
+    "test/Cubo/COLOR.CPP": "Cubo relleno con visibilidad en perspectiva y doble pagina parcial",
+    "doc/OBJETOS_3D_EN_MOVIMIENTO.md": "Diagnostico, captura y dibujo parcial de objetos 3D",
+    "tools/windows/capture_dosbox.py": "Secuencia PNG de la ventana DOSBox o captura nativa",
     ".gitattributes": "Finales de línea portables y BAT con CRLF",
     ".gitignore": "Exclusiones de instalación y resultados locales",
     ".vscode/tasks.json": "Tarea de compilación por sistema operativo",
@@ -78,6 +83,10 @@ def inventory() -> list[str]:
                 continue
             if path.suffix.lower() in {".zip", ".exe", ".obj", ".pyc", ".pyo"}:
                 continue
+            paths.append(relative)
+    for relative in INCLUDED_TEST_FILES:
+        path = ROOT / relative
+        if path.is_file() and not path.is_symlink():
             paths.append(relative)
     return sorted(paths)
 
@@ -143,6 +152,8 @@ def collect_edges(paths, ids):
             "Tarea pasa el build al lanzador Python del sistema")
         add(".vscode/tasks.json", "c", runner, runner, "Prepara y reutiliza el Python local antes del build")
         add(runner, "r", "environments/python-version", "environments/python-version", "Lee la version fijada antes de preparar el entorno")
+    add("tools/windows/capture_dosbox.py", "i", "tools/build.py", 'ROOT / "tools/build.py"',
+        "Carga localizacion de DOSBox y configuracion compartidas sin compilar")
     add("tools/build-windows.bat", "c", "tools/windows/run_python.ps1", "windows\\run_python.ps1", "Entrada BAT usa el entorno Windows")
     add("tools/build-linux.sh", "c", "tools/linux/run_python.sh", "linux/run_python.sh", "Entrada Bash usa el entorno Linux")
     add("tools/build-windows.bat", "c", "tools/windows/build.py", "windows\\build.py", "Entrada anterior delega en Python")
@@ -212,7 +223,7 @@ def build_bundle(date, old_revision=None):
                      "tools/release.py"],
         "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
-        "exclusiones": sorted(EXCLUDED) + ["environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
+        "exclusiones": sorted(EXCLUDED - {"test"}) + ["test excepto test/Cubo/COLOR.CPP", "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
                     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
@@ -373,6 +384,9 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
+El ejemplo test/Cubo/COLOR.CPP se incluye expresamente; el resto de test sigue
+fuera del inventario. Su guia esta en doc/OBJETOS_3D_EN_MOVIMIENTO.md y la
+herramienta de secuencias en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del
 inventario para evitar huellas autorreferentes; su conjunto se valida aparte.

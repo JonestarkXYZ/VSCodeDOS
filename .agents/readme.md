@@ -89,6 +89,9 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
+El ejemplo test/Cubo/COLOR.CPP se incluye expresamente; el resto de test sigue
+fuera del inventario. Su guia esta en doc/OBJETOS_3D_EN_MOVIMIENTO.md y la
+herramienta de secuencias en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del
 inventario para evitar huellas autorreferentes; su conjunto se valida aparte.

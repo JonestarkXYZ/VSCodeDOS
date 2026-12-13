@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-13T03:46:32+00:00",
-  "revision_git_base": "c77b74c1d50eca7ebb2fc8fc1e63694d6bed8a79",
+  "actualizado_utc": "2026-12-13T04:08:47+00:00",
+  "revision_git_base": "4360ce8df84dc3537aa17f171359b3e24ed3b3a7",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -30,8 +30,8 @@
     "Turbo.C.3.2",
     "__pycache__",
     "dist",
-    "test",
     "venv",
+    "test excepto test/Cubo/COLOR.CPP",
     "environments/windows y environments/linux excepto .gitkeep",
     "config/FULLSCR.CFG",
     "logs excepto .gitkeep",
@@ -46,5 +46,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 46
+  "siguiente_id": 49
 }

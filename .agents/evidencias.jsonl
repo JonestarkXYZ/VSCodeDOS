@@ -67,11 +67,11 @@
 {"origen": 24, "tipo": "w", "destino": 15, "archivo": "tools/generate_trig_lut.py", "linea": 97, "motivo": "Escribe la tabla generada"}
 {"origen": 25, "tipo": "c", "destino": 23, "archivo": "tools/linux/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 26, "tipo": "c", "destino": 29, "archivo": "tools/linux/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
-{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 26, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 34, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 40, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 41, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 45, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 31, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 39, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 45, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 46, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 50, "motivo": "Lee este archivo para validar conexiones declaradas"}
 {"origen": 29, "tipo": "r", "destino": 20, "archivo": "tools/setup_turboc3.py", "linea": 23, "motivo": "Instala el BAT propio dentro del toolchain"}
 {"origen": 30, "tipo": "c", "destino": 23, "archivo": "tools/windows/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 31, "tipo": "c", "destino": 29, "archivo": "tools/windows/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
@@ -100,3 +100,7 @@
 {"origen": 40, "tipo": "d", "destino": 45, "archivo": "environments/README.md", "linea": 16, "motivo": "Referencia documental a ruta existente"}
 {"origen": 44, "tipo": "r", "destino": 42, "archivo": "tools/linux/run_python.sh", "linea": 6, "motivo": "Lee la version fijada antes de preparar el entorno"}
 {"origen": 45, "tipo": "r", "destino": 42, "archivo": "tools/windows/run_python.ps1", "linea": 6, "motivo": "Lee la version fijada antes de preparar el entorno"}
+{"origen": 46, "tipo": "d", "destino": 23, "archivo": "doc/OBJETOS_3D_EN_MOVIMIENTO.md", "linea": 37, "motivo": "Referencia documental a ruta existente"}
+{"origen": 46, "tipo": "d", "destino": 47, "archivo": "doc/OBJETOS_3D_EN_MOVIMIENTO.md", "linea": 5, "motivo": "Referencia documental a ruta existente"}
+{"origen": 46, "tipo": "d", "destino": 48, "archivo": "doc/OBJETOS_3D_EN_MOVIMIENTO.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 48, "tipo": "i", "destino": 23, "archivo": "tools/windows/capture_dosbox.py", "linea": 23, "motivo": "Carga localizacion de DOSBox y configuracion compartidas sin compilar"}

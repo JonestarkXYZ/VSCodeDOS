@@ -4,6 +4,7 @@ F	2	.gitignore	Exclusiones de instalación y resultados locales
 F	3	.vscode/tasks.json	Tarea de compilación por sistema operativo
 F	5	README.md	Instalación, ejecución, limpieza y mapa
 F	38	config/settings.ini	Selector activable, plazo y ejecutable DOSBox
+F	46	doc/OBJETOS_3D_EN_MOVIMIENTO.md	Diagnostico, captura y dibujo parcial de objetos 3D
 F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
 F	39	docs/ENTORNOS_PYTHON.md	Plan, requisitos y limites del Python local y EXE
 F	36	docs/PUBLICACION.md	Auditoría y publicación sin historial previo
@@ -23,6 +24,7 @@ F	14	projects/3D/README.TXT	Guía 3D histórica; cita ejemplos ausentes
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	32	projects/FSSELECT/FSSEL.C	Selector DOS con último modo y cuenta regresiva
 F	16	src/main.c	Visor BGI de cinco modelos geométricos
+F	47	test/Cubo/COLOR.CPP	Cubo relleno con visibilidad en perspectiva y doble pagina parcial
 F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
@@ -40,6 +42,7 @@ F	37	tools/release.py	Audita y exporta fuentes sin toolchain ni Git
 F	28	tools/reset_project.py	Vista previa o limpieza de no versionados
 F	29	tools/setup_turboc3.py	Instalador compartido desde ZIP o carpeta
 F	30	tools/windows/build.py	Entrada por sistema para build
+F	48	tools/windows/capture_dosbox.py	Secuencia PNG de la ventana DOSBox o captura nativa
 F	45	tools/windows/run_python.ps1	Descarga Python local y crea o reutiliza venv Windows
 F	31	tools/windows/setup_turboc3.py	Entrada por sistema para setup_turboc3
 E	3	c	25
@@ -144,3 +147,7 @@ E	40	d	44
 E	40	d	45
 E	44	r	42
 E	45	r	42
+E	46	d	23
+E	46	d	47
+E	46	d	48
+E	48	i	23
