@@ -72,6 +72,48 @@ class ToolsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             builder.prepare_source(invalid, self.root)
 
+    def test_polygon_module_uses_stable_dos_aliases_and_optional_link(self):
+        # Usar los archivos reales: detectar cambios del contrato entre C y C++.
+        fake_toolchain(self.root / "TURBOC3")
+        (self.root / "tools").mkdir()
+        (self.root / "src").mkdir()
+        shutil.copy2(ROOT / "tools/RUN.BAT", self.root / "tools/RUN.BAT")
+        for name in ("paint_polygons.c", "paint_polygons.h"):
+            shutil.copy2(ROOT / "src" / name, self.root / "src" / name)
+        source = self.root / "src/demo.cpp"
+        source.write_text('#include "PPOLY.H"\nint main() { return 0; }\n')
+        staged = builder.prepare_source(source, self.root)
+        self.assertEqual((staged.parent / "PPOLY.C").read_bytes(), (ROOT / "src/paint_polygons.c").read_bytes())
+        self.assertEqual((staged.parent / "PPOLY.H").read_bytes(), (ROOT / "src/paint_polygons.h").read_bytes())
+        command = builder.build_command("dosbox", source, staged, False, False)
+        self.assertIn("RUN.BAT TURBOC3\\BUILD ACTIVE .CPP RUN BUILD\\PPOLY.C", command)
+        command = builder.build_command("dosbox", source, staged, True, False)
+        self.assertIn("RUN.BAT TURBOC3\\BUILD ACTIVE .CPP CHECK BUILD\\PPOLY.C", command)
+
+    @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
+                         "Prueba real opcional: VSBOX_TEST_DOSBOX=1")
+    def test_real_polygon_pages_visibility_and_persistent_geometry(self):
+        # Montaje temporal: rasterizado BGI real sin tocar el EXE del usuario.
+        (self.root / "logs").mkdir()
+        for source, alias in (("src/paint_polygons.c", "PPOLY.C"),
+                              ("src/paint_polygons.h", "PPOLY.H"),
+                              ("tests/fixtures/POLYTEST.C", "POLYTEST.C")):
+            shutil.copy2(ROOT / source, self.root / alias)
+        command = [builder.find_dosbox()]
+        if os.name == "nt":
+            command.append("-noconsole")
+        for value in (f'mount c "{self.root}"', f'mount t "{ROOT / "TURBOC3"}"',
+                      "t:", "cd BIN", "TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\POLYTEST.C C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT",
+                      "cd ..", "C:\\POLYTEST.EXE", "exit"):
+            command.extend(["-c", value])
+        subprocess.run(command, cwd=self.root / "logs", check=True, timeout=30)
+        report = self.root / "logs/POLYTEST.TXT"
+        log = (self.root / "logs/BUILD.TXT").read_text(encoding="cp437")
+        self.assertTrue(report.is_file(), log)
+        result = report.read_text()
+        self.assertNotIn("FAIL", result)
+        self.assertIn("failures=0", result)
+
     @unittest.skipUnless(os.name == "nt" and (ROOT / "environments/windows/venv/Scripts/python.exe").is_file(),
                          "Requiere el entorno Windows preparado por run_python.ps1")
     def test_windows_runner_reuses_local_python_and_preserves_arguments_and_exit(self):
@@ -180,8 +222,36 @@ class ToolsTests(unittest.TestCase):
         self.assertFalse(settings["selector_enabled"])
         self.assertEqual(settings["countdown_seconds"], 8)
         self.assertEqual(settings["dosbox"], "dosbox-custom")
+        self.assertEqual(settings["machine"], "vgaonly")
         legacy.write_text("1\n", encoding="ascii")
         self.assertFalse(builder.saved_screen(self.root))
+
+    def test_video_profile_reaches_dosbox_and_supports_svga_override(self):
+        # La seleccion de pantalla sigue siendo independiente del perfil VGA.
+        (self.root / "config").mkdir()
+        config = self.root / "config/settings.ini"
+        config.write_text("[dosbox]\nmachine=svga_s3\n", encoding="ascii")
+        settings = builder.load_settings(self.root)
+        command = builder.build_command("dosbox", self.root / "demo.c", self.root / "ACTIVE.C",
+                                        False, False, settings["machine"])
+        self.assertEqual(command[:3], ["dosbox", "-machine", "svga_s3"])
+        config.write_text("[dosbox]\nmachine=invalid-profile\n", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "Perfil DOSBox"):
+            builder.load_settings(self.root)
+
+    def test_cpu_budget_is_configurable_and_reaches_dosbox(self):
+        # Probar tambien otro valor para detectar un presupuesto fijo en el lanzador.
+        self.assertEqual(builder.load_settings(self.root)["cycles"], 30000)
+        (self.root / "config").mkdir()
+        config = self.root / "config/settings.ini"
+        config.write_text("[dosbox]\ncycles=12000\n", encoding="ascii")
+        settings = builder.load_settings(self.root)
+        command = builder.build_command("dosbox", self.root / "demo.c", self.root / "ACTIVE.C",
+                                        False, False, settings["machine"], settings["cycles"])
+        self.assertIn('config -set "cpu cycles=12000"', command)
+        config.write_text("[dosbox]\ncycles=0\n", encoding="ascii")
+        with self.assertRaisesRegex(ValueError, "dosbox.cycles"):
+            builder.load_settings(self.root)
 
     def test_disabled_selector_reuses_saved_mode_and_captures_logs(self):
         (self.root / "config").mkdir()

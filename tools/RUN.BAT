@@ -9,6 +9,7 @@ IF EXIST C:\TURBOC3\BUILD\RESULT.TXT DEL C:\TURBOC3\BUILD\RESULT.TXT
 
 REM Validar parametros recibidos desde DOSBox/VSCode:
 REM %1 = carpeta relativa, %2 = nombre sin extension, %3 = extension.
+REM %4 = CHECK o RUN opcional; %5 = modulo optativo relativo a TURBOC3.
 IF "%1"=="" GOTO USAGE
 IF "%2"=="" GOTO USAGE
 IF "%3"=="" GOTO USAGE
@@ -39,7 +40,11 @@ ECHO =============================== COMPILANDO =============================== 
 REM Compilar usando INCLUDE, LIB y salida en EXECUTE.
 REM C:\projects\3D permite compartir TRIGLUT.H entre todos los ejemplos 3D.
 REM D: contiene los headers locales de la carpeta original del fuente.
-TCC.EXE -IC:\TURBOC3\INCLUDE -IC:\projects\3D -ID:\ -LC:\TURBOC3\LIB -nC:\TURBOC3\EXECUTE C:\%1\%2%3 GRAPHICS.LIB >> C:\logs\OUTPUT.TXT
+REM %5 es el modulo optativo preparado por build.py; vacio en otros fuentes.
+REM Acortar rutas evita truncar la linea de argumentos DOS al anadir un modulo.
+CD C:\TURBOC3
+PATH C:\TURBOC3\BIN;%PATH%
+BIN\TCC.EXE -IINCLUDE;..\projects\3D;BUILD;D:\ -LLIB -nEXECUTE C:\%1\%2%3 %5 GRAPHICS.LIB >> C:\logs\OUTPUT.TXT
 IF ERRORLEVEL 1 GOTO ERROR
 
 REM Verificar si el EXE fue creado

@@ -43,20 +43,28 @@ El detalle ordenado, las funciones responsables y las variantes están en
 `dinamicos.json`: `flujo_ejecucion` y `variantes`. Las rutas locales variables
 se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
-- Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- Se prepara una unidad C/C++; incluir PPOLY.H activa exclusivamente el modulo
+  src/paint_polygons.c, preparado como PPOLY.C/H y enlazado en RUN.BAT.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
 - RUN.BAT copia el EXE nuevo a logs/build/ACTIVE.EXE antes de ejecutar; CHECK
   tambien conserva la copia. Un fallo de compilacion no reemplaza la anterior.
 - config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
+- config/settings.ini fija dosbox.machine=vgaonly para evitar las bandas
+  observadas con svga_s3 en paginas BGI; cambiar a svga_s3 si se necesita VESA.
+  La sesion de capturas reutiliza este perfil. No se cambia AppData ni el selector.
+- dosbox.cycles fija el presupuesto CPU de compilacion/ejecucion: 30000 por
+  defecto, validado entre 1000 y 1000000; CONFIG solo modifica esa sesion DOSBox.
   config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
 - FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia
   en completa. Cualquier tecla detiene la cuenta. Las flechas actualizan solo
   las dos opciones; el marco se dibuja una vez. Escape cancela sin guardar.
 - `select_screen` exige una marca FSSEL.OK nueva y un valor 0/1 antes de continuar.
-- TCC usa INCLUDE/LIB del toolchain, projects/3D y D: para headers locales;
+- TCC usa INCLUDE/LIB del toolchain, projects/3D, BUILD y D: para headers locales;
   enlaza GRAPHICS.LIB. La fecha DOS es un auxiliar opcional, con texto de respaldo.
+- RUN.BAT compila desde TURBOC3 con rutas cortas y BIN en PATH para que la linea
+  DOS no se trunque y TCC encuentre TLINK al enlazar varias unidades.
 - Si el elegido es `src/main.c`, inicializa BGI, dibuja los cinco modelos de
   `models/`, espera una tecla y cierra gráficos. Otros fuentes tienen su propio
   comportamiento: no se registra una llamada fija del lanzador a main.c.

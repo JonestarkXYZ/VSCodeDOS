@@ -1,9 +1,9 @@
 {
   "estado": "válido",
-  "actualizado_utc": "2026-12-13T04:08:47+00:00",
-  "archivos": 46,
-  "conexiones": 106,
-  "evidencias": 106,
+  "actualizado_utc": "2026-12-13T05:56:08+00:00",
+  "archivos": 49,
+  "conexiones": 121,
+  "evidencias": 121,
   "sha256": "bytes reales del árbol de trabajo",
   "comprobaciones": [
     "rutas existentes",

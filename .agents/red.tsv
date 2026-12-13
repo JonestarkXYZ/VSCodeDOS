@@ -3,7 +3,7 @@ F	1	.gitattributes	Finales de línea portables y BAT con CRLF
 F	2	.gitignore	Exclusiones de instalación y resultados locales
 F	3	.vscode/tasks.json	Tarea de compilación por sistema operativo
 F	5	README.md	Instalación, ejecución, limpieza y mapa
-F	38	config/settings.ini	Selector activable, plazo y ejecutable DOSBox
+F	38	config/settings.ini	Selector, plazo, ejecutable, perfil VGA y ciclos de DOSBox
 F	46	doc/OBJETOS_3D_EN_MOVIMIENTO.md	Diagnostico, captura y dibujo parcial de objetos 3D
 F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
 F	39	docs/ENTORNOS_PYTHON.md	Plan, requisitos y limites del Python local y EXE
@@ -24,7 +24,10 @@ F	14	projects/3D/README.TXT	Guía 3D histórica; cita ejemplos ausentes
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	32	projects/FSSELECT/FSSEL.C	Selector DOS con último modo y cuenta regresiva
 F	16	src/main.c	Visor BGI de cinco modelos geométricos
+F	49	src/paint_polygons.c	Pintado BGI de poligonos persistentes con descarte horario
+F	50	src/paint_polygons.h	API de escenas, visibilidad y coordenadas XY; alias PPOLY.H
 F	47	test/Cubo/COLOR.CPP	Cubo relleno con visibilidad en perspectiva y doble pagina parcial
+F	51	tests/fixtures/POLYTEST.C	Regresion DOS de pixels, paginas y geometria persistente
 F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
@@ -94,6 +97,7 @@ E	16	r	12
 E	16	r	13
 E	17	r	32
 E	17	r	42
+E	17	r	51
 E	17	t	23
 E	17	t	27
 E	17	t	28
@@ -102,6 +106,7 @@ E	17	t	32
 E	17	t	33
 E	17	t	37
 E	17	t	45
+E	17	t	49
 E	20	c	19
 E	21	c	25
 E	21	c	44
@@ -111,6 +116,8 @@ E	23	c	20
 E	23	c	32
 E	23	r	20
 E	23	r	38
+E	23	r	49
+E	23	r	50
 E	24	w	15
 E	25	c	23
 E	26	c	29
@@ -147,7 +154,18 @@ E	40	d	44
 E	40	d	45
 E	44	r	42
 E	45	r	42
+E	46	d	20
 E	46	d	23
+E	46	d	38
 E	46	d	47
 E	46	d	48
+E	46	d	49
+E	46	d	50
+E	46	d	51
+E	47	c	49
+E	47	i	50
 E	48	i	23
+E	48	r	38
+E	49	i	50
+E	51	i	50
+E	51	t	49

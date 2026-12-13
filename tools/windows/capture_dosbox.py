@@ -134,6 +134,8 @@ def main():
     parser.add_argument("--startup-delay", type=float, default=3.0)
     parser.add_argument("--method", choices=("window", "native"), default="native")
     parser.add_argument("--verify", action="store_true", help="Pasa --verify al programa DOS.")
+    parser.add_argument("--cycles", type=int, default=30000, help="Ciclos fijos de DOSBox para comparar cargas.")
+    parser.add_argument("--machine", choices=("vgaonly", "svga_s3"), help="Perfil VGA; por defecto usa settings.ini.")
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("Esta herramienta de teclado requiere Windows.")
@@ -141,6 +143,8 @@ def main():
         parser.error("count debe estar entre 1 y 1000 e interval debe ser finito y >= 0.05.")
     if not math.isfinite(args.startup_delay) or args.startup_delay < 0:
         parser.error("startup-delay debe ser finito y >= 0.")
+    if not 1000 <= args.cycles <= 1000000:
+        parser.error("cycles debe estar entre 1000 y 1000000.")
     if not args.label or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in args.label):
         parser.error("label admite solo letras ASCII, numeros, guion y guion bajo.")
     executable = args.exe.resolve()
@@ -150,14 +154,15 @@ def main():
         parser.error("El EXE debe tener un nombre DOS 8.3, como ACTIVE.EXE.")
     builder = load_builder()
     settings = builder.load_settings(ROOT)
+    machine = args.machine or settings["machine"]
     dosbox = builder.find_dosbox(args.dosbox or settings["dosbox"] or None)
     folder = ROOT / "logs/captures" / (datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + args.label)
     folder.mkdir(parents=True)
     config = folder / "dosbox.conf"
     config.write_text(
         "[sdl]\nfullscreen=false\nautolock=false\noutput=surface\n"
-        f"[dosbox]\ncaptures={folder}\n"
-        "[cpu]\ncycles=fixed 30000\n[render]\nframeskip=0\n", encoding="utf-8")
+        f"[dosbox]\nmachine={machine}\ncaptures={folder}\n"
+        f"[cpu]\ncycles=fixed {args.cycles}\n[render]\nframeskip=0\n", encoding="utf-8")
     command = [dosbox, "-noconsole", "-conf", str(config)]
     # Montaje E: permite lanzar incluso un EXE externo con nombre DOS 8.3.
     for value in (f'mount c "{ROOT}"', f'mount e "{executable.parent}"', "c:",
@@ -207,8 +212,8 @@ def main():
         print(f"Error: {failure}", flush=True)
     finally:
         files = sorted(path.name for path in folder.glob("*.png") if valid_png(path))
-        manifest = {"exe": str(executable), "dosbox": dosbox, "cycles": 30000,
-                    "frameskip": 0, "method": args.method, "startup_delay": args.startup_delay,
+        manifest = {"exe": str(executable), "dosbox": dosbox, "cycles": args.cycles,
+                    "frameskip": 0, "machine": machine, "method": args.method, "startup_delay": args.startup_delay,
                     "interval": args.interval, "requested": requested, "png": files,
                     "error": failure, "exit_code": process.poll() if process else None}
         (folder / "sequence.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

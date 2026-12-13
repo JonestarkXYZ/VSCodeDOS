@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-13T04:08:47+00:00",
-  "revision_git_base": "4360ce8df84dc3537aa17f171359b3e24ed3b3a7",
+  "actualizado_utc": "2026-12-13T05:56:08+00:00",
+  "revision_git_base": "e0392bf72a05cf0b8696e07f16766663521784bf",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -46,5 +46,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 49
+  "siguiente_id": 52
 }

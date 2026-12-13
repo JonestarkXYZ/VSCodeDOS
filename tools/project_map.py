@@ -26,10 +26,13 @@ DESCRIPTIONS = {
     "test/Cubo/COLOR.CPP": "Cubo relleno con visibilidad en perspectiva y doble pagina parcial",
     "doc/OBJETOS_3D_EN_MOVIMIENTO.md": "Diagnostico, captura y dibujo parcial de objetos 3D",
     "tools/windows/capture_dosbox.py": "Secuencia PNG de la ventana DOSBox o captura nativa",
+    "src/paint_polygons.c": "Pintado BGI de poligonos persistentes con descarte horario",
+    "src/paint_polygons.h": "API de escenas, visibilidad y coordenadas XY; alias PPOLY.H",
+    "tests/fixtures/POLYTEST.C": "Regresion DOS de pixels, paginas y geometria persistente",
     ".gitattributes": "Finales de línea portables y BAT con CRLF",
     ".gitignore": "Exclusiones de instalación y resultados locales",
     ".vscode/tasks.json": "Tarea de compilación por sistema operativo",
-    "config/settings.ini": "Selector activable, plazo y ejecutable DOSBox",
+    "config/settings.ini": "Selector, plazo, ejecutable, perfil VGA y ciclos de DOSBox",
     "licenses/LICENSE": "Licencia del código propio",
     "README.md": "Instalación, ejecución, limpieza y mapa",
     "licenses/THIRD_PARTY_NOTICES.md": "Condiciones de herramientas de terceros",
@@ -154,6 +157,23 @@ def collect_edges(paths, ids):
         add(runner, "r", "environments/python-version", "environments/python-version", "Lee la version fijada antes de preparar el entorno")
     add("tools/windows/capture_dosbox.py", "i", "tools/build.py", 'ROOT / "tools/build.py"',
         "Carga localizacion de DOSBox y configuracion compartidas sin compilar")
+    add("src/paint_polygons.c", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Incluye el header preparado con alias DOS 8.3")
+    add("test/Cubo/COLOR.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Usa la API persistente mediante su alias DOS")
+    add("test/Cubo/COLOR.CPP", "c", "src/paint_polygons.c", "pp_paint(&scene",
+        "Actualiza y pinta las caras XY mediante el modulo enlazado")
+    for path in ("src/paint_polygons.c", "src/paint_polygons.h"):
+        add("tools/build.py", "r", path, '"' + Path(path).name + '"',
+            "Copia el modulo optativo como PPOLY.C/H en BUILD")
+    add("tests/fixtures/POLYTEST.C", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Prueba mediante el header publico preparado para DOS")
+    add("tests/fixtures/POLYTEST.C", "t", "src/paint_polygons.c", "pp_paint(&scene",
+        "Verifica pixeles reales BGI, visibilidad, movimiento y cache de pagina")
+    add("tests/test_tools.py", "t", "src/paint_polygons.c", '"src/paint_polygons.c"',
+        "Prepara y enlaza el modulo real en un montaje DOS temporal")
+    add("tests/test_tools.py", "r", "tests/fixtures/POLYTEST.C", '"tests/fixtures/POLYTEST.C"',
+        "Copia y compila la regresion real de paginas y poligonos")
     add("tools/build-windows.bat", "c", "tools/windows/run_python.ps1", "windows\\run_python.ps1", "Entrada BAT usa el entorno Windows")
     add("tools/build-linux.sh", "c", "tools/linux/run_python.sh", "linux/run_python.sh", "Entrada Bash usa el entorno Linux")
     add("tools/build-windows.bat", "c", "tools/windows/build.py", "windows\\build.py", "Entrada anterior delega en Python")
@@ -162,6 +182,8 @@ def collect_edges(paths, ids):
     add("tools/build.py", "c", "tools/RUN.BAT", 'f"RUN.BAT TURBOC3', "Invoca mediante DOSBox la copia del BAT propio instalada en BIN")
     add("tools/build.py", "c", "projects/FSSELECT/FSSEL.C", '"FSSEL.C"', "Compila el selector si hace falta y ejecuta su EXE antes del build")
     add("tools/build.py", "r", "config/settings.ini", '"settings.ini"', "Lee opciones compartidas del selector y la ruta DOSBox")
+    add("tools/windows/capture_dosbox.py", "r", "config/settings.ini", 'builder.load_settings(ROOT)',
+        "Reutiliza el mismo perfil VGA del build al preparar la sesion de capturas")
     add("tools/setup_turboc3.py", "r", "tools/RUN.BAT", '"RUN.BAT"', "Instala el BAT propio dentro del toolchain")
     add("tools/RUN.BAT", "c", "tools/DOSDATE.C", "IF EXIST C:\\tools\\DOSDATE.C TCC.EXE", "Compila auxiliar propio y ejecuta su binario")
     add("tools/generate_trig_lut.py", "w", "projects/3D/TRIGLUT.H", '"TRIGLUT.H"', "Escribe la tabla generada")
@@ -236,14 +258,17 @@ def build_bundle(date, old_revision=None):
          "salidas": ["environments/windows/python", "environments/windows/venv", "environments/linux/python", "environments/linux/venv"],
          "evidencia": "tools/windows/run_python.ps1 y tools/linux/run_python.sh"},
         {"id": "fuente_activo", "origen": "tools/build.py", "entrada": "source",
-         "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; requiere toolchain local",
+         "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; include PPOLY.H prepara src/paint_polygons.c y .h como PPOLY.C/H y anade el modulo optativo; requiere toolchain local",
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
          "evidencia": "prepare_source y build_command"},
+        {"id": "perfil_video", "origen": "tools/build.py", "entrada": "dosbox.machine en config/settings.ini",
+         "regla": "vgaonly predeterminado evita bandas observadas en BGI a 3000 ciclos; -machine configura compilacion/ejecucion; admite perfiles DOSBox oficiales incluido svga_s3 para VESA; dosbox.cycles configura CPU fija (30000 predeterminado, 1000..1000000) mediante CONFIG interno; no altera el selector ni AppData; capturas reutilizan el perfil y tienen --cycles propio",
+         "evidencia": "load_settings, build_command y tools/windows/capture_dosbox.py"},
         {"id": "modo_pantalla", "origen": "tools/build.py", "entrada": "Elección interactiva en FSSEL.EXE",
          "regla": "settings.ini activa selector y plazo de 1 a 60 s; desactivado usa último modo sin abrirlo; activo reutiliza o compila EXE, Enter o plazo confirma, tecla detiene cuenta, Escape cancela; 1 completa / 0 ventana; migración inicial desde TURBOC3 o valor 1",
          "salidas": ["TURBOC3/BUILD/FSSEL.EXE", "config/FULLSCR.CFG", "TURBOC3/BUILD/FSSEL.OK"],
          "evidencia": "load_settings, prepare_config, saved_screen, select_screen y projects/FSSELECT/FSSEL.C"},
-        {"id": "compilacion_dos", "origen": "tools/RUN.BAT", "entrada": "Carpeta, nombre, extensión y CHECK opcional",
+        {"id": "compilacion_dos", "origen": "tools/RUN.BAT", "entrada": "Carpeta, nombre, extensión, CHECK/RUN opcional y modulo PPOLY.C optativo en parametro 5",
          "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.TXT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
          "salidas": ["TURBOC3/EXECUTE/ACTIVE.EXE", "TURBOC3/BUILD/RESULT.TXT",
                      "logs/build/ACTIVE.EXE",
@@ -338,20 +363,28 @@ El detalle ordenado, las funciones responsables y las variantes están en
 `dinamicos.json`: `flujo_ejecucion` y `variantes`. Las rutas locales variables
 se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
-- Se prepara una unidad C/C++; no se enlazan otros fuentes automáticamente.
+- Se prepara una unidad C/C++; incluir PPOLY.H activa exclusivamente el modulo
+  src/paint_polygons.c, preparado como PPOLY.C/H y enlazado en RUN.BAT.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
 - RUN.BAT copia el EXE nuevo a logs/build/ACTIVE.EXE antes de ejecutar; CHECK
   tambien conserva la copia. Un fallo de compilacion no reemplaza la anterior.
 - config/settings.ini activa el selector, configura el plazo y la ruta DOSBox.
+- config/settings.ini fija dosbox.machine=vgaonly para evitar las bandas
+  observadas con svga_s3 en paginas BGI; cambiar a svga_s3 si se necesita VESA.
+  La sesion de capturas reutiliza este perfil. No se cambia AppData ni el selector.
+- dosbox.cycles fija el presupuesto CPU de compilacion/ejecucion: 30000 por
+  defecto, validado entre 1000 y 1000000; CONFIG solo modifica esa sesion DOSBox.
   config/FULLSCR.CFG conserva el modo local, migrado una vez desde TURBOC3.
 - FSSEL lee el último modo (1 completa / 0 ventana); sin preferencia inicia
   en completa. Cualquier tecla detiene la cuenta. Las flechas actualizan solo
   las dos opciones; el marco se dibuja una vez. Escape cancela sin guardar.
 - `select_screen` exige una marca FSSEL.OK nueva y un valor 0/1 antes de continuar.
-- TCC usa INCLUDE/LIB del toolchain, projects/3D y D: para headers locales;
+- TCC usa INCLUDE/LIB del toolchain, projects/3D, BUILD y D: para headers locales;
   enlaza GRAPHICS.LIB. La fecha DOS es un auxiliar opcional, con texto de respaldo.
+- RUN.BAT compila desde TURBOC3 con rutas cortas y BIN en PATH para que la linea
+  DOS no se trunque y TCC encuentre TLINK al enlazar varias unidades.
 - Si el elegido es `src/main.c`, inicializa BGI, dibuja los cinco modelos de
   `models/`, espera una tecla y cierra gráficos. Otros fuentes tienen su propio
   comportamiento: no se registra una llamada fija del lanzador a main.c.

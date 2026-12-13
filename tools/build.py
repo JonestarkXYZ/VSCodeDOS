@@ -6,11 +6,21 @@ import argparse
 import configparser
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DOSBOX_MACHINES = ("hercules", "cga", "tandy", "pcjr", "ega", "vgaonly", "svga_s3",
+                   "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe")
+
+
+def uses_polygons(source: Path) -> bool:
+    """El include optativo activa el modulo, con nombres DOS 8.3 estables."""
+    return source.is_file() and bool(re.search(
+        r'^\s*#\s*include\s*[<"]PPOLY\.H[>"]',
+        source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE | re.IGNORECASE))
 
 
 def prepare_config(root: Path) -> Path:
@@ -32,9 +42,16 @@ def load_settings(root: Path) -> dict:
     seconds = parser.getint("display", "countdown_seconds", fallback=5)
     if not 1 <= seconds <= 60:
         raise ValueError("countdown_seconds debe estar entre 1 y 60.")
+    machine = parser.get("dosbox", "machine", fallback="vgaonly").strip().lower()
+    if machine not in DOSBOX_MACHINES:
+        raise ValueError("Perfil DOSBox no reconocido en dosbox.machine: " + machine)
+    cycles = parser.getint("dosbox", "cycles", fallback=30000)
+    if not 1000 <= cycles <= 1000000:
+        raise ValueError("dosbox.cycles debe estar entre 1000 y 1000000.")
     return {"selector_enabled": parser.getboolean("display", "selector_enabled", fallback=True),
             "countdown_seconds": seconds,
-            "dosbox": parser.get("dosbox", "executable", fallback="").strip()}
+            "dosbox": parser.get("dosbox", "executable", fallback="").strip(),
+            "machine": machine, "cycles": cycles}
 
 
 def saved_screen(root: Path) -> bool:
@@ -94,22 +111,31 @@ def prepare_source(source: Path, root: Path = PROJECT_ROOT) -> Path:
     staged = build / ("ACTIVE" + source.suffix.upper())
     if source != staged:
         shutil.copy2(source, staged)
+    if uses_polygons(source):
+        for filename, alias in (("paint_polygons.c", "PPOLY.C"), ("paint_polygons.h", "PPOLY.H")):
+            shutil.copy2(root / "src" / filename, build / alias)
     (build / "RESULT.TXT").unlink(missing_ok=True)
     return staged
 
 
 def build_command(executable: str, source: Path, staged: Path,
-                  compile_only: bool, fullscreen: bool) -> list[str]:
+                  compile_only: bool, fullscreen: bool, machine: str = "vgaonly",
+                  cycles: int = 30000) -> list[str]:
     """Monta también la carpeta fuente para resolver sus headers locales."""
-    command = [executable]
+    command = [executable, "-machine", machine]
     if os.name == "nt":
         command.append("-noconsole")
     if fullscreen:
         command.append("-fullscreen")
-    commands = [f'mount c "{PROJECT_ROOT}"', f'mount d "{source.parent}"',
+    extra = uses_polygons(staged)
+    mode = " CHECK" if compile_only else (" RUN" if extra else "")
+    module = " BUILD\\PPOLY.C" if extra else ""
+    # CONFIG es una orden interna documentada de DOSBox 0.74-3; no cambia AppData.
+    commands = [f'config -set "cpu cycles={cycles}"',
+                f'mount c "{PROJECT_ROOT}"', f'mount d "{source.parent}"',
                 "c:", "cd TURBOC3\\BIN",
                 f"RUN.BAT TURBOC3\\BUILD ACTIVE {staged.suffix}" +
-                (" CHECK" if compile_only else "")]
+                mode + module]
     for value in commands:
         command.extend(["-c", value])
     return command
@@ -192,7 +218,8 @@ def main() -> int:
         if not (args.compile_only or args.fullscreen or args.windowed):
             fullscreen = (select_screen(executable, settings["countdown_seconds"])
                           if settings["selector_enabled"] else saved_screen(PROJECT_ROOT))
-        command = build_command(executable, source, staged, args.compile_only, fullscreen)
+        command = build_command(executable, source, staged, args.compile_only, fullscreen,
+                                settings["machine"], settings["cycles"])
         print(f"DOSBox: {source}", flush=True)
         run_dosbox(command)
         result = PROJECT_ROOT / "TURBOC3" / "BUILD" / "RESULT.TXT"

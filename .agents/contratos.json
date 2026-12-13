@@ -17,12 +17,19 @@
       "id": "fuente_activo",
       "origen": "tools/build.py",
       "entrada": "source",
-      "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; requiere toolchain local",
+      "regla": "Una unidad .c/.cpp existente dentro de la raíz; se copia como ACTIVE con extensión mayúscula; include PPOLY.H prepara src/paint_polygons.c y .h como PPOLY.C/H y anade el modulo optativo; requiere toolchain local",
       "salidas": [
         "TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP",
         "TURBOC3/BIN/RUN.BAT"
       ],
       "evidencia": "prepare_source y build_command"
+    },
+    {
+      "id": "perfil_video",
+      "origen": "tools/build.py",
+      "entrada": "dosbox.machine en config/settings.ini",
+      "regla": "vgaonly predeterminado evita bandas observadas en BGI a 3000 ciclos; -machine configura compilacion/ejecucion; admite perfiles DOSBox oficiales incluido svga_s3 para VESA; dosbox.cycles configura CPU fija (30000 predeterminado, 1000..1000000) mediante CONFIG interno; no altera el selector ni AppData; capturas reutilizan el perfil y tienen --cycles propio",
+      "evidencia": "load_settings, build_command y tools/windows/capture_dosbox.py"
     },
     {
       "id": "modo_pantalla",
@@ -39,7 +46,7 @@
     {
       "id": "compilacion_dos",
       "origen": "tools/RUN.BAT",
-      "entrada": "Carpeta, nombre, extensión y CHECK opcional",
+      "entrada": "Carpeta, nombre, extensión, CHECK/RUN opcional y modulo PPOLY.C optativo en parametro 5",
       "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.TXT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
       "salidas": [
         "TURBOC3/EXECUTE/ACTIVE.EXE",
