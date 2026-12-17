@@ -1,11 +1,51 @@
 # IA limitada para NEON RAID
 
-El flujo actual sin interfaz visual esta en [ENTRENAMIENTO_NAVIA.md](ENTRENAMIENTO_NAVIA.md).
-Usa `projects/Arcade_IA/tools/ai/train.py`, entradas continuas NAVNN03 y simulacion numerica.
-Las secciones siguientes conservan el diseno y las pruebas del entrenador DOS
-anterior, disponible mediante `--legacy`; no describen el entrenamiento habitual.
+Al ejecutar `projects/Arcade_IA/src/NAVIA.CPP` se abre el entrenador visual
+DOS con formulario y paneles. V alterna datos/red/valores; Ctrl+V abre el
+observador de la nave. El modo Python sin BGI se solicita expresamente con
+`--native` en `tools/build.py`, o con los comandos de
+[ENTRENAMIENTO_NAVIA.md](ENTRENAMIENTO_NAVIA.md). Los dos motores conservan
+formatos de red diferentes; no se reinterpretan sus pesos.
 
-## Revision de sensores y calidad de la politica
+## Tandas iniciales en el entrenador visual
+
+Cada modelo recorre una vez 4096 decisiones por tanda: vacio, solo verdes,
+solo rojos y solo indestructibles; despues sigue con mezcla aleatoria.
+Las reapariciones respetan el tipo. En vacio las partidas duran 2 segundos:
+conserva posicion y municion reales, no aparecen obstaculos y agotar/disparar
+las balas sin objetivo tiene recompensa negativa; esperar no suma puntos.
+El panel indica la tanda actual. Evaluar/observar no activa el curriculum.
+
+El archivo lateral con el mismo nombre del modelo y extension `.CUR` guarda
+el contador inicial y la semilla; `.CUT` es temporal y `.CUB` la copia anterior.
+El avance se calcula con las decisiones del propio modelo. Un modelo antiguo
+sin CUR conserva sus pesos y empieza las tandas una vez. Reanudar con CUR
+continua donde iba. Los actores siguen el progreso publicado por el coordinador
+al refrescar sus pesos; puede haber un desfase de un lote pendiente.
+Los lotes ya pendientes al incorporar esta regla conservan sus experiencias.
+La semilla mixta se genera al entrar y se conserva al guardar. Estos datos son
+locales en `projects/Arcade_IA/logs/ai`, sin cambiar el formato de su modelo. La normalizacion nueva se versiona aparte.
+Turbo C usa `-mm` solo para NAVIA: codigo far y datos near para superar 64 KiB
+de codigo sin quitar paneles. Las pruebas automaticas estan en `tests/`.
+
+## Rango neuronal vigente
+
+Los nuevos modelos visuales usan NAVNN04/version 6, archivos B*.Q y softsign:
+entradas, activaciones, salidas, pesos y sesgos dentro de [-1,+1]. La suma
+completa se normaliza una vez; no se normalizan sus terminos por separado.
+Q se codifica como h(Q/8) y el objetivo Double DQN restaura esa escala antes
+de combinar recompensa y bootstrap. Ver [RANGO_RED.md](RANGO_RED.md).
+
+NET.CFG guarda capas, ancho y version (6). Las selecciones antiguas de dos
+campos siguen leyendo S*.Q/version 4 para evaluacion y juego. Entrenar crea
+B*.Q; no reutiliza los pesos S. NAVCOOR4 identifica al nuevo aprendiz; actores
+nuevos no se conectan a coordinadores neuronales lineales antiguos.
+Las experiencias siguen conteniendo el estado, accion y recompensa originales.
+Las coordenadas, contadores y recompensa acumulada conservan sus unidades.
+El panel muestra Q, objetivo y recompensa por transicion en escala normalizada;
+R acumulada sigue siendo la metrica del episodio.
+
+## Revision historica de sensores y calidad de la politica
 
 Diagnostico: N316.Q de 36558 episodios es valido pero elige quieto+disparo
 en 456 de sus 504 estados y derecha+disparo en los 48 restantes. En 30
@@ -28,7 +68,7 @@ agotar balas. No insertar reglas que dirijan o disparen por el agente.
 Inicializar las salidas Q a cero: las ocultas conservan inicializacion He,
 pero ninguna accion recibe valor positivo aleatorio antes de tener experiencia.
 
-Version actual: NAVNN02 (version 4), S*.Q, 16 entradas y 27648 estados
+Version anterior: NAVNN02 (version 4), S*.Q, 16 entradas y 27648 estados
 neuronales. Los rayos apuntan a frente 0/+25/-25 grados, laterales +/-60,
 diagonales traseras +/-120 y espalda 180, hasta 360 unidades. Se incorpora
 el radio de la nave a cada prueba de colision; la amenaza binaria empieza
@@ -738,8 +778,8 @@ completa se conserva en `projects/Arcade_IA/logs/ai-v1-20261214-223736/`. Se ini
 nueva para 5000 episodios: no se trasladan valores entre estados distintos.
 Las metricas V1 que siguen son historicas y no evalúan las nuevas reglas.
 
-Turbo C++ 3.00 compilo NAVIA y el arnes `projects/Arcade_IA/tests/fixtures/AITEST.CPP`.
-`projects/Arcade_IA/tests/test_arcade_ai.py` comprobo sensores centrales/laterales, bordes,
+Turbo C++ 3.00 compilo NAVIA y el arnes `tests/fixtures/AITEST.CPP`.
+`tests/test_arcade_ai.py` comprobo sensores centrales/laterales, bordes,
 acciones, recompensas, una vida, cien puntos cada diez rocas, actualizacion
 Q terminal y no terminal, roundtrip exacto, checksum compartido C++/Python,
 recuperacion de copia, bloqueo y evaluacion reproducible sin aprendizaje.

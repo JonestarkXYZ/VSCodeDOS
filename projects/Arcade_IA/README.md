@@ -1,6 +1,7 @@
 # ARCADE e IA de entrenamiento
 
-Todo el contenido propio del juego se encuentra en esta carpeta:
+El codigo y los recursos propios del juego se encuentran en esta carpeta.
+Las pruebas y sus fixtures se centralizan en `tests/` en la raiz de VSBOX:
 
 | Carpeta | Contenido |
 | --- | --- |
@@ -9,12 +10,12 @@ Todo el contenido propio del juego se encuentra en esta carpeta:
 | `tools/ai` | Simulacion numerica, red y entrenador nativo |
 | `tools/windows`, `tools/linux` | Entradas por sistema y observador Windows |
 | `config` | Parametros compartidos y seleccion local del modelo |
-| `tests` | Pruebas Python y fixtures Turbo C |
 | `docs` | Uso, diseno y plan de reorganizacion |
 | `logs` | Puntajes, modelos aprendidos, replay, respaldos y evidencias locales |
 
 Desde la raiz de VSBOX, abre `projects/Arcade_IA/src/ARCADE.CPP` y pulsa
-Ctrl+Shift+B para jugar; abre `projects/Arcade_IA/src/NAVIA.CPP` para entrenar.
+Ctrl+Shift+B para jugar; abre `projects/Arcade_IA/src/NAVIA.CPP` para entrenar con interfaz visual. El modo numerico requiere `--native` en
+`tools/build.py`, o ejecutar directamente el entrenador Python.
 La tarea conserva el selector de pantalla del juego y el entrenamiento nativo.
 
 ```powershell
@@ -24,7 +25,7 @@ La tarea conserva el selector de pantalla del juego y el entrenamiento nativo.
 
 # Pruebas del subproyecto; activar DOSBox para las integraciones Turbo C.
 $env:VSBOX_TEST_DOSBOX = '1'
-.\tools\windows\run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -v
+.\tools\windows\run_python.ps1 -m unittest discover -s tests -v
 ```
 
 DOSBox monta esta carpeta como `A:`: las rutas del programa son `A:\models`,
@@ -38,3 +39,7 @@ juego conservan sus bytes y rutas antiguas; recompila los fuentes actuales.
 
 Consulta [docs/ENTRENAMIENTO_NAVIA.md](docs/ENTRENAMIENTO_NAVIA.md) para entrenar
 y [docs/REORGANIZACION.md](docs/REORGANIZACION.md) para el alcance del traslado.
+
+Los nuevos modelos usan rango neuronal [-1,+1]: B*.Q/version 6 en DOS y
+NAVIA7.Q/version 7 en Python/ARCADE. La carpeta numerica nueva es logs/ai/native7.
+Los formatos y modelos anteriores se conservan; detalles en docs/RANGO_RED.md.

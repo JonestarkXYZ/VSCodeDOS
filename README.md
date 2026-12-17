@@ -1,7 +1,7 @@
 # VSBOX
 
-NAVIA ahora entrena sin ventanas DOSBox, con escenarios numericos y seleccion del
-mejor modelo. Consulta [el entrenamiento de NAVIA](projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md).
+NAVIA.CPP abre el entrenador visual DOSBox con formulario y paneles.
+El modo numerico se elige con `--native`. Consulta [el entrenamiento de NAVIA](projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md).
 
 **Versión: 1.0.0**
 
@@ -113,9 +113,9 @@ Opciones comunes: `--dosbox RUTA`, `--compile-only` y `--prepare-only`. La ejecu
 4. Se abre la sesión de compilación/ejecución con o sin `-fullscreen`, según lo guardado. Monta el proyecto como `C:` y la carpeta original del fuente como `D:` para resolver headers locales.
 5. `RUN.BAT` compila con INCLUDE/LIB del toolchain, `projects/3D` y `D:` como rutas de headers, y enlaza `GRAPHICS.LIB`.
 6. El ejecutable se genera en `TURBOC3/EXECUTE/ACTIVE.EXE` y se copia a `logs/build/ACTIVE.EXE` antes de ejecutarlo, también con `--compile-only`. Una compilación fallida conserva la copia válida anterior. Se ejecuta desde `C:/TURBOC3` para resolver `BGI`.
-7. El lanzador exige la marca `TURBOC3/BUILD/RESULT.TXT` con `OK`: un cierre de DOSBox por sí solo no confirma compilación.
+7. El lanzador exige la marca `TURBOC3/BUILD/RESULT.DAT` con `OK`: un cierre de DOSBox por sí solo no confirma compilación.
 
-La última compilación queda en `logs/OUTPUT.TXT`; el historial, en `logs/LOG.TXT`. Las salidas del proceso y de SDL quedan en `logs/stdout.txt` y `logs/stderr.txt`. DOSBox trabaja desde `logs/`, manteniendo el proyecto montado como C:. Los errores de compilación se muestran también en la terminal de la tarea. Si cierras DOSBox durante el programa, la marca solo acredita compilación, no finalización correcta del programa C.
+La última compilación queda en `logs/OUTPUT.LOG`; el historial, en `logs/LOG.LOG`. Las salidas capturadas por Python quedan en `logs/stdout.log` y `logs/stderr.log`. SDL clasico puede generar ademas sus propios `stdout.txt` y `stderr.txt` dentro de logs. DOSBox trabaja desde `logs/`, manteniendo el proyecto montado como C:. Los errores de compilación se muestran también en la terminal de la tarea. Si cierras DOSBox durante el programa, la marca solo acredita compilación, no finalización correcta del programa C.
 
 El error anterior `Illegal command: RUN.BAT` ocurría porque la tarea abría DOSBox sin copiar ese BAT ni preparar el fuente. Se corrige delegando siempre en el lanzador.
 
@@ -151,7 +151,7 @@ En Linux usa `python3` con los mismos argumentos. Antes de aplicar, guarda en Gi
 - `tools/build.py`, `tools/setup_turboc3.py`: lógica compartida.
 - `tools/reset_project.py`: limpieza según el índice Git.
 - `tools/RUN.BAT` y `tools/DOSDATE.C`: compilación DOS y fecha del log.
-- `tests/test_tools.py`: pruebas aisladas de instalación, preparación y limpieza.
+- `tests/`: pruebas y fixtures comunes de herramientas, audio, ARCADE y NAVIA.
 - `docs/ACTUALIZACION.md`: alcance y diagnóstico de la actualización.
 - `docs/PUBLICACION.md`: contenido publicable y creación de un repositorio limpio.
 - `tools/release.py`: audita y exporta los fuentes sin instalación local ni historial Git.
@@ -161,13 +161,12 @@ En Linux usa `python3` con los mismos argumentos. Antes de aplicar, guarda en Gi
 Las guías históricas `projects/3D/README.TXT` y `tools/BGI_MULTIPAGE_README.TXT` mencionan ejemplos que no están en este árbol. Se conservan como referencia; no son una lista de programas disponibles.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s tests -v
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -v
-py -3 -B tools/project_map.py --publish
-py -3 -B tools/project_map.py --check
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -B -m unittest discover -s tests -v
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -B tools/project_map.py --publish
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -B tools/project_map.py --check
 ```
 
-En Linux sustituye `py -3` por `python3`. El mapa enumera los archivos propios dentro del alcance declarado; las conexiones son verificadas pero parciales. Excluye Git, el toolchain instalado, logs históricos, temporales y sus propios metadatos. Conserva IDs existentes; un renombrado requiere actualizar el nodo manteniendo su ID.
+En Linux usa `tools/linux/run_python.sh -B` para ejecutar las mismas herramientas. El mapa enumera los archivos propios dentro del alcance declarado; las conexiones son verificadas pero parciales. Excluye Git, el toolchain instalado, logs históricos, temporales y sus propios metadatos. Conserva IDs existentes; un renombrado requiere actualizar el nodo manteniendo su ID.
 
 Las pruebas DOSBox reales son opcionales: define `VSBOX_TEST_DOSBOX=1` antes de ejecutar las pruebas. Comprueban la cuenta regresiva de ambos modos y las flechas con montajes temporales, sin modificar tu configuración local.
 
@@ -211,3 +210,6 @@ de nombres 8.3 para headers y recursos.
 ARCADE e IA de entrenamiento: [projects/Arcade_IA/README.md](projects/Arcade_IA/README.md).
 Incluye fuentes, modelos 3D, configuracion, pruebas y datos de aprendizaje;
 DOSBox monta esa carpeta como `A:`.
+
+Las salidas generadas usan `.log` para registros y `.dat` para datos; ambas
+extensiones se ignoran. El contrato esta en [docs/EXTENSIONES_SALIDAS.md](docs/EXTENSIONES_SALIDAS.md).

@@ -1,3 +1,5 @@
+/* Evaluacion por lotes: no incluye driver ni buffers de sonido. */
+#define ARCADE_NO_AUDIO 1
 #define main arcadeEntry
 #include "ARCADE.CPP"
 #undef main

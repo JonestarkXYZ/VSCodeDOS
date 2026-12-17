@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-17T01:10:27+00:00",
-  "revision_git_base": "dc717cfb5286a2f0227fed2a7689da218a176026",
+  "actualizado_utc": "2026-12-17T17:31:45+00:00",
+  "revision_git_base": "ec95b48bc3035aa8c7be5d265d0d1873e6203d67",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -32,12 +32,14 @@
     "Turbo.C.3.2",
     "__pycache__",
     "dist",
+    "test",
     "venv",
-    "test excepto test/Cubo/COLOR.CPP y test/Show3D/SHOW3D.CPP",
     "environments/windows y environments/linux excepto .gitkeep",
     "config/FULLSCR.CFG",
     "projects/Arcade_IA/config/NAVIA.CFG",
     "logs de raiz y projects/Arcade_IA excepto .gitkeep",
+    "projects/DOS/create_date/DATETIME.DAT (dato generado)",
+    "LOG/DAT generados",
     "salidas raíz",
     "ZIP/EXE/OBJ/bytecode excepto mallas OBJ de models",
     "vsbox-install-*",
@@ -49,5 +51,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 91
+  "siguiente_id": 115
 }

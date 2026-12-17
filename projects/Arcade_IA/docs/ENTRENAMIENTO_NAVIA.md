@@ -1,9 +1,14 @@
 # NAVIA numerico: uso actual
 
-Ctrl+Shift+B con `projects/Arcade_IA/src/NAVIA.CPP` abierto inicia un entrenador de consola,
-sin selector de pantalla, BGI ni DOSBox. Se usa el Python local del proyecto;
-NumPy 2.3.5 se instala automaticamente en ese venv. No hace falta abrir seis
-ventanas: un aprendiz procesa por lotes 16 simulaciones independientes.
+Ctrl+Shift+B con `projects/Arcade_IA/src/NAVIA.CPP` abierto compila y abre
+la interfaz visual DOS: formulario, paneles, neuronas y observador 3D con Ctrl+V.
+El selector sigue la configuracion habitual. Sus tandas se explican en
+[IA_ARCADE.md](IA_ARCADE.md).
+
+El entrenador numerico de esta guia es una alternativa explicita, sin BGI:
+`tools/build.py projects/Arcade_IA/src/NAVIA.CPP --native`, o los comandos
+Python indicados abajo. Usa el Python local del proyecto y NumPy 2.3.5;
+un aprendiz procesa por lotes 16 simulaciones independientes.
 
 El juego sigue siendo `projects/Arcade_IA/src/ARCADE.CPP`. Su compilacion normal conserva
 el selector de pantalla. R recarga el modelo desplegado; BOT activa su control.
@@ -43,17 +48,57 @@ crea un aprendizaje separado; combinarlo con `--no-deploy` durante experimentos.
 
 `projects/Arcade_IA/config/navia.ini` fija pasos, entornos, capacidad de replay, tasa, lote,
 periodo/cantidad de evaluacion, paciencia y despliegue automatico condicionado.
+Tambien fija `curriculum_steps` (4096 decisiones por tanda) y
+`empty_episode_seconds` (2 segundos; admite 0.6..5).
 Al reanudar se conserva arquitectura, tasa y capacidad del checkpoint. Para
 cambiarlas usar otra carpeta. Las escenas guardadas requieren el mismo numero
-de entornos; no reinterpretar pesos NAVNN02 como NAVNN03.
+de entornos; no reinterpretar pesos entre formatos. Los nuevos entrenamientos usan NAVNN05/version 7; ver RANGO_RED.md.
 
 ## Escenarios y datos de entrada
 
-`projects/Arcade_IA/tools/ai/environment.py` prepara estados fisicos, sin imagenes ni puntos
-inventados: roja alineada, verde con poca municion, blindada, recarga proxima,
-borde, varias rocas y velocidad alta. Los episodios nuevos mezclan 40 % de
-partidas normales y 60 % de ejercicios equilibrados. Las rocas vuelven despues
-a su ciclo de aparicion normal. La primera tanda comienza con partidas normales.
+Plan previo del curriculum solicitado: sustituir la mezcla inicial por cuatro
+tandas estrictas (vacio, solo verdes, solo rojas, solo blindadas), seguidas de
+partidas normales con una semilla aleatoria persistida. Mantener cada condicion
+durante toda su tanda, incluidos respawns, con 4096 decisiones por fase como
+valor inicial configurable. El vacio usa episodios de dos segundos y conserva
+municion/telemetria reales; gastar balas no da puntos ni recompensa de espera.
+Guardar fase, progreso, escenas y RNG al pausar. Un checkpoint anterior conserva
+pesos y replay y empieza el nuevo curriculum una sola vez. Validacion y holdout
+siguen usando partidas normales y sus semillas reservadas.
+
+El entrenador nativo sigue esta secuencia global para todos los entornos:
+
+| Fase | Condicion durante toda la tanda |
+| --- | --- |
+| 1. Vacio | Ningun asteroide activo ni reapariciones; episodios de dos segundos |
+| 2. Verdes | Solo verdes, con posiciones y tamanos aleatorios, tambien al reaparecer |
+| 3. Rojos | Solo rojos aleatorios durante toda la tanda |
+| 4. Indestructibles | Solo blindados aleatorios durante toda la tanda |
+| 5. Mixto | Partidas normales, sin ejercicios forzados, con semilla aleatoria guardada |
+
+Cada fase inicial recoge `curriculum_steps` decisiones; se redondea hacia
+arriba al lote de entornos. Con los valores por defecto son 16384 decisiones
+para las cuatro fases y despues continua el mixto hasta el limite solicitado.
+Al cambiar de fase se reinician las escenas, sin sumar muertes ficticias.
+Si se alcanza `--steps`, `--episodes` o se solicita parar antes, se conserva
+la fase y su progreso; reanudar no repite las tandas ya terminadas.
+
+En vacio, los rayos indican distancia libre (1), los tipos y objetivos ausentes
+indican 0. Municion, posicion, vidas, recarga y accion anterior siguen siendo
+datos reales; no se anulan las 32 entradas. Gastar las tres balas conserva las
+penalizaciones de disparo sin objetivo y vaciado, no produce puntos y no recibe
+la bonificacion por esperar de otras fases. Los episodios cortos permiten
+recuperar pronto las tres balas mediante un nuevo episodio, sin alterar la
+recarga normal de diez segundos del juego.
+
+La fase mixta recibe una semilla nueva del sistema una sola vez, almacenada
+en `STATUS.json` y `LAST.npz` junto con el estado RNG. Se conserva al reanudar.
+El `seed` del INI sigue controlando la inicializacion y las fases preparatorias.
+Las evaluaciones normales y el holdout mantienen sus semillas reservadas.
+
+`projects/Arcade_IA/tools/ai/environment.py` conserva tambien los ocho escenarios
+historicos para pruebas de fisica y sensores; el nuevo entrenamiento ya no
+mezcla esos ejercicios despues de las tandas iniciales.
 
 Mismas reglas que ARCADE: 20 ms por paso, seis pasos por decision, tres vidas,
 100 puntos por roca, tres balas, recarga de diez segundos, verde que recarga,
@@ -74,10 +119,14 @@ Las 32 entradas de `projects/Arcade_IA/src/NAVFAST.H` y Python tienen este orden
 | 23..28 | Movimiento anterior y disparo anterior |
 | 29..31 | Blindada cercana: desplazamiento X/Z y presencia |
 
-La red tiene dos capas de 16 neuronas, 970 parametros y Leaky ReLU. Seleccion
-determinista, con histeresis de 0.005 para no cambiar por ventajas Q minimas;
-el margen viaja en el checkpoint y se aplica tambien en DOS. Durante entrenamiento
-se explora de 80 % a 5 % en 200000 decisiones; evaluar/jugar no agrega azar.
+La red tiene dos capas de 16 neuronas y 970 parametros. La version 7 usa
+softsign despues de cada suma completa y pesos/sesgos en [-1,+1]. Las entradas
+y las activaciones de todas las capas quedan en ese mismo rango. El valor Q
+se representa como h(Q/8), con h(s)=s/(1+abs(s)); el objetivo restaura Q antes
+de combinarlo con la recompensa. Detalles y derivada en [RANGO_RED.md](RANGO_RED.md).
+Seleccion determinista con margen inicial 0; el margen guardado se aplica igual
+en Python y DOS. Durante entrenamiento se explora de 80 % a 5 % en 200000
+decisiones; evaluar/jugar no agrega azar.
 
 ## Aprendizaje y seleccion
 
@@ -92,6 +141,7 @@ sin objetivo alineado, -0.05 al vaciar, +0.002 por paso de decision y -0.005
 por inversion de movimiento. Un limite de 60 segundos trunca la recogida pero
 no se trata como muerte en el bootstrap. Son parametros de aprendizaje;
 la fisica y los puntos de ARCADE permanecen iguales.
+La fase vacia elimina el +0.002 por decision y trunca antes, segun el INI.
 
 Validacion sobre partidas normales, sin ejercicios, con semillas 100000+i.
 Se mide puntos, tiempo, muerte, municion, cambios de movimiento e inversiones.
@@ -101,6 +151,8 @@ sin perder mas de 10 % de supervivencia media. Tambien puede ganar un candidato
 con 25 % menos cambios de movimiento, sin perder mas de 5 % de utilidad media
 ni de supervivencia. Es una regla practica sobre estas muestras, no una garantia
 estadistica de comportamiento futuro. Ocho evaluaciones sin mejora detienen la tanda.
+La parada por falta de mejora y el despliegue automatico se habilitan una vez
+terminadas las cuatro fases iniciales; durante ellas se sigue validando y guardando.
 
 Para desplegar debe superar quieto+disparo y azar tanto en validacion como en
 100 semillas reservadas 900000+i, con utilidad mayor y al menos 90 % de su
@@ -113,44 +165,57 @@ Todo resultado se escribe bajo `projects/Arcade_IA/logs/ai/`:
 
 | Archivo | Uso |
 | --- | --- |
-| `native/LAST.npz` | Ultimo aprendiz completo, replay y escenas |
-| `native/BEST.npz`, `BEST.PREV.npz` | Mejor validado y anterior |
-| `native/CANDIDATE.Q`, `BEST.Q` | Exportaciones compactas, no seleccionadas por si solas |
-| `native/METRICS.jsonl`, `STATUS.json` | Historial de calidad, contadores y rendimiento |
-| `native/stdout.txt`, `stderr.txt` | Salidas de consola y trabajos en segundo plano |
-| `native/HOLDOUT-*.json` | Prueba de promocion ligada al modelo |
-| `NAVIA5.Q`, `NAVIA5.VAL` | Modelo desplegado y evidencia de holdout |
+| `native7/LAST.npz` | Ultimo aprendiz completo, replay y escenas |
+| `native7/BEST.npz`, `BEST.PREV.npz` | Mejor validado y anterior |
+| `native7/CANDIDATE.Q`, `BEST.Q` | Exportaciones compactas, no seleccionadas por si solas |
+| `native7/METRICS.jsonl`, `STATUS.json` | Historial de calidad, contadores y rendimiento |
+| `native7/stdout.log`, `stderr.log` | Salidas de consola y trabajos en segundo plano |
+| `native7/HOLDOUT-*.json` | Prueba de promocion ligada al modelo |
+| `NAVIA7.Q`, `NAVIA7.VAL` | Modelo desplegado y evidencia de holdout |
 | `archive/` | Copias previas al despliegue |
 
-`projects/Arcade_IA/config/NAVIA.CFG` contiene 5 cuando el juego debe cargar NAVNN03. Es local y
+`LAST.npz` incluye `extra.curriculum`: fase, decisiones de esa fase, parametros
+y semilla mixta. STATUS y METRICS muestran el mismo progreso. Una continuacion
+antigua sin ese campo conserva pesos, replay y optimizador, pero inicia la fase
+vacia una sola vez y reinicia las escenas antiguas. Despues se reanuda exactamente.
+No cambiar los parametros del curriculum dentro del mismo checkpoint; para
+otro experimento usar otra carpeta. Cambiar la regla no modifica por si solo
+el modelo desplegado ni garantiza que el siguiente candidato lo supere.
+
+`projects/Arcade_IA/config/NAVIA.CFG` contiene 7 cuando el juego debe cargar NAVNN05. El valor 5 conserva el lector antiguo NAVNN03. Es local y
 esta excluido de Git, del mapa y de las exportaciones. `projects/Arcade_IA/config/navia.ini` es
-compartido y publicable. La cabecera binaria NAVNN03/version 5 tiene 48 bytes,
+compartido y publicable. La cabecera binaria NAVNN05/version 7 tiene 48 bytes,
 dimensiones, contadores, margen en milesimas y FNV-1a; despues van los float32.
 El juego rechaza tamanos/versiones/checksums invalidos y no cae silenciosamente
 en otra red. Se escribe el marcador despues del modelo. Solo un proceso nativo
 puede entrenar o desplegar en la misma carpeta.
 
-`NET.CFG`, `S*.Q` y tablas anteriores se conservan. Para volver al formato
+`NET.CFG`, `S*.Q`, NAVIA5.Q y la carpeta native anterior se conservan.
+Los nuevos entrenamientos usan native7; no se convierten los pesos antiguos.
+La variante visual normalizada escribe B*.Q/version 6. Para volver al formato
 anterior, con el entrenamiento detenido, guardar otro valor en el marcador:
 
 ```powershell
 Set-Content -LiteralPath projects/Arcade_IA/config/NAVIA.CFG -Value 4 -Encoding ascii
 ```
 
-Recompilar ARCADE si procede y pulsar R. El entrenador DOS historico se conserva
+Recompilar ARCADE si procede y pulsar R. El entrenador visual DOS es el predeterminado al ejecutar el CPP. Tambien se abre
 con `projects/Arcade_IA/tools/windows/train_arcade_ai.py --legacy` y con `tools/build.py fuente
---legacy`; sus vistas/actores estan documentados en `projects/Arcade_IA/docs/IA_ARCADE.md`.
+--legacy` (alias compatible del modo predeterminado); sus vistas/actores estan documentados en `projects/Arcade_IA/docs/IA_ARCADE.md`.
 
 ## Validacion y limites
 
-`projects/Arcade_IA/tests/test_navia_native.py` comprueba causalidad, distancias, recarga, corrupcion,
+`tests/test_navia_native.py` comprueba causalidad, distancias, recarga, corrupcion,
 reanudacion exacta, sensores, predicciones y fisica contra
-`projects/Arcade_IA/tests/fixtures/FASTTEST.CPP`. `projects/Arcade_IA/tests/fixtures/FASTEVAL.CPP` permite medir partidas
+`tests/fixtures/FASTTEST.CPP`. `tests/fixtures/FASTEVAL.CPP` permite medir partidas
 completas sin BGI en un montaje DOS aislado.
+Tambien verifica ausencia persistente de obstaculos, penalizacion por vaciar
+sin objetivos, colores durante respawn, orden de fases, semilla unica,
+episodios vacios cortos, migracion y equivalencia de ejecucion seguida/reanudada.
 
 ```powershell
 $env:VSBOX_TEST_DOSBOX='1'
-.\tools\windows\run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -v
+.\tools\windows\run_python.ps1 -m unittest discover -s tests -v
 ```
 
 Las comprobaciones numericas y DOS no demuestran suavidad visual percibida.
@@ -164,6 +229,9 @@ Referencias primarias: [Double DQN](https://arxiv.org/abs/1509.06461),
 y [persistencia NPZ](https://numpy.org/doc/stable/reference/generated/numpy.savez_compressed.html).
 
 ## Resultado local del 16-12-2026
+
+Estas mediciones corresponden al modelo anterior al curriculum ordenado;
+no validan un modelo entrenado con las nuevas cuatro fases.
 
 Modelo desplegado: 200016 decisiones, dos capas de 16, 970 parametros y margen
 0.005. Comparacion de cien partidas completas en DOSBox, indices de semilla

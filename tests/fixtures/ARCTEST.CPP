@@ -25,16 +25,31 @@ static void inputEvent(unsigned char key) {
     processScan(key); processScan(key | 0x80); readInput(); handleUI();
 }
 
+static int hasAudioSample(int sound) {
+    int i, found = 0;
+    disable();
+    for (i = 1; i < SB_MIX_VOICES; ++i)
+        if (sb_voices[i].sample == &arcadeSounds[sound]) found = 1;
+    enable();
+    return found;
+}
+
+static void clearAudioEffects() {
+    int i;
+    for (i = 1; i < SB_MIX_VOICES; ++i) sb_mix_stop_voice(i);
+}
+
 int main() {
     int gd = VGA, gm = VGAMED, i, j, count, savedScene, samples, observation;
     int firstFaces[BODY_COUNT];
     float seconds, floor, floorDepth;
     PPPoint floorEnd;
-    unsigned long before, after, policyBefore;
+    unsigned long before, after, policyBefore, quietRender, audioRender;
+    unsigned audioBlocks;
     void interrupt (*original)(...);
     FILE *file;
     Body a, b;
-    report = fopen("A:\\logs\\ARCTEST.TXT","w");
+    report = fopen("A:\\logs\\ARCTEST.LOG","w");
     if (!report) return 1;
     CHECK(loadMesh(shipPath,&meshes[0])); CHECK(loadMesh(bulletPath,&meshes[1]));
     CHECK(loadMesh(rockPath,&meshes[2]));
@@ -189,6 +204,73 @@ int main() {
         renderFrame();
         before = gameMillis(); delay(100); after = gameMillis(); CHECK(after > before);
         fprintf(report,"caras=%d muestras=%d reloj_ms=%lu\n",sceneCount,samples,after-before);
+        /* Audio del juego real: los eventos conviven con musica y con BGI. */
+        quietGame();
+        before = gameMillis();
+        for (i = 0; i < 8; ++i) renderFrame();
+        quietRender = gameMillis()-before;
+        CHECK(initArcadeAudio()); CHECK(arcadeAudioReady && sb_mix_voices() == 1);
+        CHECK(sb_voices[0].sample == &arcadeSounds[ARCADE_GAME_TRACK]);
+        rockAt(FIRST_ROCK,0.0f,46.0f); CHECK(fireBullet());
+        CHECK(sb_mix_voices() == 2);
+        for (i = 0; i < 8 && bodies[FIRST_ROCK].active; ++i) updateGame(0.02f);
+        CHECK(kills == 1L && sb_mix_voices() >= 3);
+        rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f);
+        CHECK(lives == 2 && sb_mix_voices() == 4);
+        /* M silencia eventos y loop; no altera la simulacion ni las iniciales. */
+        inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
+        CHECK(fireBullet()); CHECK(sb_mix_voices() == 0);
+        inputEvent(50); CHECK(!arcadeAudioMuted && sb_mix_voices() == 1);
+        finishGame(); inputEvent(50); CHECK(!strcmp(initials,"M") && !arcadeAudioMuted);
+        CHECK(sb_voices[0].sample == &arcadeSounds[ARCADE_MENU_TRACK]);
+        /* Cambios de estado y mute conservan la pista que corresponde. */
+        enterMenu(); CHECK(sb_voices[0].sample == &arcadeSounds[ARCADE_MENU_TRACK]);
+        inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
+        quietGame(); CHECK(arcadeMusicIndex == ARCADE_GAME_TRACK && sb_mix_voices() == 0);
+        inputEvent(50); CHECK(sb_voices[0].sample == &arcadeSounds[ARCADE_GAME_TRACK]);
+        inputEvent(25); CHECK(state == PAUSED && arcadeMusicIndex == ARCADE_GAME_TRACK);
+        inputEvent(25); CHECK(state == PLAYING && sb_voices[0].sample == &arcadeSounds[ARCADE_GAME_TRACK]);
+        before = gameMillis(); audioBlocks = sb_mix_blocks();
+        for (i = 0; i < 8; ++i) {
+            arcadeAudioEffect(1); arcadeAudioEffect(2); arcadeAudioEffect(2);
+            renderFrame(); arcadeAudioTick();
+        }
+        audioRender = gameMillis()-before;
+        CHECK(arcadeAudioReady && sb_mix_poll());
+        CHECK((unsigned)(sb_mix_blocks()-audioBlocks) > 0);
+        CHECK(audioRender < quietRender*2UL+200UL);
+        fprintf(report,"audio_voces=4 render_8_sin_ms=%lu render_8_con_ms=%lu bloques=%u\n",
+            quietRender,audioRender,(unsigned)(sb_mix_blocks()-audioBlocks));
+        /* Navegar y confirmar usan eventos nuevos, no una tecla/boton sostenido. */
+        clearAudioEffects(); enterMenu(); inputEvent(80);
+        CHECK(menuChoice == 1 && hasAudioSample(ARCADE_NAV_SOUND));
+        audioBlocks = sb_serial; readInput(); handleUI(); CHECK(sb_serial == audioBlocks);
+        inputEvent(80); inputEvent(28);
+        CHECK(state == PLAYING && hasAudioSample(ARCADE_CONFIRM_SOUND));
+        clearAudioEffects(); arcadeAiReady = 1; arcadeAiControl = 0;
+        handleArcadeControlClick(400,42,0);
+        CHECK(handleArcadeControlClick(400,42,1) && hasAudioSample(ARCADE_CONFIRM_SOUND));
+        audioBlocks = sb_serial;
+        CHECK(!handleArcadeControlClick(400,42,1) && sb_serial == audioBlocks);
+        /* Movimiento real: no reiniciar el efecto en cada paso de 20 ms. */
+        clearAudioEffects(); arcadeAiControl = 0; quietGame(); held[77] = 1;
+        updateGame(0.02f); CHECK(hasAudioSample(ARCADE_MOVE_SOUND));
+        audioBlocks = sb_serial;
+        for (i = 0; i < 11; ++i) updateGame(0.02f);
+        CHECK(sb_serial == audioBlocks);
+        updateGame(0.02f); updateGame(0.02f); CHECK(sb_serial == audioBlocks+1);
+        bodies[0].position.x = SHIP_X_LIMIT; audioBlocks = sb_serial;
+        updateGame(0.02f); CHECK(sb_serial == audioBlocks); /* Flecha contra el limite. */
+        state = PAUSED; updateGame(1.0f); CHECK(sb_serial == audioBlocks);
+        clearAudioEffects(); arcadeAudioEffect(1); arcadeAudioEffect(2); arcadeAudioEffect(2);
+        audioBlocks = sb_serial; arcadeAudioMove(0.3f,1);
+        CHECK(sb_serial == audioBlocks && !hasAudioSample(ARCADE_MOVE_SOUND));
+        CHECK(hasAudioSample(1) && hasAudioSample(2));
+        state = PLAYING; inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
+        quietGame(); held[77] = 1; updateGame(0.02f);
+        enterMenu(); inputEvent(80); CHECK(sb_mix_voices() == 0);
+        fprintf(report,"audio_interfaz=OK movimiento_250ms=OK prioridad_combate=OK mute=OK\n");
+        closeArcadeAudio(); CHECK(!arcadeAudioReady && !sb_ring.allocation);
         setactivepage(0); setvisualpage(0); closegraph();
     }
     fprintf(report,"failures=%d\n",failures); fclose(report);

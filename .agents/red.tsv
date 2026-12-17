@@ -6,8 +6,12 @@ F	5	README.md	Instalación, ejecución, limpieza y mapa
 F	38	config/settings.ini	Selector, plazo, ejecutable, perfil VGA y ciclos de DOSBox
 F	46	doc/OBJETOS_3D_EN_MOVIMIENTO.md	Diagnostico, captura y dibujo parcial de objetos 3D
 F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
+F	104	docs/AUDIO_DOSBOX.md	Plan, uso, contrato y limites del audio PCM precalculado y DMA SB16
 F	39	docs/ENTORNOS_PYTHON.md	Plan, requisitos y limites del Python local y EXE
+F	103	docs/EXTENSIONES_SALIDAS.md	Contrato LOG/DAT, migracion de salidas y excepciones TXT de entrada y SDL
+F	113	docs/NAVIA_VISUAL_Y_PRUEBAS.md	Archivo propio; relaciones pendientes de revisar
 F	36	docs/PUBLICACION.md	Auditoría y publicación sin historial previo
+F	91	docs/REVISION_TEST.md	Consolidacion realizada: pruebas en tests, ejemplos conservados y obsoletos retirados
 F	52	docs/VISOR_MONA.md	Plan, uso y limites del visor OBJ con mouse
 F	40	environments/README.md	Uso de los interpretes locales por sistema
 F	41	environments/linux/.gitkeep	Conserva la carpeta del entorno Linux
@@ -22,55 +26,71 @@ F	11	models/model3.txt	Modelo geométrico de vértices y aristas
 F	12	models/model4.txt	Modelo geométrico de vértices y aristas
 F	13	models/model5.txt	Modelo geométrico de vértices y aristas
 F	53	models/model_mona.obj	Malla Suzanne de 507 vertices y 500 caras OBJ
-F	14	projects/3D/README.TXT	Guía 3D histórica; cita ejemplos ausentes
+F	47	projects/3D/Cubo/COLOR.CPP	Cubo relleno con visibilidad en perspectiva y doble pagina parcial
+F	93	projects/3D/Cubo/LINEAS.CPP	Cubo de doce aristas con giro automatico y borrado completo
+F	94	projects/3D/Cubo/MOUSE.CPP	Cubo de aristas orientado mediante mouse DOS INT 33h
+F	14	projects/3D/README.TXT	Visor OBJ vigente, tabla trigonometrica e inventario historico
+F	54	projects/3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, giro y zoom
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	88	projects/Arcade_IA/README.md	Estructura, recursos, comandos y dependencias compartidas del juego
-F	75	projects/Arcade_IA/config/navia.ini	Pasos, lotes, memoria, evaluacion y promocion de NAVIA
+F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas de fondo y efectos de combate, seleccion, confirmacion y movimiento leve
+F	75	projects/Arcade_IA/config/navia.ini	Pasos, lotes, curriculum inicial, memoria, evaluacion y promocion de NAVIA
 F	76	projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md	Uso vigente, entradas continuas, curriculum y limites de validacion
 F	64	projects/Arcade_IA/docs/IA_ARCADE.md	Diseno, recompensas, comandos y limites del aprendizaje de NAVIA
 F	58	projects/Arcade_IA/docs/JUEGO_ARCADE.md	Plan, controles, persistencia y validacion del arcade 3D
 F	77	projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md	Plan previo al entrenamiento nativo y su contrato DOS
+F	114	projects/Arcade_IA/docs/RANGO_RED.md	Contrato de softsign, Q transformado, versiones acotadas y verificacion real
 F	89	projects/Arcade_IA/docs/REORGANIZACION.md	Plan previo, alcance y contrato de rutas DOS del traslado
 F	90	projects/Arcade_IA/logs/.gitkeep	Conserva el directorio local de datos del juego
 F	59	projects/Arcade_IA/models/bala.obj	Proyectil octaedrico de 6 vertices y 8 triangulos OBJ
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D con control manual/IA, reservas fijas, suelo neon y puntajes
-F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia NAVNN03 con 32 entradas continuas y seleccion estable de acciones
-F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrada NAVIA nativa por defecto; conserva coordinador y actores DOS historicos
-F	70	projects/Arcade_IA/src/NAVNET.H	Red Q de 16 entradas, Leaky ReLU y checkpoint neuronal NAVNN02
-F	72	projects/Arcade_IA/src/NAVPAR.H	Lotes asincronos de 100 decisiones, aprendiz unico y recuperacion de confirmaciones
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D manual/IA, audio DMA de cuatro voces, reservas y puntajes
+F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia NAVNN05/version 7 acotada; conserva lector NAVNN03/version 5
+F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador visual DOS por defecto, curriculum y red normalizada B*.Q/version 6
+F	70	projects/Arcade_IA/src/NAVNET.H	Red Q softsign de 16 entradas, parametros [-1,1], NAVNN04 y lector NAVNN02
+F	72	projects/Arcade_IA/src/NAVPAR.H	Coordinador NAVCOOR4 para redes acotadas; lotes, confirmacion y recuperacion
 F	69	projects/Arcade_IA/src/NAVPOL.H	Ocho rayos de colision y politica compartida tabular/neural
-F	66	projects/Arcade_IA/tests/fixtures/AITEST.CPP	Prueba DOS de sensores, recompensas, Q-learning y persistencia
-F	62	projects/Arcade_IA/tests/fixtures/ARCTEST.CPP	Regresion DOS del arcade: reservas, entrada, colisiones, archivo y dibujo
-F	79	projects/Arcade_IA/tests/fixtures/FASTEVAL.CPP	Evaluacion sin BGI de partidas completas con redes y referencias
-F	80	projects/Arcade_IA/tests/fixtures/FASTTEST.CPP	Contraste DOS de sensores, salidas y transiciones preparadas
-F	73	projects/Arcade_IA/tests/fixtures/PARTEST.CPP	Regresion DOS de importacion unica, lotes parciales y recuperacion de transacciones
-F	63	projects/Arcade_IA/tests/test_arcade.py	Compila y prueba el juego real en un montaje DOS temporal
-F	67	projects/Arcade_IA/tests/test_arcade_ai.py	Compila y verifica NAVIA en un montaje DOS temporal
-F	74	projects/Arcade_IA/tests/test_arcade_parallel.py	Prueba lotes asincronos, transacciones y hasta cinco actores con un aprendiz DOS real
-F	81	projects/Arcade_IA/tests/test_navia_native.py	Causalidad, reanudacion e inferencia/fisica Python contra DOS
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
-F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion por lotes y escenarios controlados con reglas ARCADE
-F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN, Adam, replay persistente y exportacion NAVNN03
+F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE con fases vacias y por color persistentes durante el episodio
+F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN transformado, softsign, parametros acotados y formatos NAVNN05/03
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	86	projects/Arcade_IA/tools/ai/train.py	Entrenamiento sin DOSBox, validacion, parada y promocion del mejor modelo
+F	86	projects/Arcade_IA/tools/ai/train.py	Curriculum vacio/verdes/rojos/blindados, reanudacion, mixto aleatorio y validacion
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla compilaciones y sesiones NAVIA; supervisa un ARCADE propio por ventana
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
+F	105	projects/DOS/Audio/SOUND.C	Demo de tres efectos precargados con contador y reproduccion DMA asincrona
+F	106	projects/DOS/Audio/sounds.json	Recetas de disparo, explosion y aviso a 22050 Hz
+F	99	projects/DOS/Basicos/COLOR.C	Demostracion BGI de cuadrados y circulo rellenos
+F	100	projects/DOS/Basicos/HOLA.C	Saludo de consola con conio y espera de tecla
+F	95	projects/DOS/Serial/SERIAL.CPP	Borrador UART DOS para COM1 a COM4; compila como C++ y espera sin timeout
+F	102	projects/DOS/Terreno/SPACE.CPP	Terreno lateral aleatorio animado; demostracion sin mecanicas de juego
+F	97	projects/DOS/create_date/date.c	Guarda fecha y hora junto al fuente en D:/DATETIME.DAT, las muestra y espera una tecla
 F	32	projects/FSSELECT/FSSEL.C	Selector DOS con último modo y cuenta regresiva
 F	16	src/main.c	Visor BGI de cinco modelos geométricos
 F	49	src/paint_polygons.c	Pintado BGI persistente, descarte horario y tonos de luz direccional
 F	50	src/paint_polygons.h	API de escenas XY e iluminacion gris; alias PPOLY.H
-F	47	test/Cubo/COLOR.CPP	Cubo relleno con visibilidad en perspectiva y doble pagina parcial
-F	54	test/Show3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, giro y zoom
+F	107	src/sb_dma.h	Driver SB16 simple y mezclador de cuatro voces, DMA auto-init, loop y watchdog
+F	66	tests/fixtures/AITEST.CPP	Prueba DOS de sensores, recompensas, Q-learning y persistencia
+F	62	tests/fixtures/ARCTEST.CPP	Regresion DOS: fisica, entrada, dibujo, musica, interfaz y movimiento con audio
+F	79	tests/fixtures/FASTEVAL.CPP	Evaluacion sin BGI de partidas completas con redes y referencias
+F	80	tests/fixtures/FASTTEST.CPP	Contraste DOS de sensores, salidas y transiciones preparadas
+F	112	tests/fixtures/MIXTEST.C	Mezcla real de cuatro voces, bytes DMA, loop, prioridad y recuperacion
+F	73	tests/fixtures/PARTEST.CPP	Regresion DOS de importacion unica, lotes parciales y recuperacion de transacciones
 F	51	tests/fixtures/POLYTEST.C	Regresion DOS de pixels, paginas, geometria y luz direccional
 F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
+F	108	tests/fixtures/SOUNDTEST.C	Arnes DOS de IRQ, duracion, pagina DMA, cancelacion y restauracion
+F	63	tests/test_arcade.py	Compila y prueba el juego real en un montaje DOS temporal
+F	67	tests/test_arcade_ai.py	Compila y verifica NAVIA en un montaje DOS temporal
+F	74	tests/test_arcade_parallel.py	Prueba lotes asincronos, transacciones y hasta cinco actores con un aprendiz DOS real
+F	109	tests/test_audio.py	Recetas, cache y reproduccion DMA real compilada como C y C++ en DOSBox
 F	55	tests/test_mouse_wheel.py	Regresion de acumulacion, foco, teclado dirigido y activacion del puente
+F	81	tests/test_navia_native.py	Rangos y gradiente numerico; curriculum, compatibilidad y paridad Python/DOS
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
 F	19	tools/DOSDATE.C	Escribe fecha y hora DOS para el log
 F	20	tools/RUN.BAT	Compila, registra resultado y ejecuta en DOS
+F	110	tools/audio_compile.py	Sintesis JSON a WAV mono 8 bits con validacion y cache por huellas
 F	21	tools/build-linux.sh	Entrada Linux anterior compatible
 F	22	tools/build-windows.bat	Entrada Windows anterior compatible
 F	23	tools/build.py	Preparación y lanzamiento compartido de DOSBox
@@ -98,7 +118,6 @@ E	5	d	7
 E	5	d	14
 E	5	d	15
 E	5	d	16
-E	5	d	17
 E	5	d	18
 E	5	d	19
 E	5	d	20
@@ -124,6 +143,7 @@ E	5	d	44
 E	5	d	45
 E	5	d	76
 E	5	d	88
+E	5	d	103
 E	7	d	16
 E	7	d	23
 E	7	d	28
@@ -131,6 +151,10 @@ E	7	d	32
 E	7	d	33
 E	7	d	38
 E	14	d	24
+E	14	d	52
+E	14	d	54
+E	14	d	57
+E	14	d	91
 E	16	r	9
 E	16	r	10
 E	16	r	11
@@ -148,6 +172,9 @@ E	17	t	33
 E	17	t	37
 E	17	t	45
 E	17	t	49
+E	18	d	47
+E	18	d	93
+E	18	d	94
 E	20	c	19
 E	21	c	25
 E	21	c	44
@@ -158,11 +185,13 @@ E	23	c	32
 E	23	c	56
 E	23	c	71
 E	23	c	86
+E	23	c	110
 E	23	r	20
 E	23	r	38
 E	23	r	49
 E	23	r	50
 E	23	r	65
+E	23	r	107
 E	24	w	15
 E	25	c	23
 E	26	c	29
@@ -220,6 +249,7 @@ E	52	d	53
 E	52	d	54
 E	52	d	56
 E	52	d	57
+E	52	d	94
 E	54	c	49
 E	54	i	50
 E	54	r	57
@@ -238,15 +268,22 @@ E	58	d	64
 E	58	d	65
 E	58	d	69
 E	58	d	70
+E	58	d	104
+E	58	d	107
+E	58	d	111
 E	61	c	49
+E	61	c	65
 E	61	c	78
 E	61	i	50
 E	61	i	69
+E	61	i	107
 E	61	r	57
 E	61	r	59
 E	61	r	60
+E	61	r	111
 E	62	t	61
 E	62	t	69
+E	63	c	110
 E	63	i	23
 E	63	r	57
 E	63	r	59
@@ -254,7 +291,10 @@ E	63	r	60
 E	63	r	62
 E	63	r	69
 E	63	r	70
+E	63	r	107
+E	63	r	111
 E	63	t	61
+E	64	d	23
 E	64	d	38
 E	64	d	45
 E	64	d	61
@@ -265,7 +305,6 @@ E	64	d	68
 E	64	d	69
 E	64	d	70
 E	64	d	71
-E	64	d	86
 E	65	i	50
 E	65	i	61
 E	65	i	69
@@ -323,9 +362,11 @@ E	77	d	76
 E	79	i	61
 E	80	i	61
 E	81	r	80
+E	81	t	23
 E	81	t	78
 E	81	t	83
 E	81	t	84
+E	81	t	86
 E	83	r	60
 E	86	i	83
 E	86	i	84
@@ -338,3 +379,47 @@ E	88	d	61
 E	88	d	65
 E	88	d	68
 E	89	d	49
+E	89	d	111
+E	91	d	19
+E	91	d	47
+E	91	d	54
+E	91	d	57
+E	91	d	93
+E	91	d	94
+E	91	d	95
+E	91	d	97
+E	91	d	99
+E	91	d	100
+E	91	d	102
+E	91	d	103
+E	91	d	107
+E	91	d	113
+E	104	d	23
+E	104	d	61
+E	104	d	62
+E	104	d	105
+E	104	d	106
+E	104	d	107
+E	104	d	108
+E	104	d	109
+E	104	d	111
+E	104	d	112
+E	105	i	107
+E	105	r	106
+E	108	t	107
+E	109	r	112
+E	109	t	23
+E	109	t	106
+E	109	t	107
+E	109	t	108
+E	109	t	110
+E	112	t	107
+E	113	d	23
+E	113	d	65
+E	113	d	91
+E	113	d	95
+E	114	d	23
+E	114	d	65
+E	114	d	70
+E	114	d	78
+E	114	d	84

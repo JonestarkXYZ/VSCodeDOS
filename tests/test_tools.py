@@ -47,6 +47,29 @@ class ToolsTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
 
+    def test_generated_extensions_are_excluded_and_text_inputs_remain(self):
+        # Mapa, exportacion y Git deben distinguir salidas de los TXT de entrada.
+        inputs = ("models/model1.txt", "projects/demo/requirements.txt", "projects/demo/README.TXT")
+        outputs = ("projects/demo/session.log", "projects/demo/BUILD.LOG",
+                   "projects/demo/state.dat", "projects/DOS/create_date/DATETIME.DAT")
+        for name in inputs + outputs:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture\n", encoding="ascii")
+        with patch.object(project_map, "ROOT", self.root):
+            inventory = set(project_map.inventory())
+        for name in inputs:
+            self.assertIn(name, inventory)
+            self.assertFalse(release.blocked_path(name))
+        for name in outputs:
+            self.assertNotIn(name, inventory)
+            self.assertTrue(release.blocked_path(name))
+        shutil.copyfile(ROOT / ".gitignore", self.root / ".gitignore")
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        for name in inputs + outputs:
+            result = subprocess.run(["git", "check-ignore", "--quiet", name], cwd=self.root)
+            self.assertEqual(result.returncode, 0 if name in outputs else 1, name)
+
     def test_prepare_spaces_headers_and_crlf(self):
         fake_toolchain(self.root / "TURBOC3")
         (self.root / "tools").mkdir()
@@ -103,12 +126,12 @@ class ToolsTests(unittest.TestCase):
         if os.name == "nt":
             command.append("-noconsole")
         for value in (f'mount c "{self.root}"', f'mount t "{ROOT / "TURBOC3"}"',
-                      "t:", "cd BIN", "TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\POLYTEST.C C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT",
+                      "t:", "cd BIN", "TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\POLYTEST.C C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG",
                       "cd ..", "C:\\POLYTEST.EXE", "exit"):
             command.extend(["-c", value])
         subprocess.run(command, cwd=self.root / "logs", check=True, timeout=30)
-        report = self.root / "logs/POLYTEST.TXT"
-        log = (self.root / "logs/BUILD.TXT").read_text(encoding="cp437")
+        report = self.root / "logs/POLYTEST.LOG"
+        log = (self.root / "logs/BUILD.LOG").read_text(encoding="cp437")
         self.assertTrue(report.is_file(), log)
         result = report.read_text()
         self.assertNotIn("FAIL", result)
@@ -195,9 +218,9 @@ class ToolsTests(unittest.TestCase):
               patch.object(builder.subprocess, "run", side_effect=bounded_run)):
             staged = builder.prepare_source(source, self.root)
             builder.run_dosbox(builder.build_command(executable, source, staged, True, False))
-            result = self.root / "TURBOC3/BUILD/RESULT.TXT"
+            result = self.root / "TURBOC3/BUILD/RESULT.DAT"
             archived = self.root / "logs/build/ACTIVE.EXE"
-            output = (self.root / "logs/OUTPUT.TXT").read_text(encoding="cp437")
+            output = (self.root / "logs/OUTPUT.LOG").read_text(encoding="cp437")
             self.assertTrue(result.is_file(), output)
             self.assertTrue(archived.is_file(), output)
             previous = archived.read_bytes()
@@ -265,7 +288,7 @@ class ToolsTests(unittest.TestCase):
             self.assertEqual(kwargs["cwd"], self.root / "logs")
             kwargs["stdout"].write(b"stdout fixture\n")
             kwargs["stderr"].write(b"stderr fixture\n")
-            (staged.parent / "RESULT.TXT").write_text("OK\n")
+            (staged.parent / "RESULT.DAT").write_text("OK\n")
 
         with (patch.object(builder, "PROJECT_ROOT", self.root),
               patch.object(builder, "find_dosbox", return_value="dosbox"),
@@ -275,8 +298,10 @@ class ToolsTests(unittest.TestCase):
               patch.object(sys, "argv", ["build.py", "src/main.c"])):
             self.assertEqual(builder.main(), 0)
             selector.assert_not_called()
-        self.assertIn(b"stdout fixture", (self.root / "logs/stdout.txt").read_bytes())
-        self.assertIn(b"stderr fixture", (self.root / "logs/stderr.txt").read_bytes())
+        self.assertIn(b"stdout fixture", (self.root / "logs/stdout.log").read_bytes())
+        self.assertIn(b"stderr fixture", (self.root / "logs/stderr.log").read_bytes())
+        self.assertFalse((self.root / "stdout.log").exists())
+        self.assertFalse((self.root / "stderr.log").exists())
         self.assertFalse((self.root / "stdout.txt").exists())
         self.assertFalse((self.root / "stderr.txt").exists())
 
@@ -340,7 +365,7 @@ class ToolsTests(unittest.TestCase):
         def execute(command, **kwargs):
             events.append("compile_and_run")
             self.assertIn("-fullscreen", command)
-            (staged.parent / "RESULT.TXT").write_text("OK\n")
+            (staged.parent / "RESULT.DAT").write_text("OK\n")
 
         with (patch.object(builder, "PROJECT_ROOT", self.root),
               patch.object(builder, "find_dosbox", return_value="dosbox"),
@@ -395,13 +420,13 @@ class ToolsTests(unittest.TestCase):
         commands = [f'mount c "{self.root}"', f'mount d "{ROOT}"',
                     "d:", "cd TURBOC3\\BIN",
                     "TCC.EXE -ID:\\TURBOC3\\INCLUDE -IC:\\ "
-                    "-LD:\\TURBOC3\\LIB -nC:\\ C:\\SELKEY.C > C:\\logs\\BUILD.TXT",
+                    "-LD:\\TURBOC3\\LIB -nC:\\ C:\\SELKEY.C > C:\\logs\\BUILD.LOG",
                     "C:\\SELKEY.EXE", "exit"]
         for value in commands:
             command.extend(["-c", value])
         subprocess.run(command, cwd=self.root / "logs", check=True, timeout=20)
-        report = self.root / "logs/SELTEST.TXT"
-        log = (self.root / "logs/BUILD.TXT").read_text(encoding="cp437")
+        report = self.root / "logs/SELTEST.LOG"
+        log = (self.root / "logs/BUILD.LOG").read_text(encoding="cp437")
         self.assertTrue(report.is_file(), log)
         # Inicial + dos cambios; repetir Arriba sobre la misma opción no repinta.
         self.assertEqual(report.read_text().strip(),

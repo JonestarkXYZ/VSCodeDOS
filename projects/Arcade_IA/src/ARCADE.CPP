@@ -11,6 +11,15 @@
 #include <time.h>
 #include "PPOLY.H"
 
+/* El entrenamiento incluye este fuente: excluir ahi driver, buffers y llamadas. */
+#if !defined(NAVIA_LEGACY) && !defined(ARCADE_NO_AUDIO)
+#define ARCADE_HAS_AUDIO 1
+#define VSBOX_SOUND_BANK "../audio/sounds.json"
+#define SBDMA_IMPLEMENTATION
+#define SBDMA_MIXER
+#include "SBDMA.H"
+#endif
+
 /* NEON RAID. Turbo C++/BGI: todos los buffers grandes son globales.
    Las mallas, instancias y caras se conservan desde la carga hasta salir. */
 #define MESH_VERTICES 32
@@ -93,6 +102,94 @@ static unsigned long shotsFired;
 static unsigned long ammoDepletions; /* Eventos, no pasos transcurridos en cero. */
 static float fireWait, invulnerable, playSeconds, scoreFlash;
 static char initials[4], loadError[100], scoreMessage[80];
+
+#ifdef ARCADE_HAS_AUDIO
+enum { ARCADE_GAME_TRACK = 0, ARCADE_MENU_TRACK = 3, ARCADE_NAV_SOUND = 4,
+       ARCADE_CONFIRM_SOUND = 5, ARCADE_MOVE_SOUND = 6, ARCADE_SOUND_COUNT = 7 };
+static SBSample arcadeSounds[ARCADE_SOUND_COUNT] = {{0}};
+static int arcadeAudioReady, arcadeAudioMuted;
+static int arcadeMusicIndex = ARCADE_MENU_TRACK;
+static float arcadeMoveWait;
+static char arcadeAudioNotice[80] = "AUDIO NO INICIALIZADO";
+
+static void arcadeSelectMusic(int inGame) {
+    /* Cambiar solo la voz de fondo; los efectos y la DMA siguen activos. */
+    arcadeMusicIndex = inGame ? ARCADE_GAME_TRACK : ARCADE_MENU_TRACK;
+    arcadeMoveWait = 0.0f;
+    if (arcadeAudioReady && !arcadeAudioMuted)
+        sb_mix_play(&arcadeSounds[arcadeMusicIndex],1,0);
+}
+
+static void closeArcadeAudio() {
+    int i;
+    sb_close(); arcadeAudioReady = 0;
+    for (i = 0; i < ARCADE_SOUND_COUNT; ++i) sb_free(&arcadeSounds[i]);
+}
+
+static int initArcadeAudio() {
+    static const char *names[ARCADE_SOUND_COUNT] = {
+        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE"
+    };
+    char path[80];
+    int i;
+    if (!sb_init()) goto failed;
+    for (i = 0; i < ARCADE_SOUND_COUNT; ++i) {
+        sprintf(path,"C:\\TURBOC3\\BUILD\\AUDIO\\%s.WAV",names[i]);
+        if (!sb_load(&arcadeSounds[i],path)) goto failed;
+    }
+    if (!sb_mix_start()) goto failed;
+    arcadeAudioReady = 1; arcadeAudioMuted = 0;
+    arcadeSelectMusic(state == PLAYING || state == PAUSED);
+    strcpy(arcadeAudioNotice,"M: AUDIO SI");
+    return 1;
+failed:
+    sprintf(arcadeAudioNotice,"SIN AUDIO: %.60s",sb_error());
+    closeArcadeAudio();
+    return 0; /* Una tarjeta o recurso ausente no impide jugar. */
+}
+
+static void arcadeAudioEffect(int effect) {
+    /* Interfaz y movimiento no desplazan disparos (1) ni explosiones (2). */
+    unsigned priority = effect == 2 ? 2 : (effect == 1 ? 1 : 0);
+    if (arcadeAudioReady && !arcadeAudioMuted)
+        sb_mix_play(&arcadeSounds[effect],0,priority);
+}
+
+static void arcadeAudioMove(float dt, int moved) {
+    if (!moved || !arcadeAudioReady || arcadeAudioMuted) {
+        arcadeMoveWait = 0.0f; return;
+    }
+    /* Tiempo simulado: como maximo cuatro sonidos leves por segundo en movimiento. */
+    arcadeMoveWait -= dt;
+    if (arcadeMoveWait <= 0.0f) {
+        arcadeAudioEffect(ARCADE_MOVE_SOUND); arcadeMoveWait = 0.25f;
+    }
+}
+
+static void arcadeAudioTick() {
+    if (arcadeAudioReady && !sb_mix_poll()) {
+        sprintf(arcadeAudioNotice,"SIN AUDIO: %.60s",sb_error());
+        closeArcadeAudio();
+    }
+}
+
+static void toggleArcadeAudio() {
+    int i;
+    if (!arcadeAudioReady) return;
+    arcadeAudioMuted = !arcadeAudioMuted;
+    arcadeMoveWait = 0.0f;
+    for (i = 0; i < SB_MIX_VOICES; ++i) sb_mix_stop_voice(i);
+    if (!arcadeAudioMuted) sb_mix_play(&arcadeSounds[arcadeMusicIndex],1,0);
+    strcpy(arcadeAudioNotice,arcadeAudioMuted ? "M: AUDIO NO" : "M: AUDIO SI");
+}
+#else
+/* Las evaluaciones numericas no reservan audio ni consultan hardware. */
+#define arcadeAudioEffect(effect) ((void)0)
+#define arcadeAudioMove(dt,moved) ((void)0)
+#define arcadeAudioTick() ((void)0)
+#define arcadeSelectMusic(inGame) ((void)0)
+#define closeArcadeAudio() ((void)0)
+#endif
 
 /* Dos ranuras alternas: el observador descarta cuadros incompletos por checksum.
    Mismo ABI Turbo C en ambos ejecutables; ninguna partida se simula al leer. */
@@ -319,6 +416,7 @@ static int reloadArcadeAI() {
 static int toggleArcadeControl() {
     if (!arcadeAiControl && !arcadeAiReady && !reloadArcadeAI()) return 0;
     arcadeAiControl = !arcadeAiControl; arcadeAiRemaining = 0;
+    arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
     /* Quitar la accion anterior; el siguiente readInput lee las teclas reales. */
     memset(held,0,sizeof(held)); return 1;
 }
@@ -496,12 +594,16 @@ static void resetRock(int id, float z) {
     kind = rand()%5;
     rock->rockKind = kind == 0 ? ROCK_GREEN : (kind <= 2 ? ROCK_RED : ROCK_ARMORED);
     rock->passedShip = rock->touchedShip = rock->threatenedShip = 0;
+#ifdef ARCADE_ROCK_SPAWNED
+    ARCADE_ROCK_SPAWNED(id);
+#endif
 }
 
 static void enterMenu() {
     int i;
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip(); state = MENU; menuChoice = 0;
+    arcadeSelectMusic(0);
 }
 
 static void startGame() {
@@ -518,11 +620,13 @@ static void startGame() {
 #endif
     fireWait = invulnerable = scoreFlash = 0.0f;
     scoreMessage[0] = 0; state = PLAYING;
+    arcadeSelectMusic(1);
 }
 
 static void finishGame() {
     state = ENTER_NAME; initialsLength = 0; initials[0] = 0;
     scoreMessage[0] = 0;
+    arcadeSelectMusic(0);
 }
 
 static void moveFloor(float dt) {
@@ -548,6 +652,7 @@ static int fireBullet() {
         ++shotsFired;
         --ammunition;
         if (ammunition == 0) { emptyAmmoSeconds = 0.0f; ++ammoDepletions; }
+        arcadeAudioEffect(1);
         return 1;
     }
     return 0; /* Reserva ocupada: esperar una bala libre, sin crear otra. */
@@ -590,6 +695,7 @@ static void updateGame(float dt) {
     ship->previous = ship->position;
     ship->position.x = clamp(ship->position.x+steer*100.0f*dt,-SHIP_X_LIMIT,SHIP_X_LIMIT);
     ship->position.z = clamp(ship->position.z+forward*85.0f*dt,SHIP_Z_MIN,SHIP_Z_MAX);
+    arcadeAudioMove(dt,ship->position.x != ship->previous.x || ship->position.z != ship->previous.z);
     ship->roll += (-steer*0.5f-ship->roll)*clamp(dt*8.0f,0.0f,1.0f);
     ship->yaw += (steer*0.22f-ship->yaw)*clamp(dt*8.0f,0.0f,1.0f);
     ship->pitch += (-forward*0.16f-ship->pitch)*clamp(dt*8.0f,0.0f,1.0f);
@@ -627,6 +733,7 @@ static void updateGame(float dt) {
             rock = &bodies[best];
             if (rock->rockKind == ROCK_ARMORED) continue; /* Absorbe el disparo. */
             rock->active = 0; rock->respawn = 1.0f;
+            arcadeAudioEffect(2);
             if (rock->rockKind == ROCK_GREEN) {
                 ammunition = AMMO_CAPACITY; emptyAmmoSeconds = 0.0f;
             }
@@ -648,6 +755,7 @@ static void updateGame(float dt) {
             rock->touchedShip = 1; /* Tampoco premiar contactos durante invulnerabilidad. */
             if (invulnerable <= 0.0f) {
                 rock->active = 0; rock->respawn = 1.0f; --lives; invulnerable = 1.4f;
+                arcadeAudioEffect(2);
                 if (lives == 0) finishGame();
             }
         }
@@ -849,18 +957,28 @@ static char scanLetter(int scan) {
 static void handleUI() {
     int i;
     char letter;
+#ifdef ARCADE_HAS_AUDIO
+    /* M conserva su funcion de letra en el registro de iniciales. */
+    if ((state == MENU || state == PLAYING || state == PAUSED) && pressed[50])
+        toggleArcadeAudio();
+#endif
     if (state == MENU) {
-        if (pressed[72] || pressed[80] || pressed[75] || pressed[77]) menuChoice = 1-menuChoice;
+        if (pressed[72] || pressed[80] || pressed[75] || pressed[77]) {
+            menuChoice = 1-menuChoice; arcadeAudioEffect(ARCADE_NAV_SOUND);
+        }
         if (pressed[1]) state = EXIT_GAME;
-        else if (pressed[28]) { if (menuChoice) state = EXIT_GAME; else startGame(); }
+        else if (pressed[28]) {
+            arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
+            if (menuChoice) state = EXIT_GAME; else startGame();
+        }
     } else if (state == PLAYING) {
-        if (pressed[1]) finishGame();
-        else if (pressed[25]) state = PAUSED;
+        if (pressed[1]) { arcadeAudioEffect(ARCADE_CONFIRM_SOUND); finishGame(); }
+        else if (pressed[25]) { state = PAUSED; arcadeAudioEffect(ARCADE_CONFIRM_SOUND); }
         if (pressed[15]) toggleArcadeControl();
         if (pressed[19]) reloadArcadeAI();
     } else if (state == PAUSED) {
-        if (pressed[1]) finishGame();
-        else if (pressed[25] || pressed[28]) state = PLAYING;
+        if (pressed[1]) { arcadeAudioEffect(ARCADE_CONFIRM_SOUND); finishGame(); }
+        else if (pressed[25] || pressed[28]) { state = PLAYING; arcadeAudioEffect(ARCADE_CONFIRM_SOUND); }
         if (pressed[15]) toggleArcadeControl();
         if (pressed[19]) reloadArcadeAI();
     } else if (state == ENTER_NAME) {
@@ -871,12 +989,15 @@ static void handleUI() {
             } else if (events[i] == 14 && initialsLength > 0) initials[--initialsLength] = 0;
             else if (events[i] == 28 && initialsLength == 3) {
                 if (appendScore(scorePath,initials,score,(unsigned long)playSeconds)) {
+                    arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
                     rankScore(initials,score); strcpy(scoreMessage,"PUNTAJE GUARDADO"); state = SAVED;
                 } else strcpy(scoreMessage,"ERROR AL GUARDAR. ENTER: REINTENTAR");
                 break;
             }
         }
-    } else if (state == SAVED && pressed[28]) enterMenu();
+    } else if (state == SAVED && pressed[28]) {
+        arcadeAudioEffect(ARCADE_CONFIRM_SOUND); enterMenu();
+    }
 }
 
 static void centered(int y, const char *text, int color, int size) {
@@ -919,7 +1040,13 @@ static void drawHUD() {
             arcadeAiControl ? "TAB: CONTROL IA" : "TAB: CONTROL MANUAL");
     }
     setcolor(LIGHTGRAY);
+#ifdef ARCADE_HAS_AUDIO
+    outtextxy(8,337,"Flechas/Espacio TAB:control R:modelo P:pausa M:audio ESC:fin");
+    setcolor(arcadeAudioReady ? LIGHTGRAY : LIGHTRED);
+    outtextxy(560,337,!arcadeAudioReady ? "SIN AUDIO" : (arcadeAudioMuted ? "M:OFF" : "M:ON"));
+#else
     outtextxy(8,337,"Flechas/Espacio:manual TAB:control R:modelo P:pausa ESC:fin");
+#endif
 }
 
 static void drawMenu() {
@@ -940,6 +1067,9 @@ static void drawMenu() {
     }
     centered(281,"FLECHAS: ELEGIR   ENTER: ACEPTAR",CYAN,1);
     centered(318,scoreMessage[0] ? scoreMessage : "ESPACIO: FUEGO  /  3 VIDAS",LIGHTGRAY,1);
+#ifdef ARCADE_HAS_AUDIO
+    centered(338,arcadeAudioNotice,arcadeAudioReady ? LIGHTGRAY : LIGHTRED,1);
+#endif
 }
 
 static void drawGameOver() {
@@ -1056,6 +1186,10 @@ int main(int argc, char *argv[]) {
     if (argc >= 2 && !strcmp(argv[1],"--live")) {
         runLiveArcade(); setactivepage(0); setvisualpage(0); closegraph(); return 0;
     }
+#ifdef ARCADE_HAS_AUDIO
+    /* Precarga unica antes de instalar teclado y entrar al bucle de juego. */
+    loadingScreen(100,"CARGANDO AUDIO"); initArcadeAudio();
+#endif
     mkdir("A:\\logs"); /* Puede existir; la apertura del archivo informa errores reales. */
     if (!loadScores(scorePath)) strcpy(scoreMessage,"NO SE PUDO LEER EL HISTORIAL");
     reloadArcadeAI(); initArcadeMouse();
@@ -1067,6 +1201,7 @@ int main(int argc, char *argv[]) {
         /* Maximo seis pasos: una pausa del host no teletransporta las entidades. */
         if (elapsed > 120UL) elapsed = 120UL;
         readInput(); handleUI(); pollArcadeMouse();
+        arcadeAudioTick();
         if (state == EXIT_GAME) break;
         if (state == PLAYING) {
             accumulator += elapsed;
@@ -1081,6 +1216,14 @@ int main(int argc, char *argv[]) {
         while (gameMillis()-frameStart < 40UL) delay(1);
     }
     restoreKeyboard();
+#ifdef ARCADE_HAS_AUDIO
+    /* Solo al cerrar: dejar salir la confirmacion de EXIT y su cola DMA. */
+    if (arcadeAudioReady && !arcadeAudioMuted) {
+        now = gameMillis();
+        while (gameMillis()-now < 160UL) { arcadeAudioTick(); delay(1); }
+    }
+#endif
+    closeArcadeAudio();
     setactivepage(0); setvisualpage(0); closegraph(); return 0;
 
 loadFailure:

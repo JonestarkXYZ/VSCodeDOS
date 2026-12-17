@@ -1,11 +1,15 @@
 TURBOC3/EXECUTE/*
 TURBOC3/DOC/*
 
-LOG.TXT
-OUTPUT.TXT
-
+# SDL clasico puede crear estos nombres internos sin permitir cambiarlos.
 stdout.txt
 stderr.txt
+
+# Registros y datos generados; conservar TXT de modelos y documentacion.
+*.log
+*.LOG
+*.dat
+*.DAT
 
 # Instalación local, compilaciones y cachés; conserva lo ya versionado.
 TURBOC3/

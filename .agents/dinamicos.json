@@ -3,7 +3,7 @@
     {
       "origen": "tools/build.py",
       "contrato": "navia_nativo",
-      "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"
+      "destino": "VSBOX_NATIVE_TRAINING y --native explicito delegan a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"
     },
     {
       "origen": ".vscode/tasks.json",
@@ -129,7 +129,7 @@
       "archivos": [
         "tools/RUN.BAT"
       ],
-      "accion": "Copiar EXE nuevo a logs/build/ACTIVE.EXE, comprobar copia, crear RESULT.TXT=OK y ejecutar desde C:/TURBOC3; CHECK salta ejecucion pero conserva copia",
+      "accion": "Copiar EXE nuevo a logs/build/ACTIVE.EXE, comprobar copia, crear RESULT.DAT=OK y ejecutar desde C:/TURBOC3; CHECK salta ejecucion pero conserva copia",
       "referencia": "COPY /B, marca de resultado, CD y llamada al EXE"
     },
     {
@@ -155,7 +155,7 @@
   "variantes": [
     {
       "opcion": "NAVIA nativa",
-      "efecto": "VSBOX_NATIVE_TRAINING inicia entrenador de consola sin selector; projects/Arcade_IA/config/navia.ini controla la tanda; --legacy conserva el ejecutable DOS historico"
+      "efecto": "El CPP inicia BGI por defecto; --native elige consola sin selector y navia.ini controla el entrenamiento Python; --legacy es alias compatible de DOS"
     },
     {
       "opcion": "--prepare-only",

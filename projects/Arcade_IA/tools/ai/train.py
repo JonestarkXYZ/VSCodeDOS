@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import subprocess
@@ -140,17 +141,72 @@ def promote(folder, root, holdout_count):
         result=dict(sha256=digest,accepted=accepted,quality=quality,constant=constant,random=random)
         write_json(path,result)
     if not result['accepted']: raise RuntimeError('Holdout no superado; modelo desplegado conservado.')
-    ai=root/'logs/ai'; target=ai/'NAVIA5.Q'
+    ai=root/'logs/ai'; target=ai/f'NAVIA{best.version}.Q'
     backup=ai/'archive'/datetime.now().strftime('%Y%m%d-%H%M%S-before-native')
     backup.mkdir(parents=True,exist_ok=True)
     for p in (target,root/'config/NAVIA.CFG',ai/'NET.CFG'):
         if p.exists(): shutil.copy2(p,backup/p.name)
     atomic_bytes(target,(folder/'BEST.Q').read_bytes())
     # El marcador se escribe al final; NET.CFG y S*.Q no se modifican.
-    atomic_bytes(root/'config/NAVIA.CFG',b'5\n')
-    write_json(ai/'NAVIA5.VAL',result)
+    atomic_bytes(root/'config/NAVIA.CFG',f'{best.version}\n'.encode('ascii'))
+    write_json(ai/f'NAVIA{best.version}.VAL',result)
     print('Modelo validado desplegado. Recompila ARCADE y pulsa R para recargar.',flush=True)
     return result
+
+
+class Curriculum:
+    """Tandas globales y persistentes; todas las naves entrenan la misma fase."""
+    names=('empty','only_green','only_red','only_armored','random')
+    labels=('vacio','solo verdes','solo rojos','solo indestructibles','mixto aleatorio')
+
+    def __init__(self, stage_steps=4096, empty_seconds=2.0, saved=None):
+        if (type(stage_steps) is not int or not 1<=stage_steps<=10000000 or
+                not .6<=empty_seconds<=5):
+            raise ValueError('Curriculum: pasos 1..10000000 y episodio vacio 0.6..5 segundos')
+        self.stage_steps=stage_steps; self.empty_seconds=empty_seconds
+        self.stage=0; self.decisions=0; self.random_seed=None
+        if saved is not None:
+            if (saved.get('format')!=1 or saved.get('stage_steps')!=stage_steps or
+                    saved.get('empty_seconds')!=empty_seconds):
+                raise ValueError('Configuracion del curriculum distinta del checkpoint; usa otra --folder.')
+            self.stage=saved['stage']; self.decisions=saved['decisions']; self.random_seed=saved['random_seed']
+            if (type(self.stage) is not int or not 0<=self.stage<5 or
+                    type(self.decisions) is not int or self.decisions<0 or
+                    (self.stage<4 and self.decisions>=stage_steps) or
+                    (self.stage<4 and self.random_seed is not None) or
+                    (self.stage==4 and (type(self.random_seed) is not int or
+                                       not 0<=self.random_seed<2**63))):
+                raise ValueError('Progreso del curriculum invalido')
+
+    @property
+    def complete(self):
+        return self.stage==4
+
+    def reset(self, env, rows):
+        """La misma condicion se mantiene al terminar cada episodio de la tanda."""
+        from projects.Arcade_IA.tools.ai.environment import EMPTY, ONLY_GREEN, ONLY_RED, ONLY_ARMORED
+        mode=(EMPTY,ONLY_GREEN,ONLY_RED,ONLY_ARMORED,0)[self.stage]
+        env.reset(rows,[mode]*len(rows),episode_seconds=self.empty_seconds if self.stage==0 else None)
+
+    def enter(self, env):
+        """Cortar escenas al cambiar de fase es truncamiento; no una muerte ficticia."""
+        if self.complete:
+            import numpy as np
+            if self.random_seed is None: self.random_seed=secrets.randbits(63)
+            env.rng=np.random.default_rng(self.random_seed)
+        self.reset(env,range(env.n))
+
+    def advance(self, decisions):
+        self.decisions+=decisions
+        if not self.complete and self.decisions>=self.stage_steps:
+            self.stage+=1; self.decisions=0
+            return True
+        return False
+
+    def snapshot(self):
+        return dict(format=1,stage_steps=self.stage_steps,empty_seconds=self.empty_seconds,
+                    stage=self.stage,name=self.names[self.stage],decisions=self.decisions,
+                    random_seed=self.random_seed)
 
 
 def train(args, settings, folder):
@@ -163,11 +219,26 @@ def train(args, settings, folder):
         learner,meta=(Learner.load(folder/'LAST.npz') if (folder/'LAST.npz').exists() else
                       (Learner(seed=settings.getint('seed'),capacity=settings.getint('replay_capacity'),
                                rate=settings.getfloat('learning_rate')),{}))
+        if learner.version!=7:
+            raise ValueError('Modelo antiguo sin normalizar; usa una carpeta nueva (native7). Se conserva el anterior.')
         seed=settings.getint('seed')+learner.decisions
         if learner.capacity!=settings.getint('replay_capacity') or learner.rate!=settings.getfloat('learning_rate'):
             raise ValueError('Replay/tasa distintos del checkpoint; usa otra --folder para un experimento nuevo.')
         env=Batch(args.environments or settings.getint('environments'),seed=seed)
         if meta.get('environment'): env.restore(meta['environment'])
+        curriculum=Curriculum(settings.getint('curriculum_steps',fallback=4096),
+                              settings.getfloat('empty_episode_seconds',fallback=2),meta.get('curriculum'))
+        if meta.get('curriculum') is not None and not meta.get('environment'):
+            raise ValueError('El curriculum guardado requiere sus escenas para reanudar.')
+        if meta.get('curriculum') is None:
+            # Migrar conserva pesos/replay, pero inicia la secuencia solicitada una sola vez.
+            curriculum.enter(env)
+        if curriculum.complete:
+            print(f'Curriculum: mixto aleatorio; semilla={curriculum.random_seed}; '
+                  f'{curriculum.decisions} decisiones mixtas.',flush=True)
+        else:
+            print(f'Curriculum: {curriculum.labels[curriculum.stage]} '
+                  f'({curriculum.decisions}/{curriculum.stage_steps} decisiones por tanda).',flush=True)
         n=env.n; start=learner.decisions; initial_episodes=learner.episodes
         requested=args.steps if args.steps is not None else settings.getint('steps')
         if args.episodes is not None: requested=10**15
@@ -181,7 +252,7 @@ def train(args, settings, folder):
             print('Midiendo referencias en partidas normales...',flush=True)
             baselines=[evaluate(learner,validation_count,policy=p) for p in ('constant','random')]
         champion=meta.get('champion'); stale=meta.get('stale',0)
-        profile=f'navia5:{learner.margin:.3f}:stable2'
+        profile=f'navia{learner.version}:{learner.margin:.3f}:softsign1'
         if meta.get('profile')!=profile and (folder/'BEST.npz').exists():
             # Una politica de seleccion distinta exige medir de nuevo el mejor,
             # aunque los pesos y sensores sigan siendo compatibles.
@@ -192,12 +263,13 @@ def train(args, settings, folder):
             previous_best.save(folder/'BEST.npz',dict(quality=champion,eligible=eligible))
             previous_best.export(folder/'BEST.Q')
         t0=started; eval_seconds=0; compute_seconds=0; loss=None; interrupted=False
-        job=dict(pid=os.getpid(),state='running',started_utc=datetime.now(timezone.utc).isoformat())
+        job=dict(pid=os.getpid(),state='running',started_utc=datetime.now(timezone.utc).isoformat(),
+                 curriculum=curriculum.snapshot())
         write_json(folder/'STATUS.json',job)
         obs=env.inputs()
         def save():
             extra=dict(baselines=baselines,champion=champion,stale=stale,validation_count=validation_count,profile=profile,
-                       environment=env.snapshot())
+                       environment=env.snapshot(),curriculum=curriculum.snapshot())
             learner.save(folder/'LAST.npz',extra)
             learner.export(folder/'CANDIDATE.Q')
             job.update(decisions=learner.decisions,episodes=learner.episodes,updates=learner.updates,
@@ -205,7 +277,7 @@ def train(args, settings, folder):
                        wall_decisions_per_second=(learner.decisions-start)/max(.000001,time.perf_counter()-t0),
                        validation_seconds=eval_seconds,
                        decisions_this_run=learner.decisions-start,
-                       champion=champion,last_loss=loss)
+                       champion=champion,last_loss=loss,curriculum=curriculum.snapshot())
             write_json(folder/'STATUS.json',job)
         try:
             while learner.decisions<limit:
@@ -221,10 +293,12 @@ def train(args, settings, folder):
                 learner.episodes+=int(done.sum())
                 learner.best_kills=max(learner.best_kills,int(env.kills.max()))
                 rows=np.flatnonzero(done)
-                # 40 % juego normal; el resto ejercicios equilibrados. Nunca en validacion.
-                scenarios=learner.rng.integers(1,8,len(rows))
-                scenarios[learner.rng.random(len(rows))<.4]=0
-                env.reset(rows,scenarios); obs=env.inputs()
+                if curriculum.advance(n):
+                    curriculum.enter(env); stale=0
+                    print(f'Curriculum: {curriculum.labels[curriculum.stage]}' +
+                          (f"; semilla={curriculum.random_seed}" if curriculum.complete else ''),flush=True)
+                elif len(rows): curriculum.reset(env,rows)
+                obs=env.inputs()
                 compute_seconds+=time.perf_counter()-compute_started
                 episodes_finished=(args.episodes is not None and args.episodes>0 and
                                    learner.episodes-initial_episodes>=args.episodes)
@@ -252,13 +326,14 @@ def train(args, settings, folder):
                     else: stale+=1
                     eval_seconds+=time.perf_counter()-begun
                     with (folder/'METRICS.jsonl').open('a',encoding='utf-8') as log:
-                        log.write(json.dumps(dict(decisions=learner.decisions,quality=quality,best=improved,eligible=eligible))+'\n')
+                        log.write(json.dumps(dict(decisions=learner.decisions,quality=quality,best=improved,
+                                                  eligible=eligible,curriculum=curriculum.snapshot()))+'\n')
                     save(); next_eval=learner.decisions+interval
                     print(f"D={learner.decisions} EP={learner.episodes} R={learner.count} "
                           f"{job['decisions_per_second']:.0f} decisiones/s | "
                           f"puntos={quality['points']:.1f} tiempo={quality['seconds']:.2f}s "
                           f"muertes={quality['death_rate']:.1%} mejor={improved}",flush=True)
-                    if stale>=settings.getint('patience'):
+                    if curriculum.complete and stale>=settings.getint('patience'):
                         print('Parada por falta de mejora; mejor modelo conservado.',flush=True); break
         except KeyboardInterrupt: interrupted=True
         except Exception:
@@ -267,8 +342,11 @@ def train(args, settings, folder):
         finally:
             if job['state']!='failed': job['state']='stopped' if interrupted else 'finished'
             save()
-        if (settings.getboolean('auto_deploy') and not args.no_deploy and
-            folder==(ROOT/'logs/ai/native').resolve() and (folder/'BEST.npz').exists()):
+        if not curriculum.complete:
+            print('Curriculum pendiente: progreso guardado; al reanudar continua esta fase. '
+                  'No se despliega automaticamente durante las tandas iniciales.',flush=True)
+        if (curriculum.complete and settings.getboolean('auto_deploy') and not args.no_deploy and
+            folder==(ROOT/'logs/ai/native7').resolve() and (folder/'BEST.npz').exists()):
             try: promote(folder,ROOT,settings.getint('holdout_episodes'))
             except RuntimeError as exc: print(str(exc),flush=True)
     return 0
@@ -282,7 +360,7 @@ def main(argv=None):
     actions.add_argument('--random',type=int)
     parser.add_argument('--steps',type=int); parser.add_argument('--episodes',type=int)
     parser.add_argument('--environments',type=int)
-    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native')
+    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native7')
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--no-deploy',action='store_true')
     parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)
@@ -303,6 +381,10 @@ def main(argv=None):
         parser.error('steps/tasa de aprendizaje invalidos')
     if training.getint('batch_size')>training.getint('replay_capacity'):
         parser.error('El lote no puede superar el replay')
+    try:
+        Curriculum(training.getint('curriculum_steps',fallback=4096),
+                   training.getfloat('empty_episode_seconds',fallback=2))
+    except ValueError as error: parser.error(str(error))
     if args.steps is not None and args.steps<1: parser.error('--steps debe ser positivo')
     if args.episodes is not None and args.episodes<0: parser.error('--episodes debe ser >=0')
     if args.environments is not None and not 1<=args.environments<=128: parser.error('--environments: 1..128')
@@ -321,13 +403,13 @@ def main(argv=None):
                  *[v for v in (sys.argv[1:] if argv is None else argv) if v!='--background'],
                  '--folder',str(folder),'--config',str(args.config.resolve())]
         options={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}
-        with (folder/'stdout.txt').open('ab') as stdout,(folder/'stderr.txt').open('ab') as stderr:
+        with (folder/'stdout.log').open('ab') as stdout,(folder/'stderr.log').open('ab') as stderr:
             # Resolver rutas antes de separar el proceso conserva los argumentos relativos.
             process=subprocess.Popen(command,cwd=WORKSPACE,stdout=stdout,stderr=stderr,**options)
         print(f'Entrenador nativo iniciado: PID {process.pid}.'); return 0
     if args.log_redirected: return train(args,training,folder)
     folder.mkdir(parents=True,exist_ok=True)
-    with (folder/'stdout.txt').open('a',encoding='utf-8') as stdout,(folder/'stderr.txt').open('a',encoding='utf-8') as stderr:
+    with (folder/'stdout.log').open('a',encoding='utf-8') as stdout,(folder/'stderr.log').open('a',encoding='utf-8') as stderr:
         with redirect_stdout(ConsoleLog(sys.stdout,stdout)),redirect_stderr(ConsoleLog(sys.stderr,stderr)):
             return train(args,training,folder)
 

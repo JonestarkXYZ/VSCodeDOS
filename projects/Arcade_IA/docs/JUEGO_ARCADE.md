@@ -1,5 +1,56 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo de audio simultaneo
+
+1. Ampliar `src/sb_dma.h` con cuatro voces: una pista en loop y tres efectos,
+   mezclados con aritmetica entera en un buffer DMA auto-init de dos mitades.
+   La IRQ rellena la mitad consumida, independientemente de la duracion del render.
+2. Precargar musica original sintetizada, disparo y explosion desde recetas de
+   `projects/Arcade_IA/audio/sounds.json`. Conservar la demo de un canal.
+3. Activar el audio en ARCADE normal, con silencio opcional y prioridad para
+   explosiones. No inicializarlo en NAVIA historica ni en el observador --live.
+   Verificar mezcla, loop, IRQ continuas y eventos del juego en DOSBox real;
+   distinguir esa evidencia de la escucha y de FPS percibidos.
+
+## Audio del juego
+
+Plan de sonidos de interaccion: precargar NAV, CONFIRM y MOVE. Emitir NAV
+solo al cambiar de opcion; CONFIRM al aceptar o activar un control. MOVE sera
+leve, solo ante desplazamiento real de la nave y como maximo cada 250 ms,
+con menor prioridad que disparos y explosiones. Conservar mute y entrenamiento
+sin audio, sin cargar archivos durante la partida.
+
+Plan del cambio de pistas: precargar MENUMUS y GAMEMUS; seleccionar la primera
+al entrar al menu o terminar la partida y la segunda al iniciar el vuelo.
+Conservar la pista de partida en pausa y recordar la seleccion mientras M
+esta silenciado, sin lecturas de disco ni reiniciar el mezclador al cambiar.
+
+Hay dos melodias originales precargadas: **MENUMUS** para menu/fin de partida
+y **GAMEMUS** para el vuelo. Cada una se repite en loop y el cambio sustituye
+solo la voz de fondo, conservando hasta tres efectos simultaneos.
+Espacio genera el sonido cuando realmente sale una bala; destruir una roca
+roja/verde o recibir un impacto genera explosion. Una roca gris absorbe el
+disparo sin explosion. Las explosiones tienen prioridad sobre disparos si se
+llenan las voces; la musica conserva siempre su voz.
+
+**NAV** suena al cambiar PLAY/EXIT con las flechas. **CONFIRM** suena al
+aceptar una opcion, alternar manual/BOT (Tab o clic), pausar/reanudar, terminar
+la partida o guardar un puntaje. Un boton del raton sostenido no repite el
+sonido. Al cerrar se dejan 160 ms para que salga la confirmacion de EXIT.
+
+**MOVE** es un ruido suave de 90 ms, con volumen de receta 0.06. Solo suena
+cuando cambia la posicion de la nave, como maximo una vez cada 250 ms; no
+suena al mantener una flecha contra un limite ni en pausa. Interfaz y movimiento
+tienen prioridad 0, disparos 1 y explosiones 2: no interrumpen efectos de combate.
+
+**M** silencia o reactiva la pista del estado actual, incluso si el estado
+cambio estando silenciado. La pista de vuelo continua en pausa; la letra M conserva
+su funcion al escribir las iniciales. El juego informa en el menu si no pudo
+iniciar audio y permite seguir jugando. El entrenamiento y --live no lo usan.
+Abrir `projects/Arcade_IA/src/ARCADE.CPP` y pulsar **Ctrl+Shift+B** genera los
+WAV desde `projects/Arcade_IA/audio/sounds.json` antes de compilar.
+El driver, sus limites y las pruebas se explican en `docs/AUDIO_DOSBOX.md`.
+
 ## Bot con sensores alrededor de la nave
 
 La red actual usa ocho rayos y 16 entradas; BOT usa los sensores sin dibujarlos.
@@ -201,8 +252,8 @@ el teclado al salir. Capturas revisadas en
 `projects/Arcade_IA/logs/captures/20261214-171623-arcade/`. Se probaron mensajes de teclado/mouse
 dirigidos al DOSBox de prueba; falta la evaluacion fisica del usuario.
 
-Turbo C++ 3.00 compilo el juego y el arnes `projects/Arcade_IA/tests/fixtures/ARCTEST.CPP`.
-La prueba `projects/Arcade_IA/tests/test_arcade.py` copia fuentes y modelos a un montaje temporal:
+Turbo C++ 3.00 compilo el juego y el arnes `tests/fixtures/ARCTEST.CPP`.
+La prueba `tests/test_arcade.py` copia fuentes y modelos a un montaje temporal:
 no escribe sobre el historial real. Comprueba limites en las cuatro flechas,
 inclinacion, reutilizacion de balas/rocas/suelo, impactos barridos, vidas,
 invulnerabilidad, pausa, orden de iniciales, escritura y ranking, ausencia de
@@ -214,7 +265,7 @@ Comando PowerShell desde la raiz:
 
 ```powershell
 $env:VSBOX_TEST_DOSBOX = '1'
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -p test_arcade.py -v
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s tests -p test_arcade.py -v
 ```
 
 La prueba local `projects/Arcade_IA/logs/verify_arcade_ui.py` ejecuto el `main` real con teclado

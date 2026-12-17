@@ -139,7 +139,7 @@ escena no haya cambiado, sin almacenar bitmaps por cada orientacion.
 
 ### Tiempo independiente del dibujo
 
-La configuracion esta al comienzo de `test/Cubo/COLOR.CPP`:
+La configuracion esta al comienzo de `projects/3D/Cubo/COLOR.CPP`:
 
 ```text
 targetFPS = 25
@@ -288,7 +288,7 @@ mas lenta sin modificar la configuracion normal del usuario.
 
 ## Plan de trabajo
 
-1. Obtener una secuencia PNG real de DOSBox antes de corregir `test/Cubo/COLOR.CPP`.
+1. Obtener una secuencia PNG real de DOSBox antes de corregir `projects/3D/Cubo/COLOR.CPP`.
 2. Unificar el orden de los vertices de las seis caras y calcular visibilidad respecto a la camara usada en la proyeccion.
 3. Dibujar solo caras visibles, con contornos cerrados, en una pagina oculta.
 4. Borrar solamente el rectangulo anterior del cubo en esa pagina; mantener un rectangulo independiente por pagina.
@@ -320,7 +320,7 @@ del host; no son marcas de presentacion de cada frame emulado.
 Desde PowerShell, en la raiz del proyecto:
 
 ```powershell
-.\environments\windows\venv\Scripts\python.exe -B tools/build.py test/Cubo/COLOR.CPP --compile-only
+.\environments\windows\venv\Scripts\python.exe -B tools/build.py projects/3D/Cubo/COLOR.CPP --compile-only
 .\environments\windows\venv\Scripts\python.exe -B tools/windows/capture_dosbox.py --label color --count 60 --interval 0.25 --verify
 ```
 

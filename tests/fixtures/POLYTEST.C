@@ -22,7 +22,7 @@ int main(void) {
     PPPoint invalid[3] = {{5000,0},{10,0},{10,10}};
     PPPoint large[4] = {{-4000,-4000},{4000,-4000},{4000,4000},{-4000,4000}};
     PPPoint zero[3] = {{0,0},{0,0},{0,0}};
-    report = fopen("C:\\logs\\POLYTEST.TXT", "w");
+    report = fopen("C:\\logs\\POLYTEST.LOG", "w");
     if (!report) return 1;
     /* Iluminacion independiente de BGI: direccion, escala y entradas nulas. */
     CHECK(pp_light_gray(0,0,1, 0,0,1) == WHITE);

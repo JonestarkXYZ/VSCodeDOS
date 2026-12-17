@@ -12,7 +12,7 @@ int main(void)
     _dos_getdate(&fecha);
     _dos_gettime(&hora);
 
-    archivo = fopen("C:\\logs\\DATETIME.TXT", "w");
+    archivo = fopen("C:\\logs\\DATETIME.DAT", "w");
     if (archivo == NULL) {
         return 1;
     }

@@ -54,7 +54,7 @@ int main() {
     float q;
     ParallelCoordinator coordinator;
     mkdir("A:\\logs\\ai"); mkdir("A:\\logs\\ai\\W01"); mkdir("A:\\logs\\ai\\W02");
-    report = fopen("A:\\logs\\PARTEST.TXT","w"); if (!report) return 1;
+    report = fopen("A:\\logs\\PARTEST.LOG","w"); if (!report) return 1;
     aiSessionSlot = 1; aiSessionToken = 101UL;
     file = fopen("A:\\logs\\ai\\W01\\HOST.LCK","w");
     if (file) { fputs("host de prueba",file); fclose(file); }

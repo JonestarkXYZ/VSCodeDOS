@@ -1,4 +1,4 @@
-# Python: Windows=../../../environments/windows/venv/Scripts/python.exe | Linux=../../../environments/linux/venv/bin/python
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Varias instancias DOS reales, con colas y modelo en un montaje temporal."""
 from contextlib import ExitStack
 import importlib.util
@@ -12,8 +12,8 @@ import tempfile
 import time
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-WORKSPACE = ROOT.parents[1]
+WORKSPACE = Path(__file__).resolve().parents[1]
+ROOT = WORKSPACE/'projects/Arcade_IA'
 
 
 def load(name, path):
@@ -38,19 +38,19 @@ class ParallelArcadeTests(unittest.TestCase):
             (root/'logs/ai').mkdir(parents=True)
             for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVPAR.H','NAVFAST.H'):
                 shutil.copy2(ROOT/'src'/name,root/name)
-            shutil.copy2(ROOT/'tests/fixtures/PARTEST.CPP',root/'PARTEST.CPP')
+            shutil.copy2(ROOT/'../../tests/fixtures/PARTEST.CPP',root/'PARTEST.CPP')
             shutil.copy2(WORKSPACE/'src/paint_polygons.c',root/'PPOLY.C')
             shutil.copy2(WORKSPACE/'src/paint_polygons.h',root/'PPOLY.H')
             command = [builder.find_dosbox(),'-noconsole','-machine','vgaonly']
             for value in ('config -set "cpu cycles=100000"',f'mount a "{root}"', f'mount c "{root}"',
                           f'mount t "{WORKSPACE / "TURBOC3"}"','t:','cd BIN',
-                          'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\PARTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT',
+                          'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\PARTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                           'cd ..','C:\\PARTEST.EXE','exit'):
                 command.extend(['-c',value])
-            with (root/'logs/HOST.TXT').open('wb') as output:
+            with (root/'logs/HOST.LOG').open('wb') as output:
                 subprocess.run(command,cwd=root,stdout=output,stderr=output,check=True,timeout=30)
-            report = root/'logs/PARTEST.TXT'
-            self.assertTrue(report.exists(),(root/'logs/BUILD.TXT').read_text(encoding='cp437'))
+            report = root/'logs/PARTEST.LOG'
+            self.assertTrue(report.exists(),(root/'logs/BUILD.LOG').read_text(encoding='cp437'))
             result = report.read_text()
             self.assertNotIn('FAIL',result,result)
             self.assertIn('failures=0',result)
@@ -108,30 +108,41 @@ class ParallelArcadeTests(unittest.TestCase):
             base = [builder.find_dosbox(),'-noconsole','-conf',str(config)]
             for command in (f'mount a "{root}"', f'mount c "{root}"',f'mount t "{WORKSPACE / "TURBOC3"}"','t:'):
                 base += ['-c',command]
-            output = stack.enter_context((root/'logs/HOST.TXT').open('wb'))
+            output = stack.enter_context((root/'logs/HOST.LOG').open('wb'))
             subprocess.run(base+['-c','cd BIN','-c',
-                'TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\NAVIA.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT',
+                'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\NAVIA.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                 '-c','exit'],cwd=root,stdout=output,stderr=output,check=True,timeout=40)
-            self.assertTrue((root/'NAVIA.EXE').exists(),(root/'logs/BUILD.TXT').read_text(encoding='cp437'))
+            self.assertTrue((root/'NAVIA.EXE').exists(),(root/'logs/BUILD.LOG').read_text(encoding='cp437'))
             (root/'logs/ai/NET.CFG').write_text(f'{hidden} {width}\n')
             processes = []
             sessions = []
 
-            def start(episodes):
+            def reserve_session():
                 session = stack.enter_context(adapter['ParallelSession'](root))
-                command = base+['-c',f'C:\\NAVIA.EXE --train {episodes} > C:\\logs\\ai\\W{session.slot:02d}\\RUN.TXT','-c','exit']
+                sessions.append(session)
+                return session
+
+            def start(episodes, session):
+                command = base+['-c',f'C:\\NAVIA.EXE --train {episodes} > C:\\logs\\ai\\W{session.slot:02d}\\RUN.LOG','-c','exit']
                 process = subprocess.Popen(session.command(command),cwd=session.folder,stdout=output,stderr=output)
-                processes.append(process); sessions.append(session)
+                processes.append(process)
                 return process
 
             try:
-                owner = start(own_limit)
+                owner_session = reserve_session()
+                actor_sessions = [reserve_session() for unused in range(actor_count)]
+                # Barrera de arranque del montaje de prueba: con escenas vacias
+                # el lote puede acabar antes de que Windows abra las otras ventanas.
+                # Sus HOST.LCK ya son reales; parallelJoin reemplaza ACTOR.ON.
+                for session in actor_sessions:
+                    (session.folder/'ACTOR.ON').write_text(f'{session.token}\n')
+                owner = start(own_limit, owner_session)
                 deadline = time.monotonic()+10
                 while not (root/'logs/ai/COORD.DAT').exists():
                     self.assertIsNone(owner.poll(),'El coordinador termino antes de publicar.')
                     self.assertLess(time.monotonic(),deadline,'No se publico el coordinador.')
                     time.sleep(.03)
-                actors = [start(actor_limit) for unused in range(actor_count)]
+                actors = [start(actor_limit, session) for session in actor_sessions]
                 if stop:
                     # Solicitar parada mientras los actores aun tienen lotes en vuelo.
                     deadline = time.monotonic()+15
@@ -143,7 +154,7 @@ class ParallelArcadeTests(unittest.TestCase):
                 for process in actors:
                     self.assertEqual(process.wait(timeout=90),0)
                 self.assertEqual(owner.wait(timeout=60),0)
-                reports = [(session.folder/'RUN.TXT').read_text(encoding='cp437') for session in sessions]
+                reports = [(session.folder/'RUN.LOG').read_text(encoding='cp437') for session in sessions]
                 for report in reports:
                     self.assertIn('Guardados ',report,report)
                 actor_experiences = actor_episodes = 0
@@ -170,9 +181,9 @@ class ParallelArcadeTests(unittest.TestCase):
                 self.assertEqual(imported,actor_episodes)
                 self.assertEqual(remote,actor_experiences)
                 self.assertEqual(total,own+actor_episodes)
-                saved = reader.checkpoint(root/f'logs/ai/S{hidden}{width:02d}.Q')
+                saved = reader.checkpoint(root/f'logs/ai/B{hidden}{width:02d}.Q')
                 self.assertEqual(saved['episodes'],total)
-                rows = (root/f'logs/ai/S{hidden}{width:02d}.LOG').read_text().splitlines()
+                rows = (root/f'logs/ai/B{hidden}{width:02d}.LOG').read_text().splitlines()
                 self.assertEqual([int(row.split(',')[0]) for row in rows],list(range(1,total+1)))
                 self.assertFalse((root/'logs/ai/NAVIA.LCK').exists())
                 self.assertFalse(list(root.glob('logs/ai/W??/READY.DAT')))

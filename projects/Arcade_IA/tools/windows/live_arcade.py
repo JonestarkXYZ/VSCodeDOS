@@ -54,8 +54,8 @@ def run_navia_build(namespace, args, settings, dosbox):
             command = namespace['build_command'](dosbox,source,staged,True,False,
                                                   settings['machine'],settings['cycles'])
             namespace['run_dosbox'](command)
-            result = workspace/'TURBOC3/BUILD/RESULT.TXT'
-            output = workspace/'logs/OUTPUT.TXT'
+            result = workspace/'TURBOC3/BUILD/RESULT.DAT'
+            output = workspace/'logs/OUTPUT.LOG'
             print(f'Log: {output}',flush=True)
             if not result.is_file() or result.read_text(encoding='ascii').strip() != 'OK':
                 if output.is_file():
@@ -74,7 +74,7 @@ def run_navia_build(namespace, args, settings, dosbox):
                       f'mount a "{root}"', f'mount c "{root}"',f'mount t "{workspace / "TURBOC3"}"',
                       f'mount e "{private.parent}"','t:','E:\\NAVIA.EXE','exit'):
             command.extend(['-c',value])
-        with (root/'logs/navia-host.txt').open('ab') as output:
+        with (root/'logs/navia-host.log').open('ab') as output:
             run_with_live(command,root=root,executable=private,stdout=output,stderr=output)
         return 0
 
@@ -241,7 +241,7 @@ class LiveArcadeBridge:
             command.extend(['-c', value])
         (self.folder/'LIVE.ON').write_text('ARCADE observador\n', encoding='ascii')
         self.owns_flag = True
-        self.output = (self.folder/'LIVEHOST.TXT').open('ab')
+        self.output = (self.folder/'LIVEHOST.LOG').open('ab')
         environment = dict(os.environ, SDL_VIDEODRIVER='windib')
         self.process = subprocess.Popen(command, cwd=work, env=environment,
                                         stdout=self.output, stderr=self.output)
@@ -265,7 +265,7 @@ class LiveArcadeBridge:
                 self.close_viewer()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             self.close_viewer()
-            with (self.folder/'LIVEHOST.TXT').open('a', encoding='utf-8') as output:
+            with (self.folder/'LIVEHOST.LOG').open('a', encoding='utf-8') as output:
                 output.write(f'No se pudo abrir el observador: {error}\n')
 
 

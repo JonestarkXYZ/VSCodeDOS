@@ -2,6 +2,10 @@
 
 ## Plan previo
 
+Nota de consolidacion posterior: las pruebas y fixtures de todos los proyectos
+se reunieron en `tests/` en la raiz de VSBOX. La carpeta local de pruebas de
+Arcade_IA indicada en el plan original ya no existe.
+
 1. Reunir fuentes C++ y headers en `projects/Arcade_IA/src`, entrenador y
    lanzadores en `tools`, pruebas y fixtures en `tests`, configuracion en
    `config`, mallas de nave/bala/roca en `models` y guias en `docs`.
@@ -21,8 +25,8 @@
 ## Recursos comprobados
 
 ARCADE abre `nave.obj`, `bala.obj` y `roca.obj`; guarda `ARCADE.DAT` y lee los
-modelos IA y su seleccion. NAVIA comparte esas mallas. No hay archivos de
-sonido cargados ni llamadas `sound`/`nosound` en estos fuentes. BGI y las
+modelos IA y su seleccion. NAVIA comparte esas mallas. ARCADE incorpora ahora
+el banco `projects/Arcade_IA/audio/sounds.json` y audio SB16; NAVIA entrena sin audio. BGI y las
 bibliotecas del compilador pertenecen al toolchain compartido.
 
 Los ejecutables y scripts antiguos guardados como evidencia en `logs` pueden

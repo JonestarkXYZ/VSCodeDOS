@@ -21,10 +21,10 @@ flowchart TD
     B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
     RW --> W["tools/windows/build.py con environments/windows/venv"]
     RL --> L["tools/linux/build.py con environments/linux/venv"]
-    W --> NN{"NAVIA nativa sin --legacy ni compile/prepare-only?"}
+    W --> NN{"NAVIA con --native y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA5.Q"]
+    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA7.Q"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
@@ -35,11 +35,11 @@ flowchart TD
     D --> E["RUN.BAT: fecha con DOSDATE y compilación con TCC"]
     E --> F{"¿TCC correcto y EXE nuevo?"}
     F -->|No| R["Log de error; no ejecutar"]
-    F -->|Sí| G["Copiar EXE a logs/build; RESULT.TXT = OK"]
+    F -->|Sí| G["Copiar EXE a logs/build; RESULT.DAT = OK"]
     G --> H["Ejecutar ACTIVE.EXE desde C:/TURBOC3"]
     H --> I["Añadir historial y cerrar DOSBox"]
     R --> I
-    I --> J["Python comprueba RESULT.TXT y devuelve éxito o fallo"]
+    I --> J["Python comprueba RESULT.DAT y devuelve éxito o fallo"]
 ```
 
 El detalle ordenado, las funciones responsables y las variantes están en
@@ -48,17 +48,34 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 
 - Se prepara una unidad C/C++; incluir PPOLY.H activa exclusivamente el modulo
   src/paint_polygons.c, preparado como PPOLY.C/H y enlazado en RUN.BAT.
+- Incluir SBDMA.H prepara src/sb_dma.h; VSBOX_SOUND_BANK declara una receta
+  relativa al fuente. tools/audio_compile.py genera PCM mono 8 bits a 22050 Hz
+  en TURBOC3/BUILD/AUDIO antes de compilar. Solo estos programas fijan SB16,
+  220h, IRQ7 y DMA1 en su sesion. projects/DOS/Audio/SOUND.C es la demo y
+  docs/AUDIO_DOSBOX.md documenta el modo simple y SBDMA_MIXER (loop + tres
+  efectos, mezcla entera en IRQ y anillo DMA auto-init). ARCADE usa recetas
+  projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para
+  partida/pausa. Ambas precargadas; M recupera la pista del estado actual.
+  NAV/CONFIRM dan respuesta a seleccion/activacion y MOVE leve solo al
+  desplazarse, cada 250 ms y con prioridad menor al combate.
+  Entrenamiento y --live sin audio.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
   SDL 1.2 usa windib solo en ese proceso. Selector y compile-only no lo activan.
-- ARCADE e IA, recursos, configuracion, pruebas y datos propios estan en projects/Arcade_IA/.
+- ARCADE e IA, recursos, configuracion y datos propios estan en projects/Arcade_IA/.
+  Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
-- NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
-  consola sin graficos ni DOSBox, escenarios numericos, replay y estado persistentes.
-  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA5.Q solo se selecciona tras
+- NAVIA con VSBOX_NATIVE_TRAINING y --native usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
+  con --native: consola sin BGI ni DOSBox, escenarios numericos, replay y estado persistentes.
+  El CPP abre BGI por defecto y conserva el selector; NAVIA usa codigo medium (-mm).
+  Empieza con cuatro tandas globales: vacio, verdes, rojos, indestructibles;
+  4096 decisiones por fase y episodios vacios de 2 s, configurables. Mantiene
+  vacio/tipo en respawns, guarda progreso y luego usa mixto con semilla aleatoria
+  persistida. Las validaciones siguen normales con sus semillas reservadas.
+  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA7.Q solo se selecciona tras
   superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H y R recarga.
   El uso actual se documenta en projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md.
-- Solo NAVIA --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
+- NAVIA DOS predeterminado (tambien --legacy) con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.
   Cada actor agrupa 100 decisiones entre partidas y prepara otro lote mientras
@@ -89,9 +106,12 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - Si el elegido es `src/main.c`, inicializa BGI, dibuja los cinco modelos de
   `models/`, espera una tecla y cierra gráficos. Otros fuentes tienen su propio
   comportamiento: no se registra una llamada fija del lanzador a main.c.
-- OUTPUT.TXT es el último log y LOG.TXT su historial. RESULT.TXT acredita
+- Las salidas activas usan LOG para registros y DAT para datos/marcas;
+  docs/EXTENSIONES_SALIDAS.md define los nombres. Modelos, requirements y guias
+  conservan TXT; SDL puede crear stdout.txt/stderr.txt internos en logs.
+- OUTPUT.LOG es el último log y LOG.LOG su historial. RESULT.DAT acredita
   compilación, no la finalización correcta del programa si se cierra DOSBox.
-- run_dosbox usa logs como cwd y captura allí stdout.txt y stderr.txt; las rutas
+- run_dosbox usa logs como cwd y captura allí stdout.log y stderr.log; las rutas
   DOS siguen resolviéndose por las unidades montadas, no por el cwd del host.
 - `--prepare-only` no abre DOSBox; `--compile-only` omite selector y ejecución;
   `--fullscreen`/`--windowed` omiten selector sin guardar una nueva preferencia.
@@ -118,12 +138,15 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
-Los ejemplos test/Cubo/COLOR.CPP, test/Show3D/SHOW3D.CPP y
-projects/Arcade_IA/src/ARCADE.CPP y projects/Arcade_IA/src/NAVIA.CPP se incluyen expresamente;
-tambien su politica compartida projects/Arcade_IA/src/NAVPOL.H, red projects/Arcade_IA/src/NAVNET.H
-y protocolo de experiencias projects/Arcade_IA/src/NAVPAR.H, ademas de la inferencia
-continua projects/Arcade_IA/src/NAVFAST.H.
-el resto de test sigue fuera del inventario. Sus guias estan en
+Las pruebas Python y sus fixtures se concentran en tests/ en la raiz.
+Los ejemplos revisados de Cubo, Basicos, Terreno y Serial se conservan en
+projects/3D y projects/DOS; la carpeta antigua test fue retirada.
+El ejemplo de fecha esta en projects/DOS/create_date/date.c con su ID 97.
+Su DATETIME.DAT generado queda excluido. La clasificacion y los traslados
+realizados estan en docs/REVISION_TEST.md. Cobertura de conexiones parcial.
+El visor vigente esta en projects/3D/SHOW3D.CPP. ARCADE, NAVIA y los headers
+NAVPOL.H, NAVNET.H, NAVPAR.H y NAVFAST.H estan en projects/Arcade_IA/src/.
+Sus guias estan en
 doc/OBJETOS_3D_EN_MOVIMIENTO.md, docs/VISOR_MONA.md, projects/Arcade_IA/docs/JUEGO_ARCADE.md y
 projects/Arcade_IA/docs/IA_ARCADE.md.
 Las mallas fuente OBJ de models/ se incluyen; los OBJ compilados se excluyen.

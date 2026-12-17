@@ -2,7 +2,7 @@
 
 ## Plan de selector de color
 
-1. Adaptar las referencias del mapa al nombre actual `test/Show3D/SHOW3D.CPP`,
+1. Adaptar las referencias del mapa al nombre actual `projects/3D/SHOW3D.CPP`,
    conservando el ID del visor.
 2. Guardar por cara un color aleatorio de la paleta BGI cromatica junto al
    tono direccional existente; calcular ambos solo al cargar el modelo.
@@ -16,7 +16,7 @@
 1. Crear `projects/Arcade_IA/models/nave.obj` mediante geometria definida por coordenadas: siete
    vertices y diez triangulos, con nariz, alas en flecha y cabina elevada.
    Usar una malla cerrada, caras exteriores y nombre compatible con DOS 8.3.
-2. Mantener `test/Show3D/SHOW3D.CPP` como visor generico: ruta predeterminada
+2. Mantener `projects/3D/SHOW3D.CPP` como visor generico: ruta predeterminada
    editable y primer argumento opcional. Sustituir la busqueda de Suzanne
    por apertura directa de la ruta elegida; mostrar ruta y numero de caras.
 3. Iniciar y reiniciar con una vista oblicua para apreciar el volumen de la
@@ -45,7 +45,7 @@
 1. Anadir `pp_light_gray` a `src/paint_polygons.c` y su declaracion publica:
    recibe una normal y una direccion hacia el sol, normaliza ambos vectores
    y devuelve BLACK, DARKGRAY, LIGHTGRAY o WHITE segun iluminacion difusa.
-2. En `test/Show3D/SHOW3D.CPP`, calcular la normal exterior de cada cara completa
+2. En `projects/3D/SHOW3D.CPP`, calcular la normal exterior de cada cara completa
    despues de normalizar la malla. Guardar el tono una sola vez en `Face.color`,
    con luz desde arriba, izquierda y delante: `sunDirection = {-1, 1, 2}`.
 3. Reutilizar esos tonos al rotar, sin recalcular iluminacion por cuadro.
@@ -54,7 +54,7 @@
 
 ## Plan previo
 
-1. Crear `test/Show3D/SHOW3D.CPP`, compatible con Turbo C++ y BGI.
+1. Crear `projects/3D/SHOW3D.CPP`, compatible con Turbo C++ y BGI.
 2. Leer `models/model_mona.obj` una sola vez: vertices y caras triangulares o
    cuadrangulares. Resolver el alias DOS 8.3 buscando el objeto `Suzanne` si
    DOSBox no reconoce el nombre largo; rechazar datos fuera de los limites.
@@ -62,7 +62,7 @@
    posteriores y ordenar globalmente por profundidad. Reutilizar
    `src/paint_polygons.c` mediante `PPOLY.H`, con lotes de hasta 64 caras.
 4. Rotar mediante arrastre izquierdo usando INT 33h, como referencia de
-   `test/Cubo/MOUSE.CPP`. Usar dos paginas VGA como `test/Cubo/COLOR.CPP`,
+   `projects/3D/Cubo/MOUSE.CPP`. Usar dos paginas VGA como `projects/3D/Cubo/COLOR.CPP`,
    sin redibujar mientras no cambie la orientacion ni la posicion del cursor.
 5. Compilar con Turbo C real, comprobar carga, dibujo y lectura del mouse en
    DOSBox y actualizar el mapa conservando IDs.
@@ -76,7 +76,7 @@ cromaticos BGI; no cambian al girar, hacer zoom, reiniciar con R ni alternar.
 Volver a luz direccional recupera los tonos originales. El clic del boton no
 inicia un arrastre, aunque se mantenga pulsado y se mueva fuera del control.
 
-Abrir `test/Show3D/SHOW3D.CPP` y pulsar **Ctrl+Shift+B**. Conservar la seleccion
+Abrir `projects/3D/SHOW3D.CPP` y pulsar **Ctrl+Shift+B**. Conservar la seleccion
 habitual de ventana o pantalla completa. Arrastrar con el boton izquierdo para
 rotar; **L** muestra/oculta contornos; la **rueda** acerca/aleja; **+/-** permiten
 el mismo zoom por teclado. **R** restaura orientacion y zoom (1x), conservando
@@ -104,7 +104,7 @@ y 10 caras triangulares**, cerrada y sin materiales externos. La nariz apunta
 a +Z; las alas se extienden sobre X y la cabina sobresale hacia +Y.
 
 Para cambiarlo al ejecutar desde VSCode, editar `defaultModelPath` al principio
-de `test/Show3D/SHOW3D.CPP`; su valor inicial es `"A:\\models\\nave.obj"`.
+de `projects/3D/SHOW3D.CPP`; su valor inicial es `"A:\\models\\nave.obj"`.
 La unidad C: de DOSBox corresponde a la raiz del proyecto. Tambien se puede
 pasar una ruta DOS 8.3 como primer argumento, por ejemplo:
 

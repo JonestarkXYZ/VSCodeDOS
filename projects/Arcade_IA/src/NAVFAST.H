@@ -1,6 +1,6 @@
 #ifndef NAVFAST_H
 #define NAVFAST_H
-/* Inferencia NAVNN03, sin entrenamiento ni graficos. El formato anterior sigue
+/* Inferencia NAVNN05 acotada y NAVNN03 antigua, sin entrenamiento ni graficos. El formato anterior sigue
    en NAVNET.H. El orden de entradas se contrasta con tools/ai/environment.py. */
 #define NF_INPUTS 32
 #define NF_MAX_PARAMS 1242
@@ -12,13 +12,14 @@ struct FastHeader {
 static float far nfWeights[NF_MAX_PARAMS];
 static float nfInput[32], nfA[32], nfB[32];
 static FastHeader nfHeader;
-static int nfReady, nfLast;
+static int nfReady, nfLast, nfRequested = 5;
 
 static int fastSelected() {
     FILE *file = fopen("A:\\config\\NAVIA.CFG","r");
     int version = 0;
     if (file) { fscanf(file,"%d",&version); fclose(file); }
-    return version == 5;
+    nfRequested = version == 7 ? 7 : 5;
+    return version == 5 || version == 7;
 }
 
 static int loadFastModel() {
@@ -27,11 +28,15 @@ static int loadFastModel() {
     unsigned long hash;
     unsigned int i, count;
     float value;
+    char path[48];
     nfReady = 0; nfLast = 0;
-    file = fopen("A:\\logs\\ai\\NAVIA5.Q","rb");
+    fastSelected(); sprintf(path,"A:\\logs\\ai\\NAVIA%d.Q",nfRequested);
+    file = fopen(path,"rb");
     if (!file) return 0;
-    if (fread(&header,sizeof(header),1,file) != 1 || memcmp(header.magic,"NAVNN03",8) ||
-        header.version != 5UL || header.inputs != 32UL || header.actions != 10UL ||
+    if (fread(&header,sizeof(header),1,file) != 1 ||
+        !((!memcmp(header.magic,"NAVNN03",8) && header.version == 5UL) ||
+          (!memcmp(header.magic,"NAVNN05",8) && header.version == 7UL)) ||
+        header.version != (unsigned long)nfRequested || header.inputs != 32UL || header.actions != 10UL ||
         header.hidden < 1 || header.hidden > 3 || header.width < 4 || header.width > 16 || header.margin > 1000) {
         fclose(file); return 0;
     }
@@ -42,7 +47,8 @@ static int loadFastModel() {
     header.checksum = hash;
     hash = hashBytes(2166136261UL,&nfHeader,sizeof(nfHeader));
     for (i = 0; i < count; ++i) {
-        if (fread(&value,sizeof(value),1,file) != 1 || !(value >= -8.0f && value <= 8.0f)) {
+        if (fread(&value,sizeof(value),1,file) != 1 ||
+            !(value >= (header.version == 7UL ? -1.0f : -8.0f) && value <= (header.version == 7UL ? 1.0f : 8.0f))) {
             fclose(file); return 0;
         }
         nfWeights[i] = value; hash = hashBytes(hash,&value,sizeof(value));
@@ -101,6 +107,8 @@ static void fastInputs() {
         }
     }
     nfInput[23+nfLast/2] = 1.0f; nfInput[28] = nfLast%2;
+    if (nfHeader.version == 7UL)
+        for (i = 0; i < NF_INPUTS; ++i) nfInput[i] = clamp(nfInput[i],-1.0f,1.0f);
 }
 
 static int fastAction() {
@@ -112,7 +120,8 @@ static int fastAction() {
         for (n = 0; n < next; ++n) {
             sum = nfWeights[offset+size];
             for (i = 0; i < size; ++i) sum += nfWeights[offset+i]*nfA[i];
-            nfB[n] = layer < nfHeader.hidden && sum < 0.0f ? .01f*sum : sum;
+            nfB[n] = nfHeader.version == 7UL ? nnNormalize(sum) :
+                (layer < nfHeader.hidden && sum < 0.0f ? .01f*sum : sum);
             offset += size+1;
         }
         memcpy(nfA,nfB,next*sizeof(float)); size = next;

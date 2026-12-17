@@ -26,6 +26,79 @@ static void placeRock(float x, float z, float radius) {
     bodies[FIRST_ROCK].rockKind = ROCK_RED;
 }
 
+/* Comprobar las escenas, el coste real de disparar y la reanudacion en DOS. */
+static void checkCurriculum() {
+    int i, phase;
+    unsigned long seed;
+    EpisodeResult result;
+    FILE *file;
+    newLearning(); aiVisual = aiActor = aiStop = aiPaused = 0;
+    parallelCoordinator = 0; exploration = 0.0f;
+    CHECK(loadCurriculum(1) && curriculumPhase() == 0);
+    qValues[0][1] = qValues[1][1] = 100.0f;
+    result = runEpisode(1,0,42);
+    CHECK(result.shots == 3UL && result.reward < 0.0f && !result.dead);
+    CHECK(result.points == 0L && result.rocks == 0L && fabs(result.seconds-2.0f) < 0.001f);
+    for (i = FIRST_ROCK; i < BODY_COUNT; ++i) CHECK(!bodies[i].active);
+    qValues[0][0] = qValues[1][0] = 200.0f;
+    result = runEpisode(1,0,42);
+    CHECK(result.shots == 0UL && result.reward == 0.0f);
+    for (phase = 0; phase < 5; ++phase) {
+        learning.decisions = aiCurriculum.base+(unsigned long)phase*AI_CURRICULUM_STEPS;
+        CHECK(curriculumPhase() == phase);
+        aiCurriculumActive = 1; aiCurriculumStage = phase; startGame();
+        for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
+            resetRock(i,500.0f); /* La restriccion tambien se aplica al reaparecer. */
+            if (!phase) CHECK(!bodies[i].active && bodies[i].respawn > 60.0f);
+            else if (phase < 4) CHECK(bodies[i].active && bodies[i].rockKind ==
+                (phase == 1 ? ROCK_GREEN : (phase == 2 ? ROCK_RED : ROCK_ARMORED)));
+            else CHECK(bodies[i].active);
+        }
+    }
+    aiStop = 1; runEpisode(1,0,42); aiStop = 0;
+    seed = aiCurriculum.seed; CHECK(seed != 0UL && saveCurriculum());
+    aiCurriculum.seed = 0UL;
+    CHECK(loadCurriculum(1) && curriculumPhase() == 4 && aiCurriculum.seed == seed);
+    aiStop = 1; runEpisode(1,0,42); aiStop = 0;
+    CHECK(aiCurriculum.seed == seed); /* No cambia la semilla al continuar. */
+    file = fopen(aiCurriculumPath,"wb"); CHECK(file != NULL);
+    if (file) { fputs("corrupto",file); fclose(file); }
+    CHECK(!loadCurriculum(1));
+    aiCurriculumEnabled = aiCurriculumActive = 0;
+    fprintf(report,"curriculum=5 fases; vacio=2s; disparos negativos; reanudacion y corrupcion OK\n");
+}
+
+/* Senales extremas y formatos antiguos: comprobar el calculo, no solo el panel. */
+static void checkBoundedNetwork() {
+    int i, l, n;
+    float values[AI_ACTIONS];
+    FILE *file;
+    newNetworkLearning(3,16);
+    for (i = 0; i < nnParameters; ++i) nnWeights[i] = i%3 ? 1.0f : -1.0f;
+    for (i = 0; i < 20; ++i) {
+        networkForward(nnWeights,i%2 ? AI_NEURAL_STATES-1 : 0,nnActivation);
+        for (l = 0; l <= nnHidden+1; ++l) for (n = 0; n < nnSizes[l]; ++n)
+            CHECK(nnActivation[l][n] >= -1.0f && nnActivation[l][n] <= 1.0f);
+        networkFit(i%2 ? AI_NEURAL_STATES-1 : 0,i%AI_ACTIONS,i%2 ? -0.75f : 0.75f);
+        for (n = 0; n < nnParameters; ++n) CHECK(nnWeights[n] >= -1.0f && nnWeights[n] <= 1.0f);
+    }
+    CHECK(fabs(nnRestore(nnNormalize(-3.5f))+3.5f) < 0.00001f);
+    CHECK(fabs(nnNormalize(1.5f)-0.6f) < 0.000001f);
+    nnWeights[0] = 1.01f;
+    file = fopen("A:\\logs\\ai\\INVALID.Q","wb"); CHECK(file != NULL);
+    if (file) { CHECK(!writeNetwork(file)); fclose(file); }
+    /* El lector conserva la funcion original de NAVNN02, sin reinterpretarla. */
+    for (i = 0; i < nnParameters; ++i) nnWeights[i] = 0.0f;
+    nnWeights[nnOffsets[nnHidden+1]+nnWidth] = 3.0f;
+    nnBounded = 0; strcpy(learning.magic,"NAVNN02"); learning.version = 4UL;
+    file = fopen("A:\\logs\\ai\\LEGACY.Q","wb"); CHECK(file != NULL);
+    if (file) { CHECK(writeNetwork(file)); fclose(file); }
+    CHECK(readNetwork("A:\\logs\\ai\\LEGACY.Q") && !nnBounded);
+    policyValues(0,values); CHECK(values[0] == 3.0f);
+    newNetworkLearning(1,4); CHECK(nnBounded && learning.version == 6UL);
+    fprintf(report,"rango=[-1,+1] capas/pesos/sesgos; gradiente; formato antiguo OK\n");
+}
+
 int main() {
     int i, j, action, observed;
     unsigned long savedRng, requested;
@@ -37,7 +110,7 @@ int main() {
     int seen[NN_MAX_LAYERS][NN_MAX_WIDTH];
     FILE *file;
     EpisodeResult a, b;
-    report = fopen("A:\\logs\\AITEST.TXT","w");
+    report = fopen("A:\\logs\\AITEST.LOG","w");
     if (!report) return 1;
     mkdir("A:\\logs\\ai");
     /* El formulario valida antes de escribir: cancelar no altera la cantidad. */
@@ -275,7 +348,7 @@ int main() {
     a = runEpisode(1,0,123U); CHECK(nnUpdates > 0UL && learning.decisions > 0UL);
     /* La inferencia compartida decide por la salida neuronal, no por la tabla. */
     for (i = 0; i < nnParameters; ++i) nnWeights[i] = 0.0f;
-    nnWeights[nnOffsets[nnHidden+1]+4*(nnWidth+1)+nnWidth] = 3.0f;
+    nnWeights[nnOffsets[nnHidden+1]+4*(nnWidth+1)+nnWidth] = 0.3f;
     CHECK(greedyAction(0) == 4 && greedyAction(503) == 4);
     quietAI(); arcadeAiControl = 0; applyAction(4);
     for (i = 0; i < AI_STEPS; ++i) updateGame(0.02f);
@@ -286,11 +359,11 @@ int main() {
     arcadeAiControl = 0;
     /* Seleccionar con online y valorar con target, no maximizar target. */
     for (i = 0; i < nnParameters; ++i) nnTarget[i] = 0.0f;
-    nnTarget[nnOffsets[nnHidden+1]+4*(nnWidth+1)+nnWidth] = -3.0f;
-    nnTarget[nnOffsets[nnHidden+1]+5*(nnWidth+1)+nnWidth] = 8.0f;
-    CHECK(fabs(neuralTarget(0.0f,0,0)+3.0f*aiGamma) < 0.00001f);
-    CHECK(neuralTarget(-5.0f,0,1) == -5.0f);
-    /* Una oculta negativa conserva gradiente; no queda muerta como con ReLU. */
+    nnTarget[nnOffsets[nnHidden+1]+4*(nnWidth+1)+nnWidth] = -0.3f;
+    nnTarget[nnOffsets[nnHidden+1]+5*(nnWidth+1)+nnWidth] = 0.8f;
+    CHECK(fabs(neuralTarget(0.0f,0,0)-nnNormalize(-0.3f*aiGamma)) < 0.00001f);
+    CHECK(neuralTarget(-5.0f,0,1) == nnNormalize(-5.0f/NN_VALUE_SCALE));
+    /* La normalizacion suave conserva gradiente para activaciones negativas. */
     for (i = 0; i < nnParameters; ++i) nnWeights[i] = 0.0f;
     nnWeights[nnOffsets[1]+NN_INPUTS] = -1.0f;
     nnWeights[nnOffsets[2]] = 1.0f;
@@ -312,7 +385,7 @@ int main() {
     aiCollectTrace = 1;
     newNetworkLearning(3,16); CHECK(nnParameters == NN_MAX_PARAMS);
     networkFit(503,9,0.5f); policyValues(503,outputs);
-    for (i = 0; i < AI_ACTIONS; ++i) CHECK(outputs[i] > -1000.0f && outputs[i] < 1000.0f);
+    for (i = 0; i < AI_ACTIONS; ++i) CHECK(outputs[i] >= -1.0f && outputs[i] <= 1.0f);
     CHECK(saveLearning() && readNetwork(netPath) && nnHidden == 3 && nnWidth == 16);
     /* Una red maxima tiene 70 filas: cada entrada/oculta/salida aparece una
        vez, incluido el ultimo sesgo de salida en la tercera pagina. */
@@ -342,6 +415,7 @@ int main() {
     handleAIKey(256+71); CHECK(aiNumericPage == 0);
     handleAIKey('V'); CHECK(aiDashboard == 1);
     aiVisual = 0;
+    checkBoundedNetwork(); checkCurriculum();
     fprintf(report,"estados=%d acciones=%d bytes_q=%u valores_modificados=%d\n",
             AI_STATES,AI_ACTIONS,(unsigned int)sizeof(qValues),observed);
     fprintf(report,"failures=%d\n",failures); fclose(report);

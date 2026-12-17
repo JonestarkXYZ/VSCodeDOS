@@ -10,7 +10,9 @@ import numpy as np
 F = np.float32
 RAYS = np.array([[-.422618,.906308],[0,1],[.422618,.906308],[-.866025,.5],
                  [.866025,.5],[-.866025,-.5],[.866025,-.5],[0,-1]], dtype=F)
-SCENARIOS = ('normal','red','green','armored','reload','edge','dense','fast')
+SCENARIOS = ('normal','red','green','armored','reload','edge','dense','fast',
+             'empty','only_green','only_red','only_armored')
+EMPTY, ONLY_GREEN, ONLY_RED, ONLY_ARMORED = 8, 9, 10, 11
 
 
 def swept(a0, a1, b0, b1, radius):
@@ -51,6 +53,7 @@ class Batch:
         for name in ('ammo','lives','kills','score','dodges','shots','empty','last','ticks'):
             setattr(self,name,np.zeros(count,np.int32))
         self.scenario = np.zeros(count,np.int16)
+        self.episode_ticks = np.full(count,round(max_seconds*50),np.int32)
         self.reset(np.arange(count))
 
     def spawn(self, rows, cols, z):
@@ -65,14 +68,26 @@ class Batch:
         self.radius[rows,cols] = (7+integers(0,31)/10)*self.mesh_radius
         k = integers(0,5)
         self.kind[rows,cols] = np.where(k==0,1,np.where(k<=2,0,2))
+        # Las fases por tipo tambien restringen cada reaparicion posterior.
+        mode = self.scenario[rows]
+        for scenario, kind in ((ONLY_GREEN,1),(ONLY_RED,0),(ONLY_ARMORED,2)):
+            self.kind[rows[mode==scenario],cols[mode==scenario]] = kind
         self.active[rows,cols] = True
         for attr in ('passed','touched','threat'):
             getattr(self,attr)[rows,cols] = False
 
-    def reset(self, rows, scenarios=None):
-        """Ejercicios cambian estados iniciales; nunca regalan impactos ni puntos."""
+    def reset(self, rows, scenarios=None, episode_seconds=None):
+        """Los ejercicios historicos preparan estados; las fases 8..11 duran el episodio."""
         rows = np.asarray(rows,dtype=int)
         if not len(rows): return
+        scenarios = np.zeros(len(rows),int) if scenarios is None else np.asarray(scenarios,int)
+        seconds = self.max_seconds if episode_seconds is None else episode_seconds
+        if (scenarios.shape != (len(rows),) or (scenarios<0).any() or
+                (scenarios>=len(SCENARIOS)).any() or not np.isfinite(seconds) or
+                not 0<seconds<=self.max_seconds):
+            raise ValueError('Escenarios o limite temporal de episodio invalidos')
+        self.scenario[rows] = scenarios
+        self.episode_ticks[rows] = max(1,round(seconds*50))
         self.ship[rows] = (0,5,0)
         self.bactive[rows] = False
         self.ammo[rows] = 3
@@ -83,10 +98,12 @@ class Batch:
         self.respawn[rows] = 0
         rr = np.repeat(rows,10); cc = np.tile(np.arange(10),len(rows))
         self.spawn(rr,cc,F(210)+cc*F(65))
-        scenarios = np.zeros(len(rows),int) if scenarios is None else np.asarray(scenarios)
-        self.scenario[rows] = scenarios
         for row, scenario in zip(rows,scenarios):
             if scenario == 0: continue
+            if scenario == EMPTY:
+                self.active[row] = False
+                continue
+            if scenario in (ONLY_GREEN,ONLY_RED,ONLY_ARMORED): continue
             self.active[row] = False
             self.respawn[row] = 2 # Retorno progresivo a una partida completa.
             self.active[row,0] = True
@@ -143,7 +160,7 @@ class Batch:
                 data[:,22] = present
         data[np.arange(self.n),23+self.last//2] = 1
         data[:,28] = self.last%2
-        return data
+        return np.clip(data,-1,1)  # Toda senal neuronal queda dentro del contrato.
 
     def snapshot(self):
         """Incluye escenas y RNG, para reanudar tambien las partidas en curso."""
@@ -175,16 +192,17 @@ class Batch:
         reward = ((self.kills-old_kills)*F(1.0)+(self.dodges-old_dodges)*F(.03)
                   -(old_lives-self.lives)*F(1.5)-(self.lives==0)*F(1.5)
                   -(self.empty-old_empty)*F(.05)-(self.shots-old_shots)*F(.005)
-                  -(self.shots-old_shots)*(~aimed)*F(.03)+F(.002))
+                  -(self.shots-old_shots)*(~aimed)*F(.03)
+                  +np.where(self.scenario==EMPTY,F(0),F(.002)))
         # Evitar una preferencia arbitraria por izquierda/derecha; solo reversas.
         pm=previous//2; cm=actions//2
         reversal=((pm==1)&(cm==2))|((pm==2)&(cm==1))|((pm==3)&(cm==4))|((pm==4)&(cm==3))
         reward -= reversal*F(.005)
         self.last[:] = actions
-        return self.inputs(),reward.astype(F),(self.lives==0)|(self.ticks>=round(self.max_seconds*50))
+        return self.inputs(),reward.astype(F),(self.lives==0)|(self.ticks>=self.episode_ticks)
 
     def _tick(self, actions):
-        running = (self.lives>0)&(self.ticks<round(self.max_seconds*50))
+        running = (self.lives>0)&(self.ticks<self.episode_ticks)
         if not running.any(): return
         dt=F(.02); self.ticks += running; self.seconds += running*dt
         empty = (self.ammo==0)&running
@@ -207,7 +225,7 @@ class Batch:
         self.bullet[:,:,2]+=self.bactive*running[:,None]*F(9.6)
         self.bactive &= self.bullet[:,:,2]<=1050
         old_rock=self.rock.copy(); was_active=self.active.copy()
-        sleeping=(~was_active)&running[:,None]
+        sleeping=(~was_active)&running[:,None]&(self.scenario[:,None]!=EMPTY)
         self.respawn-=sleeping*dt
         rows,cols=np.nonzero(sleeping & (self.respawn<=0))
         new_z=(np.array([self.rngs[int(row)].integers(0,151) for row in rows])

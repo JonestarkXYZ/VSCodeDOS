@@ -1,15 +1,16 @@
-# Python: Windows=../../../environments/windows/venv/Scripts/python.exe | Linux=../../../environments/linux/venv/bin/python
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Regresion del juego real en un montaje DOS desechable, sin tocar puntajes."""
 import importlib.util
 import os
 from pathlib import Path
 import shutil
+import runpy
 import subprocess
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-WORKSPACE = ROOT.parents[1]
+WORKSPACE = Path(__file__).resolve().parents[1]
+ROOT = WORKSPACE/'projects/Arcade_IA'
 spec = importlib.util.spec_from_file_location('arcade_builder', WORKSPACE/'tools/build.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
@@ -29,29 +30,36 @@ class ArcadeTests(unittest.TestCase):
                 ('src/NAVPOL.H', 'NAVPOL.H'),
                 ('src/NAVNET.H', 'NAVNET.H'),
                 ('src/NAVFAST.H', 'NAVFAST.H'),
-                ('tests/fixtures/ARCTEST.CPP', 'ARCTEST.CPP'),
+                ('../../tests/fixtures/ARCTEST.CPP', 'ARCTEST.CPP'),
                 ('../../src/paint_polygons.c', 'PPOLY.C'),
                 ('../../src/paint_polygons.h', 'PPOLY.H'),
+                ('../../src/sb_dma.h', 'SBDMA.H'),
                 ('models/nave.obj', 'models/nave.obj'),
                 ('models/bala.obj', 'models/bala.obj'),
                 ('models/roca.obj', 'models/roca.obj'),
             ):
                 shutil.copy2(ROOT/source, root/target)
+            audio = runpy.run_path(str(WORKSPACE/'tools/audio_compile.py'))
+            audio['compile_bank'](ROOT/'audio/sounds.json', root/'TURBOC3/BUILD/AUDIO')
+            batch = ['config -set "cpu cycles=30000"',
+                     'config -set "sblaster sbtype=sb16"', 'config -set "sblaster sbbase=220"',
+                     'config -set "sblaster irq=7"', 'config -set "sblaster dma=1"',
+                     't:', 'cd BIN',
+                     'TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
+                     'cd ..', 'C:\\ARCTEST.EXE', 'exit']
+            (root/'RUNTEST.BAT').write_bytes(('\r\n'.join(batch)+'\r\n').encode('ascii'))
             command = [builder.find_dosbox(), '-machine', 'vgaonly']
             if os.name == 'nt':
                 command.append('-noconsole')
             for value in (
-                'config -set "cpu cycles=30000"',
                 f'mount a "{root}"', f'mount c "{root}"', f'mount t "{WORKSPACE / "TURBOC3"}"',
-                't:', 'cd BIN',
-                'TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT',
-                'cd ..', 'C:\\ARCTEST.EXE', 'exit',
+                'C:\\RUNTEST.BAT',
             ):
                 command.extend(['-c', value])
-            with (root/'logs/host.txt').open('wb') as output:
+            with (root/'logs/host.log').open('wb') as output:
                 subprocess.run(command, cwd=root/'logs', stdout=output, stderr=output, check=True, timeout=50)
-            log = (root/'logs/BUILD.TXT').read_text(encoding='cp437')
-            report = root/'logs/ARCTEST.TXT'
+            log = (root/'logs/BUILD.LOG').read_text(encoding='cp437')
+            report = root/'logs/ARCTEST.LOG'
             self.assertTrue(report.is_file(), log)
             result = report.read_text()
             self.assertNotIn('FAIL', result, result + '\n' + log)

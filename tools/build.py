@@ -25,6 +25,29 @@ def uses_polygons(source: Path) -> bool:
         source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE | re.IGNORECASE))
 
 
+def uses_sound(source: Path) -> bool:
+    """El driver es optativo; los programas existentes conservan su perfil de audio."""
+    return source.is_file() and bool(re.search(
+        r'^\s*#\s*include\s*[<"]SBDMA\.H[>"]',
+        source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE | re.IGNORECASE))
+
+
+def prepare_audio(source: Path, root: Path, build: Path) -> None:
+    """Prepara el header y, si se declara, compila el banco antes de abrir DOSBox."""
+    if not uses_sound(source):
+        return
+    shutil.copy2(root / "src/sb_dma.h", build / "SBDMA.H")
+    match = re.search(r'^\s*#\s*define\s+VSBOX_SOUND_BANK\s+"([^"\r\n]+)"',
+                      source.read_text(encoding="utf-8"), re.MULTILINE)
+    if match:
+        recipe = (source.parent / match[1]).resolve()
+        if not recipe.is_relative_to(root) or not recipe.is_file():
+            raise ValueError("VSBOX_SOUND_BANK debe apuntar a una receta existente dentro del proyecto.")
+        compiler = runpy.run_path(str(root / "tools/audio_compile.py"))
+        changed = compiler["compile_bank"](recipe, build / "AUDIO")
+        print(f"Audio: {len(changed)} WAV generados; los demas se reutilizan.", flush=True)
+
+
 def prepare_config(root: Path) -> Path:
     """Conserva la preferencia anterior al sacar la configuración del toolchain."""
     folder = root / "config"
@@ -78,6 +101,13 @@ def uses_training_lock(source: Path) -> bool:
         source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE))
 
 
+def uses_medium_model(source: Path) -> bool:
+    """Turbo C medium amplía el código sin cambiar el modelo near de los datos."""
+    return source.is_file() and bool(re.search(
+        r'^\s*#\s*define\s+VSBOX_MEDIUM_MODEL\s+1\b',
+        source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE))
+
+
 def dosbox_processes_active() -> bool:
     """Cualquier DOSBox impide recuperar: tambien puede ser un entrenador visual.
 
@@ -119,10 +149,10 @@ def recover_training_lock(root: Path | None = None) -> bool:
 
 
 def run_dosbox(command: list[str], *, wheel_keys: bool = False, live_training: bool = False) -> None:
-    """El cwd mantiene también los stdout.txt/stderr.txt internos de SDL en logs."""
+    """Captura streams en LOG; el cwd conserva tambien los TXT internos de SDL."""
     logs = PROJECT_ROOT / "logs"
     logs.mkdir(exist_ok=True)
-    with (logs / "stdout.txt").open("ab") as out, (logs / "stderr.txt").open("ab") as err:
+    with (logs / "stdout.log").open("ab") as out, (logs / "stderr.log").open("ab") as err:
         if live_training and os.name == "nt":
             adapter = runpy.run_path(str(ARCADE_ROOT / "tools/windows/live_arcade.py"))
             adapter["run_with_live"](command, root=ARCADE_ROOT,
@@ -168,6 +198,9 @@ def prepare_source(source: Path, root: Path = PROJECT_ROOT) -> Path:
             raise FileNotFoundError(f"Falta TURBOC3/{required}. Ejecuta setup_turboc3.py.")
     build = root / "TURBOC3" / "BUILD"
     build.mkdir(parents=True, exist_ok=True)
+    # Invalidar primero el resultado anterior, tambien si falla la receta de audio.
+    (build / "RESULT.DAT").unlink(missing_ok=True)
+    prepare_audio(source, root, build)
     (root / "logs").mkdir(exist_ok=True)
     # CRLF explícito para DOS incluso tras clonar el repositorio en Linux.
     batch = (root / "tools" / "RUN.BAT").read_text(encoding="ascii")
@@ -179,7 +212,6 @@ def prepare_source(source: Path, root: Path = PROJECT_ROOT) -> Path:
     if uses_polygons(source):
         for filename, alias in (("paint_polygons.c", "PPOLY.C"), ("paint_polygons.h", "PPOLY.H")):
             shutil.copy2(root / "src" / filename, build / alias)
-    (build / "RESULT.TXT").unlink(missing_ok=True)
     return staged
 
 
@@ -199,8 +231,13 @@ def build_command(executable: str, source: Path, staged: Path,
     commands = [f'config -set "cpu cycles={cycles}"',
                 f'mount c "{PROJECT_ROOT}"', f'mount d "{source.parent}"',
                 "c:", "cd TURBOC3\\BIN",
+                "set VSBOX_CFLAGS=" + ("-mm" if uses_medium_model(staged) else ""),
                 f"RUN.BAT TURBOC3\\BUILD ACTIVE {staged.suffix}" +
                 mode + module]
+    if uses_sound(staged) and not compile_only:
+        # Perfil privado de esta sesion: SB16, puerto 220h, IRQ7, DMA1 de 8 bits.
+        commands[1:1] = [f'config -set "sblaster {setting}"' for setting in
+                         ("sbtype=sb16", "sbbase=220", "irq=7", "dma=1")]
     # A: mantiene modelos y estado dentro del juego sin usar nombres DOS largos.
     if ARCADE_ROOT.is_dir():
         commands.insert(1, f'mount a "{ARCADE_ROOT}"')
@@ -220,7 +257,7 @@ def selector_command(executable: str, compile_selector: bool, countdown: int = 5
             "cd TURBOC3\\BIN",
             "TCC.EXE -IC:\\TURBOC3\\INCLUDE -LC:\\TURBOC3\\LIB "
             "-nC:\\TURBOC3\\BUILD C:\\projects\\FSSELECT\\FSSEL.C "
-            "> C:\\logs\\FSSEL.TXT"])
+            "> C:\\logs\\FSSEL.LOG"])
     else:
         commands.append(f"C:\\TURBOC3\\BUILD\\FSSEL.EXE {countdown}")
     for value in commands + ["exit"]:
@@ -243,7 +280,7 @@ def ensure_selector(executable: str) -> Path:
         print("DOSBox: preparando el ejecutable del selector de pantalla", flush=True)
         run_dosbox(selector_command(executable, True))
         if not selector.is_file():
-            raise RuntimeError("No se pudo compilar FSSEL. Revisa logs/FSSEL.TXT.")
+            raise RuntimeError("No se pudo compilar FSSEL. Revisa logs/FSSEL.LOG.")
     return selector
 
 
@@ -270,12 +307,14 @@ def main() -> int:
     screen.add_argument("--windowed", action="store_true", help="Ventana sin selector.")
     parser.add_argument("--compile-only", action="store_true", help="Compilar sin ejecutar.")
     parser.add_argument("--prepare-only", action="store_true", help="Preparar sin abrir DOSBox.")
-    parser.add_argument("--legacy", action="store_true", help="Usar el entrenador DOS historico de NAVIA.")
+    training = parser.add_mutually_exclusive_group()
+    training.add_argument("--native", action="store_true", help="Entrenar NAVIA con Python, sin interfaz DOS.")
+    training.add_argument("--legacy", action="store_true", help="Alias del modo visual DOS predeterminado de NAVIA.")
     args = parser.parse_args()
     try:
         source = (PROJECT_ROOT / args.source).resolve()
         if (source.is_relative_to(PROJECT_ROOT) and source.is_file() and source.suffix.lower() in ('.c','.cpp') and
-            not (args.legacy or args.compile_only or args.prepare_only) and
+            args.native and not (args.compile_only or args.prepare_only) and
             re.search(r'^\s*#\s*define\s+VSBOX_NATIVE_TRAINING\s+1\b',
                       source.read_text(encoding='utf-8'),re.MULTILINE)):
             # El entrenamiento nativo no necesita Turbo C, selector ni DOSBox.
@@ -314,8 +353,8 @@ def main() -> int:
             run_dosbox(command, wheel_keys=True)
         else:
             run_dosbox(command)
-        result = PROJECT_ROOT / "TURBOC3" / "BUILD" / "RESULT.TXT"
-        output = PROJECT_ROOT / "logs" / "OUTPUT.TXT"
+        result = PROJECT_ROOT / "TURBOC3" / "BUILD" / "RESULT.DAT"
+        output = PROJECT_ROOT / "logs" / "OUTPUT.LOG"
         print(f"Log: {output}")
         if not result.is_file() or result.read_text(encoding="ascii").strip() != "OK":
             if output.is_file():

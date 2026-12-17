@@ -4,14 +4,14 @@
       "id": "navia_nativo",
       "origen": "projects/Arcade_IA/tools/ai/train.py",
       "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
-      "regla": "Ctrl+Shift+B sobre NAVIA delega sin DOSBox ni selector. Un aprendiz con 16 entornos por defecto, escenarios controlados mezclados con partidas normales, 32 entradas continuas, Double DQN/Adam y replay persistente 32768. Guarda escenas, RNG, objetivo y optimizador. LAST y BEST separados; validacion normal emparejada, parada por falta de mejora, holdout reservado y despliegue condicionado. NAVNN03/version 5 conserva formatos anteriores; margen de accion exportado evita cambios por ventajas Q minimas. R recarga en ARCADE",
+      "regla": "Modo explicito --native en build.py o CLI Python, sin DOSBox ni selector; el CPP conserva BGI por defecto. Un aprendiz con 16 entornos, 32 entradas, Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo verdes, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN05/version 7, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native7 separa los datos antiguos; entrenamiento rechaza version 5. R conserva inferencia DOS y lectores 5/7",
       "salidas": [
-        "projects/Arcade_IA/logs/ai/native/LAST.npz",
-        "projects/Arcade_IA/logs/ai/native/BEST.npz",
-        "projects/Arcade_IA/logs/ai/native/METRICS.jsonl",
-        "projects/Arcade_IA/logs/ai/native/STATUS.json",
-        "projects/Arcade_IA/logs/ai/NAVIA5.Q",
-        "projects/Arcade_IA/logs/ai/NAVIA5.VAL",
+        "projects/Arcade_IA/logs/ai/native7/LAST.npz",
+        "projects/Arcade_IA/logs/ai/native7/BEST.npz",
+        "projects/Arcade_IA/logs/ai/native7/METRICS.jsonl",
+        "projects/Arcade_IA/logs/ai/native7/STATUS.json",
+        "projects/Arcade_IA/logs/ai/NAVIA7.Q",
+        "projects/Arcade_IA/logs/ai/NAVIA7.VAL",
         "projects/Arcade_IA/config/NAVIA.CFG"
       ],
       "evidencia": "train, evaluate, promote, Learner, Batch, loadFastModel y fastAction"
@@ -20,7 +20,7 @@
       "id": "navia_aprendizaje",
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
       "entrada": "Solo --legacy: raycasts, limites, acciones y recompensas del juego",
-      "regla": "Hasta 16 ventanas: aprendiz unico con transacciones y actores asincronos. Ocho rayos 360 grados incorporan radio de la nave; 16 entradas y 27648 estados distinguen tipos, bordes y 0/1/2+ balas. Red 1..3 capas x 4..16, Leaky ReLU, salidas iniciales cero, Double DQN, replay 128, lr .0005 y objetivo cada 1000 ajustes. NAVNN02/S*.Q conserva N*.Q y NAVIA02. -0.25 al agotar; coste de disparo sin objetivo y potencial de peligro. V datos/red/valores; Ctrl+V observador 2x; MAX panel 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
+      "regla": "Hasta 16 ventanas: aprendiz unico con transacciones y actores asincronos. Ocho rayos 360 grados incorporan radio de la nave; 16 entradas y 27648 estados distinguen tipos, bordes y 0/1/2+ balas. Red 1..3 capas x 4..16, softsign en todas las capas, parametros [-1,1], salidas iniciales cero, Double DQN transformado Qn=h(Q/8), replay 128, lr .0005 y objetivo cada 1000 ajustes. NAVNN04/version 6/B*.Q conserva S*.Q y NAVIA02; NET.CFG anade version y NAVCOOR4 distingue coordinador normalizado. -0.25 al agotar; coste de disparo sin objetivo y potencial de peligro. V datos/red/valores; Ctrl+V observador 2x; MAX panel 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
       "salidas": [
         "projects/Arcade_IA/logs/ai/NAVIA.Q",
         "projects/Arcade_IA/logs/ai/NAVIA.BAK",
@@ -28,12 +28,31 @@
         "projects/Arcade_IA/logs/ai/NAVIA.LCK",
         "projects/Arcade_IA/logs/ai/STOP.AI",
         "projects/Arcade_IA/logs/ai/NET.CFG",
-        "projects/Arcade_IA/logs/ai/S{hidden}{width:02d}.Q",
+        "projects/Arcade_IA/logs/ai/B{hidden}{width:02d}.Q",
         "projects/Arcade_IA/logs/ai/LIVE.REQ",
         "projects/Arcade_IA/logs/ai/LIVE0.BIN",
         "projects/Arcade_IA/logs/ai/LIVE1.BIN"
       ],
       "evidencia": "observeState, updateQ, runEpisode, saveLearning, loadLearning y acquireTraining"
+    },
+    {
+      "id": "rango_neuronal",
+      "origen": "projects/Arcade_IA/src/NAVNET.H",
+      "entrada": "Suma completa de pesos por activaciones mas sesgo",
+      "regla": "Softsign h(s)=s/(1+abs(s)) en cada capa; entradas, activaciones, pesos y sesgos [-1,1]. Retropropagacion usa (1-abs(a))^2. Qn=h(Q/8); objetivo h(r/8+gamma*h_inversa(Qn_siguiente)). DOS NAVNN04/version 6/B*.Q; Python NAVNN05/version 7/native7/NAVIA7.Q. Formatos antiguos se leen para evaluar sin reinterpretar ni sobrescribir pesos. Diez acciones discretas conservadas; coordenadas/metricas mantienen unidades",
+      "evidencia": "nnNormalize, nnRestore, nnDerivative, softsign, inverse_softsign, neuralTarget y pruebas de gradiente/rango"
+    },
+    {
+      "id": "navia_curriculum_visual",
+      "origen": "projects/Arcade_IA/src/NAVIA.CPP",
+      "entrada": "Modelo Q y contador learning.decisions",
+      "regla": "BGI predeterminado al ejecutar CPP; VSBOX_MEDIUM_MODEL activa -mm. Cuatro tandas de 4096 decisiones: vacio, verdes, rojos, indestructibles; despues mixto con semilla persistida. Vacio dura 2 s, sin spawns ni premios por esperar y disparos con coste. resetRock aplica el hook solo al incluir NAVIA. CUR guarda base y semilla con checksum; CUT temporal y CUB copia, sin cambiar formato Q. Actores siguen el contador publicado al refrescar; evaluar no activa curriculum",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/{modelo}.CUR",
+        "projects/Arcade_IA/logs/ai/{modelo}.CUT",
+        "projects/Arcade_IA/logs/ai/{modelo}.CUB"
+      ],
+      "evidencia": "loadCurriculum, saveCurriculum, curriculumPhase, aiCurriculumRock y checkCurriculum"
     },
     {
       "id": "arcade_partidas",
@@ -46,13 +65,20 @@
       "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"
     },
     {
+      "id": "arcade_musica",
+      "origen": "projects/Arcade_IA/src/ARCADE.CPP",
+      "entrada": "Estado MENU, PLAYING, PAUSED, ENTER_NAME o SAVED y tecla M",
+      "regla": "Precarga MENUMUS, GAMEMUS, SHOT, BOOM, NAV, CONFIRM y MOVE una vez. enterMenu y finishGame seleccionan MENUMUS; startGame selecciona GAMEMUS y pausa conserva esa pista. arcadeSelectMusic sustituye solo la voz 0 sin reiniciar DMA ni leer disco. M silencia todas las voces y al reactivar usa la pista del estado actual, incluso tras transiciones en silencio. NAV por cambio de opcion y CONFIRM por activacion; MOVE leve solo ante desplazamiento real y cada 250 ms. Interfaz y movimiento tienen prioridad 0, disparos 1 y explosiones 2. Solo al cerrar espera 160 ms para completar confirmacion EXIT",
+      "evidencia": "initArcadeAudio, arcadeSelectMusic, toggleArcadeAudio, enterMenu, startGame y finishGame"
+    },
+    {
       "id": "arcade_observador",
       "origen": "projects/Arcade_IA/tools/windows/live_arcade.py",
       "entrada": "LIVE.REQ escrito por Ctrl+V en NAVIA",
       "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos de 2114 bytes con checksum/serial conservan cuerpos, amenaza previa, suelo y marcadores. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
       "salidas": [
         "projects/Arcade_IA/logs/ai/WNN/LIVE.ON",
-        "projects/Arcade_IA/logs/ai/WNN/LIVEHOST.TXT"
+        "projects/Arcade_IA/logs/ai/WNN/LIVEHOST.LOG"
       ],
       "evidencia": "LiveArcadeBridge, serviceLiveView, writeLiveFrame, readLiveFrame y runLiveArcade"
     },
@@ -100,6 +126,18 @@
       "evidencia": "prepare_source y build_command"
     },
     {
+      "id": "audio_dma",
+      "origen": "tools/build.py",
+      "entrada": "include SBDMA.H y VSBOX_SOUND_BANK opcional",
+      "regla": "Prepara src/sb_dma.h como SBDMA.H; receta JSON relativa al fuente dentro del proyecto; tools/audio_compile.py genera PCM mono unsigned 8 bits a 22050 Hz con cache. Solo al ejecutar estos fuentes configura SB16 220h IRQ7 DMA1 en la sesion. Modo simple de un canal y watchdog de 5 s; SBDMA_MIXER activa cuatro voces (loop + tres efectos), DMA auto-init con dos mitades de 512 muestras, mezcla entera en IRQ y watchdog de 1 s. Cada WAV admite 65520 bytes; sb_mix_play prioriza efectos sin robar la musica. ARCADE normal lo precarga y M silencia; NAVIA_LEGACY/ARCADE_NO_AUDIO lo excluyen y --live no inicializa. No demuestra calidad audible ni FPS",
+      "salidas": [
+        "TURBOC3/BUILD/SBDMA.H",
+        "TURBOC3/BUILD/AUDIO/*.WAV",
+        "TURBOC3/BUILD/AUDIO/BANK.DAT"
+      ],
+      "evidencia": "uses_sound, prepare_audio, build_command, compile_bank y src/sb_dma.h"
+    },
+    {
       "id": "rueda_windows",
       "origen": "tools/build.py",
       "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
@@ -129,19 +167,19 @@
       "id": "compilacion_dos",
       "origen": "tools/RUN.BAT",
       "entrada": "Carpeta, nombre, extensión, CHECK/RUN opcional y modulo PPOLY.C optativo en parametro 5",
-      "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.TXT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
+      "regla": "Eliminar EXE/OBJ de trabajo; TCC debe terminar sin error y producir un EXE nuevo; copiarlo a logs/build/ACTIVE.EXE antes de escribir RESULT.DAT=OK; CHECK omite ejecucion; fallo de TCC conserva copia anterior",
       "salidas": [
         "TURBOC3/EXECUTE/ACTIVE.EXE",
-        "TURBOC3/BUILD/RESULT.TXT",
+        "TURBOC3/BUILD/RESULT.DAT",
         "logs/build/ACTIVE.EXE",
         "TURBOC3/BUILD/DOSDATE.EXE",
-        "logs/DATETIME.TXT",
-        "logs/OUTPUT.TXT",
-        "logs/LOG.TXT",
-        "logs/stdout.txt",
-        "logs/stderr.txt"
+        "logs/DATETIME.DAT",
+        "logs/OUTPUT.LOG",
+        "logs/LOG.LOG",
+        "logs/stdout.log",
+        "logs/stderr.log"
       ],
-      "evidencia": "RUN.BAT, DOSDATE.C y comprobación de RESULT.TXT en tools/build.py:main"
+      "evidencia": "RUN.BAT, DOSDATE.C y comprobación de RESULT.DAT en tools/build.py:main"
     },
     {
       "id": "toolchain_local",

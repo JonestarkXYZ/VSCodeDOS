@@ -84,7 +84,7 @@ static int parallelPublish(const char *path, const char *temporary, const void *
 
 static int parallelReadCoordinator(ParallelCoordinator *value) {
     if (!parallelRead(parallelCoordPath,value,sizeof(*value)) ||
-        memcmp(value->magic,"NAVCOOR3",8) || value->slot < 0 || value->slot > PAR_SLOTS ||
+        (memcmp(value->magic,"NAVCOOR3",8) && memcmp(value->magic,"NAVCOOR4",8)) || value->slot < 0 || value->slot > PAR_SLOTS ||
         value->neural < 0 || value->neural > 1 ||
         (value->neural && (value->hidden < 1 || value->hidden > 3 || value->width < 4 || value->width > 16))) return 0;
     return value->checksum == parallelStructChecksum(value,sizeof(*value));
@@ -102,7 +102,7 @@ static int parallelOwnerAlive(const ParallelCoordinator *value) {
 
 static int parallelPublishCoordinator() {
     ParallelCoordinator value;
-    memset(&value,0,sizeof(value)); memcpy(value.magic,"NAVCOOR3",8);
+    memset(&value,0,sizeof(value)); memcpy(value.magic,aiNeural && nnBounded ? "NAVCOOR4" : "NAVCOOR3",8);
     value.session = aiSessionToken; value.slot = aiSessionSlot; value.neural = aiNeural;
     value.hidden = nnHidden; value.width = nnWidth; value.stopping = parallelStopping;
     value.checksum = parallelStructChecksum(&value,sizeof(value));
@@ -114,7 +114,10 @@ static int parallelJoin() {
     char path[80];
     FILE *file;
     if (!aiSessionSlot || !parallelReadCoordinator(&value) || value.stopping || !parallelOwnerAlive(&value)) return 0;
+    /* No conectar la nueva red a un aprendiz con activacion lineal antigua. */
+    if (value.neural && memcmp(value.magic,"NAVCOOR4",8)) return 0;
     aiActor = 1; aiNeural = value.neural;
+    nnBounded = !memcmp(value.magic,"NAVCOOR4",8);
     if (aiNeural) networkShape(value.hidden,value.width);
     parallelPath(path,aiSessionSlot,"ACTOR.ON"); file = fopen(path,"w");
     if (!file) { aiActor = 0; return 0; }

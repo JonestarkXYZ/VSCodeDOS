@@ -1,7 +1,7 @@
 #ifndef NAVNET_H
 #define NAVNET_H
 
-/* Red Q compacta: buffers fijos, Leaky ReLU y salida lineal.
+/* Red Q compacta: softsign [-1,1]; lectura compatible del formato lineal antiguo.
    Incluir tras LearningHeader, aiRandom y hashBytes. No depende de BGI. */
 #define NN_INPUTS 16
 #define NN_MAX_HIDDEN 3
@@ -11,6 +11,8 @@
 static const float nnRate = 0.0005f, nnLeak = 0.01f;
 struct NeuralHeader { LearningHeader progress; unsigned int hidden, width, parameters; };
 static int nnHidden = 2, nnWidth = 12, nnSizes[NN_MAX_LAYERS], nnOffsets[NN_MAX_LAYERS];
+static int nnBounded = 1;
+#define NN_VALUE_SCALE 8.0f
 static unsigned int nnParameters;
 /* Fuera de DGROUP para dejar heap cercano disponible al controlador BGI. */
 static float far nnWeights[NN_MAX_PARAMS], nnTarget[NN_MAX_PARAMS];
@@ -22,6 +24,16 @@ static unsigned long nnUpdates;
 static char netPath[64], netBackup[64], netTemp[64], netBad[64], netLog[64];
 static const char netSelection[] = "A:\\logs\\ai\\NET.CFG";
 
+/* Normalizar despues de sumar todos los terminos evita depender de su orden. */
+static float nnNormalize(float value) { return value/(1.0f+(float)fabs(value)); }
+static float nnRestore(float value) {
+    return value/clamp(1.0f-(float)fabs(value),0.000001f,1.0f);
+}
+static float nnDerivative(float activation) {
+    float value = 1.0f-(float)fabs(activation);
+    return value*value;
+}
+
 static int networkShape(int hidden, int width) {
     int l;
     if (hidden < 1 || hidden > NN_MAX_HIDDEN || width < 4 || width > NN_MAX_WIDTH) return 0;
@@ -32,15 +44,15 @@ static int networkShape(int hidden, int width) {
         nnOffsets[l] = nnParameters;
         nnParameters += (nnSizes[l-1]+1)*nnSizes[l];
     }
-    sprintf(netPath,"A:\\logs\\ai\\S%d%02d.Q",hidden,width);
-    sprintf(netBackup,"A:\\logs\\ai\\S%d%02d.BAK",hidden,width);
-    sprintf(netTemp,"A:\\logs\\ai\\S%d%02d.TMP",hidden,width);
-    sprintf(netBad,"A:\\logs\\ai\\S%d%02d.BAD",hidden,width);
-    sprintf(netLog,"A:\\logs\\ai\\S%d%02d.LOG",hidden,width);
+    sprintf(netPath,"A:\\logs\\ai\\%c%d%02d.Q",nnBounded ? 'B' : 'S',hidden,width);
+    sprintf(netBackup,"A:\\logs\\ai\\%c%d%02d.BAK",nnBounded ? 'B' : 'S',hidden,width);
+    sprintf(netTemp,"A:\\logs\\ai\\%c%d%02d.TMP",nnBounded ? 'B' : 'S',hidden,width);
+    sprintf(netBad,"A:\\logs\\ai\\%c%d%02d.BAD",nnBounded ? 'B' : 'S',hidden,width);
+    sprintf(netLog,"A:\\logs\\ai\\%c%d%02d.LOG",nnBounded ? 'B' : 'S',hidden,width);
     return nnParameters <= NN_MAX_PARAMS;
 }
 
-/* Version 4: ocho rayos de colision en 360 grados, tipos, bordes y municion.
+/* Versiones 4/6: ocho rayos de colision en 360 grados, tipos, bordes y municion.
    El estado completo viaja tambien en las experiencias de actores remotos. */
 static void networkInputs(int observation, float *input) {
     int i, ammo, zEdge, xEdge, center, mask;
@@ -66,7 +78,8 @@ static void networkForward(const float far *weights, int observation,
             base = nnOffsets[l]+n*(nnSizes[l-1]+1);
             sum = weights[base+nnSizes[l-1]];
             for (i = 0; i < nnSizes[l-1]; ++i) sum += weights[base+i]*activation[l-1][i];
-            activation[l][n] = l <= nnHidden && sum < 0.0f ? nnLeak*sum : sum;
+            activation[l][n] = nnBounded ? nnNormalize(sum) :
+                (l <= nnHidden && sum < 0.0f ? nnLeak*sum : sum);
         }
     }
 }
@@ -74,8 +87,8 @@ static void networkForward(const float far *weights, int observation,
 static void newNetworkLearning(int hidden, int width) {
     int l, n, i, base;
     float scale;
-    networkShape(hidden,width); memset(&learning,0,sizeof(learning));
-    strcpy(learning.magic,"NAVNN02"); learning.version = 4UL;
+    nnBounded = 1; networkShape(hidden,width); memset(&learning,0,sizeof(learning));
+    strcpy(learning.magic,"NAVNN04"); learning.version = 6UL;
     learning.states = AI_NEURAL_STATES; learning.actions = AI_ACTIONS;
     learning.rng = aiRng; aiNeural = 1; nnUpdates = 0UL;
     for (l = 1; l <= hidden+1; ++l) {
@@ -86,6 +99,8 @@ static void newNetworkLearning(int hidden, int width) {
                 nnWeights[base+i] = l <= hidden ?
                     ((float)((aiRandom()>>8)%20001UL)/10000.0f-1.0f)*scale : 0.0f;
             nnWeights[base+nnSizes[l-1]] = l <= hidden ? 0.01f : 0.0f;
+            for (i = 0; i <= nnSizes[l-1]; ++i)
+                nnWeights[base+i] = clamp(nnWeights[base+i],-1.0f,1.0f);
         }
     }
     _fmemcpy(nnTarget,nnWeights,nnParameters*sizeof(float));
@@ -100,20 +115,23 @@ static void networkFit(int observation, int action, float target) {
     networkForward(nnWeights,observation,nnActivation);
     memset(nnDelta,0,sizeof(nnDelta)); nnLastMaxChange = 0.0f;
     nnDelta[last][action] = clamp(nnActivation[last][action]-target,-1.0f,1.0f);
+    if (nnBounded) nnDelta[last][action] *= nnDerivative(nnActivation[last][action]);
     for (l = last-1; l >= 1; --l) {
         for (n = 0; n < nnSizes[l]; ++n) {
             sum = 0.0f;
             for (k = 0; k < nnSizes[l+1]; ++k)
                 sum += nnWeights[nnOffsets[l+1]+k*(nnSizes[l]+1)+n]*nnDelta[l+1][k];
-            nnDelta[l][n] = clamp(sum,-1.0f,1.0f)*(nnActivation[l][n] > 0.0f ? 1.0f : nnLeak);
+            nnDelta[l][n] = clamp(sum,-1.0f,1.0f)*(nnBounded ? nnDerivative(nnActivation[l][n]) :
+                (nnActivation[l][n] > 0.0f ? 1.0f : nnLeak));
         }
     }
     for (l = 1; l <= last; ++l) for (n = 0; n < nnSizes[l]; ++n) {
         base = nnOffsets[l]+n*(nnSizes[l-1]+1);
         for (i = 0; i <= nnSizes[l-1]; ++i) {
             gradient = nnDelta[l][n]*(i == nnSizes[l-1] ? 1.0f : nnActivation[l-1][i]);
-            change = nnRate*clamp(gradient,-5.0f,5.0f);
-            before = nnWeights[base+i]; nnWeights[base+i] = clamp(before-change,-8.0f,8.0f);
+            change = nnRate*clamp(gradient,nnBounded ? -1.0f : -5.0f,nnBounded ? 1.0f : 5.0f);
+            before = nnWeights[base+i];
+            nnWeights[base+i] = clamp(before-change,nnBounded ? -1.0f : -8.0f,nnBounded ? 1.0f : 8.0f);
             change = before-nnWeights[base+i];
             if (fabs(change) > nnLastMaxChange) nnLastMaxChange = (float)fabs(change);
         }
@@ -136,6 +154,9 @@ static int writeNetwork(FILE *file) {
     NeuralHeader header;
     unsigned int i;
     float value;
+    /* Validar antes de escribir: un parametro corrupto no sustituye al modelo. */
+    for (i = 0; i < nnParameters; ++i)
+        if (!(nnWeights[i] >= (nnBounded ? -1.0f : -8.0f) && nnWeights[i] <= (nnBounded ? 1.0f : 8.0f))) return 0;
     learning.rng = aiRng;
     header.progress = learning; header.hidden = nnHidden; header.width = nnWidth;
     header.parameters = nnParameters;
@@ -154,11 +175,13 @@ static int readNetwork(const char *path) {
     float value;
     if (!file) return 0;
     ok = fread(&header,sizeof(header),1,file) == 1;
-    if (!ok || memcmp(header.progress.magic,"NAVNN02",8) || header.progress.version != 4UL ||
+    if (!ok || !((!memcmp(header.progress.magic,"NAVNN02",8) && header.progress.version == 4UL) ||
+                  (!memcmp(header.progress.magic,"NAVNN04",8) && header.progress.version == 6UL)) ||
         header.progress.states != AI_NEURAL_STATES || header.progress.actions != AI_ACTIONS ||
         header.hidden < 1 || header.hidden > NN_MAX_HIDDEN || header.width < 4 || header.width > NN_MAX_WIDTH) {
         fclose(file); return 0;
     }
+    nnBounded = header.progress.version == 6UL;
     networkShape(header.hidden,header.width);
     if (header.parameters != nnParameters) { fclose(file); return 0; }
     for (i = 0; i < nnParameters; ++i) {
@@ -168,7 +191,8 @@ static int readNetwork(const char *path) {
     ok = ok && fgetc(file) == EOF && !ferror(file);
     if (fclose(file) != 0) ok = 0;
     if (!ok || header.progress.checksum != networkChecksum(header)) return 0;
-    for (i = 0; i < nnParameters; ++i) if (!(nnWeights[i] >= -8.0f && nnWeights[i] <= 8.0f)) return 0;
+    for (i = 0; i < nnParameters; ++i)
+        if (!(nnWeights[i] >= (nnBounded ? -1.0f : -8.0f) && nnWeights[i] <= (nnBounded ? 1.0f : 8.0f))) return 0;
     learning = header.progress; aiRng = learning.rng; aiNeural = 1; nnUpdates = 0UL;
     _fmemcpy(nnTarget,nnWeights,nnParameters*sizeof(float));
     _fmemcpy(nnPrevious,nnWeights,nnParameters*sizeof(float)); return 1;
@@ -176,12 +200,13 @@ static int readNetwork(const char *path) {
 
 static int readNetworkSelection(int *hidden, int *width) {
     FILE *file = fopen(netSelection,"r");
-    unsigned int h, w;
+    unsigned int h, w, version = 4;
     int ok;
     if (!file) return 0;
-    ok = fscanf(file,"%u %u",&h,&w) == 2;
+    ok = fscanf(file,"%u %u %u",&h,&w,&version) >= 2;
     fclose(file);
-    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH) return 0;
+    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH || (version != 4 && version != 6)) return 0;
+    nnBounded = version == 6;
     *hidden = h; *width = w; return 1;
 }
 
@@ -189,7 +214,7 @@ static int writeNetworkSelection() {
     FILE *file = fopen(netSelection,"w");
     int ok;
     if (!file) return 0;
-    ok = fprintf(file,"%d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0) > 0;
+    ok = fprintf(file,"%d %d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0,nnBounded ? 6 : 4) > 0;
     if (fclose(file) != 0) ok = 0;
     return ok;
 }

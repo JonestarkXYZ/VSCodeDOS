@@ -1,13 +1,18 @@
 #include "PPOLY.H"
 /* El lanzador Windows recupera bloqueos antiguos antes de abrir DOSBox. */
 #define VSBOX_TRAINING_LOCK 1
-/* Ctrl+Shift+B usa el entrenador numerico; --legacy conserva este ejecutable. */
+/* El CPP abre la interfaz DOS; --native elige expresamente Python sin BGI. */
 #define VSBOX_NATIVE_TRAINING 1
+/* Codigo far y datos near: los paneles y el curriculum superan 64 KiB de codigo. */
+#define VSBOX_MEDIUM_MODEL 1
 /* El runtime DOS historico no incorpora la segunda red: evita superar 64 KiB. */
 #define NAVIA_LEGACY 1
 /* Misma fisica y modelos; estas reglas solo afectan a este ejecutable. */
 #define ARCADE_START_LIVES 1
 #define ARCADE_ROCKS_PER_AWARD 10
+/* Aplicar las tandas tambien a las reapariciones, sin cambiar el juego normal. */
+static void aiCurriculumRock(int id);
+#define ARCADE_ROCK_SPAWNED(id) aiCurriculumRock(id)
 #define main arcadeHumanEntry
 #include "ARCADE.CPP"
 #undef main
@@ -52,6 +57,27 @@ static unsigned long aiSessionToken;
 static char aiSessionDir[64] = "A:\\logs\\ai";
 static int aiLiveWanted, aiLiveActive, aiLiveSavedSpeed, aiCollectTrace = 1;
 static unsigned long aiLiveRequestedAt, aiLivePollAt, aiLiveFrameAt;
+/* Progreso relativo al modelo cargado: conserva pesos antiguos y formato Q. */
+#define AI_CURRICULUM_STEPS 4096UL
+struct CurriculumHeader { char magic[8]; unsigned long base, seed, checksum; };
+static CurriculumHeader aiCurriculum;
+static int aiCurriculumEnabled, aiCurriculumActive, aiCurriculumStage;
+static char aiCurriculumPath[64], aiCurriculumTemp[64], aiCurriculumBackup[64];
+static const char *aiCurriculumNames[] = {"VACIO","VERDES","ROJOS","INDESTRUCTIBLES","MIXTO"};
+
+static int curriculumPhase() {
+    if (learning.decisions < aiCurriculum.base) return 0; /* Copia anterior durante una rotacion. */
+    unsigned long phase = (learning.decisions-aiCurriculum.base)/AI_CURRICULUM_STEPS;
+    return phase < 4UL ? (int)phase : 4;
+}
+
+static void aiCurriculumRock(int id) {
+    Body *rock = &bodies[id];
+    if (!aiCurriculumActive || aiCurriculumStage == 4) return;
+    if (!aiCurriculumStage) { rock->active = 0; rock->respawn = 9999.0f; }
+    else rock->rockKind = aiCurriculumStage == 1 ? ROCK_GREEN :
+        (aiCurriculumStage == 2 ? ROCK_RED : ROCK_ARMORED);
+}
 #define AI_NUMERIC_ROWS 24
 struct NumericNeuron { int layer, index; float value, bias; };
 
@@ -182,6 +208,7 @@ static float neuralTarget(float reward, int next, int terminal) {
     for (i = 1; i < AI_ACTIONS; ++i)
         if (nnScratch[nnHidden+1][i] > nnScratch[nnHidden+1][action]) action = i;
     networkForward(nnTarget,next,nnScratch); best = nnScratch[nnHidden+1][action]; neuralBootstrap = best;
+    if (nnBounded) return nnNormalize(reward/NN_VALUE_SCALE+(terminal ? 0.0f : aiGamma*nnRestore(best)));
     return clamp(reward+(terminal ? 0.0f : aiGamma*best),-20.0f,20.0f);
 }
 
@@ -242,7 +269,8 @@ static void updateQ(int observation, int action, float reward, int next, int ter
     }
     if (aiCollectTrace) {
         aiTrace.valid = 1; aiTrace.observation = observation; aiTrace.next = next;
-        aiTrace.action = action; aiTrace.terminal = terminal; aiTrace.reward = reward;
+        aiTrace.action = action; aiTrace.terminal = terminal;
+        aiTrace.reward = aiNeural && nnBounded ? nnNormalize(reward/NN_VALUE_SCALE) : reward;
         policyValues(observation,values); aiTrace.before = values[action];
         aiTrace.bestNext = best; aiTrace.target = target;
     }
@@ -306,6 +334,54 @@ static int trainingRename(const char *source, const char *destination) {
     return -1;
 }
 
+/* Un fichero lateral evita reinterpretar pesos o cambiar los protocolos Q.
+   El contador del modelo es la fuente de progreso; no se guarda por separado. */
+static int loadCurriculum(int loaded) {
+    FILE *file;
+    char *extension;
+    int ok;
+    strcpy(aiCurriculumPath,modelPath());
+    extension = strrchr(aiCurriculumPath,'.');
+    if (!extension) return 0;
+    strcpy(extension,".CUR");
+    strcpy(aiCurriculumTemp,aiCurriculumPath); strcpy(strrchr(aiCurriculumTemp,'.'),".CUT");
+    strcpy(aiCurriculumBackup,aiCurriculumPath); strcpy(strrchr(aiCurriculumBackup,'.'),".CUB");
+    memset(&aiCurriculum,0,sizeof(aiCurriculum)); memcpy(aiCurriculum.magic,"NCUR0001",8);
+    aiCurriculum.base = learning.decisions;
+    if (loaded && (fileExists(aiCurriculumPath) || fileExists(aiCurriculumBackup))) {
+        file = fopen(fileExists(aiCurriculumPath) ? aiCurriculumPath : aiCurriculumBackup,"rb");
+        if (!file) return 0;
+        ok = fread(&aiCurriculum,sizeof(aiCurriculum),1,file) == 1;
+        ok = ok && fgetc(file) == EOF && !ferror(file); fclose(file);
+        if (!ok || memcmp(aiCurriculum.magic,"NCUR0001",8) || aiCurriculum.checksum !=
+            hashBytes(2166136261UL,&aiCurriculum,sizeof(aiCurriculum)-sizeof(unsigned long))) return 0;
+        /* Recuperar una copia antigua del modelo puede retroceder el contador. */
+        if (aiCurriculum.base > learning.decisions) {
+            aiCurriculum.base = learning.decisions; aiCurriculum.seed = 0UL;
+        }
+    }
+    aiCurriculumEnabled = 1; return 1;
+}
+
+static int saveCurriculum() {
+    FILE *file;
+    int ok, previous;
+    if (!aiCurriculumEnabled) return 1;
+    aiCurriculum.checksum = hashBytes(2166136261UL,&aiCurriculum,sizeof(aiCurriculum)-sizeof(unsigned long));
+    file = fopen(aiCurriculumTemp,"wb"); if (!file) return 0;
+    ok = fwrite(&aiCurriculum,sizeof(aiCurriculum),1,file) == 1;
+    if (fclose(file) != 0) ok = 0;
+    if (!ok) return 0;
+    previous = fileExists(aiCurriculumPath);
+    if (previous) {
+        if (fileExists(aiCurriculumBackup) && trainingRemove(aiCurriculumBackup) != 0) return 0;
+        if (trainingRename(aiCurriculumPath,aiCurriculumBackup) != 0) return 0;
+    }
+    if (trainingRename(aiCurriculumTemp,aiCurriculumPath) == 0) return 1;
+    if (previous) trainingRename(aiCurriculumBackup,aiCurriculumPath);
+    return 0;
+}
+
 static int saveLearning() {
     FILE *file;
     int ok, hadPrimary, i;
@@ -328,7 +404,7 @@ static int saveLearning() {
     }
     if (trainingRename(modelTemp(),modelPath()) == 0) {
         for (i = 0; i < 100; ++i) {
-            if (writeNetworkSelection()) return 1;
+            if (writeNetworkSelection()) return saveCurriculum();
             delay(10);
         }
         return 0;
@@ -417,7 +493,7 @@ static void drawAISetup() {
         sprintf(text,"%s%s",i == 0 ? aiCountText : (i == 1 ? aiHiddenText : aiWidthText),aiSetupField == i ? "_" : "");
         outtextxy(418,131+i*33,text);
     }
-    centered(230,aiNeural ? "16 entradas / 8 rayos -> ocultas -> 10 salidas" : "Tabla anterior: 504 estados y 10 acciones",LIGHTGRAY,1);
+    centered(230,aiNeural ? "16 entradas -> ocultas -> 10 salidas / [-1,+1]" : "Tabla anterior: 504 estados y 10 acciones",LIGHTGRAY,1);
     centered(250,"ARRIBA/ABAJO o TAB: campo / Digitos: editar",LIGHTGRAY,1);
     centered(269,"ENTER: ENTRENAR   ESC: CANCELAR",WHITE,1);
     if (aiSetupNotice[0]) centered(293,aiSetupNotice,LIGHTRED,1);
@@ -488,6 +564,10 @@ static void drawAIDashboard() {
     else sprintf(text,"LOTE %lu/CONTINUO | EP %lu | %s %lu",
         aiBatchDone+1UL,displayEpisode,aiActor ? "EXPERIENCIAS" : "DECISIONES",aiActor ? parallelProduced : learning.decisions);
     setcolor(WHITE); outtextxy(8,21,text);
+    if (aiCurriculumEnabled) {
+        sprintf(text,"TANDA %d/5: %s",aiCurriculumStage+1,aiCurriculumNames[aiCurriculumStage]);
+        setcolor(LIGHTGREEN); outtextxy(8,31,text);
+    }
     panel(5,40,199,231); panel(206,40,427,231); panel(434,40,634,279);
     setcolor(LIGHTCYAN); outtextxy(12,49,"ENTRADAS AL DECIDIR");
     for (i = 0; i < 3; ++i) {
@@ -708,12 +788,23 @@ static void drawAIFrame() {
 static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int seed) {
     EpisodeResult result;
     int observation, next, action, steps = 0, i, dead, terminal, firstStep, speed, stepping, aimed;
+    int stepLimit = AI_EPISODE_STEPS;
     long oldKills, oldScore, oldDodges;
     unsigned long oldShots, oldDepletions, decisionStart, budget, elapsed;
     float reward, values[AI_ACTIONS];
+    aiCurriculumActive = training && aiCurriculumEnabled;
+    aiCurriculumStage = aiCurriculumActive ? curriculumPhase() : 4;
+    if (aiCurriculumActive && !aiCurriculumStage) stepLimit = 100; /* 2 s: tres balas, sin recarga. */
+    if (aiCurriculumActive && aiCurriculumStage == 4 && !aiCurriculum.seed) {
+        aiCurriculum.seed = (unsigned long)time(NULL)^aiRng^gameMillis();
+        if (!aiCurriculum.seed) aiCurriculum.seed = 1UL;
+        aiRng ^= aiCurriculum.seed; seed = (unsigned int)(aiRandom() >> 8);
+    }
     memset(&result,0,sizeof(result)); srand(seed); startGame(); episodeReward = 0.0f;
-    while (state == PLAYING && steps < AI_EPISODE_STEPS && !aiStop) {
+    while (state == PLAYING && steps < stepLimit && !aiStop) {
         pollAIKeys(); parallelTick();
+        /* Cambiar de escena al avanzar la tanda, sin inventar una muerte. */
+        if (aiCurriculumActive && curriculumPhase() != aiCurriculumStage) break;
         while (aiPaused && !aiSingleStep && !aiStop) {
             serviceLiveView(); parallelTick();
             if (aiVisual && gameMillis()-aiLastFrame >= aiFrameInterval()) {
@@ -734,7 +825,7 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
         aiAction = action; captureDecision(observation,action); applyAction(action);
         oldKills = kills; oldScore = score; oldShots = shotsFired; oldDodges = dodges;
         oldDepletions = ammoDepletions;
-        for (i = 0; i < AI_STEPS && state == PLAYING && steps < AI_EPISODE_STEPS; ++i) {
+        for (i = 0; i < AI_STEPS && state == PLAYING && steps < stepLimit; ++i) {
             updateGame(0.02f); ++steps;
             serviceLiveView();
             if (aiLiveActive && !stepping && speed > 0 && speed <= 2 && i%2 == 1 && i < AI_STEPS-1) {
@@ -742,8 +833,10 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
                 while (gameMillis()-decisionStart < budget) delay(1);
             }
         }
-        dead = lives == 0; terminal = dead || steps >= AI_EPISODE_STEPS;
+        dead = lives == 0; terminal = dead || steps >= stepLimit;
         reward = transitionReward(oldKills,oldScore,oldShots,oldDodges,oldDepletions,dead);
+        if (aiCurriculumActive && !aiCurriculumStage && !aiNeural)
+            reward += (shotsFired-oldShots)*rewardWaste; /* Disparar al vacio nunca suma. */
         next = observeState();
         if (aiNeural) {
             reward += (terminal ? 0.0f : aiGamma*dangerPotential(next))-dangerPotential(observation);
@@ -757,12 +850,15 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
         } else {
             /* Observar muestra valores reales, sin modificar la tabla. */
             aiTrace.valid = 1; aiTrace.next = next; aiTrace.terminal = terminal;
-            aiTrace.reward = reward; policyValues(next,values); aiTrace.bestNext = values[0];
+            aiTrace.reward = aiNeural && nnBounded ? nnNormalize(reward/NN_VALUE_SCALE) : reward;
+            policyValues(next,values); aiTrace.bestNext = values[0];
             for (i = 0; i < AI_ACTIONS; ++i) {
                 if (values[i] > aiTrace.bestNext) aiTrace.bestNext = values[i];
             }
             policyValues(observation,aiTrace.values); aiTrace.before = aiTrace.after = aiTrace.values[action];
-            aiTrace.target = reward+(terminal ? 0.0f : aiGamma*aiTrace.bestNext);
+            aiTrace.target = aiNeural && nnBounded ?
+                nnNormalize(reward/NN_VALUE_SCALE+(terminal ? 0.0f : aiGamma*nnRestore(aiTrace.bestNext))) :
+                reward+(terminal ? 0.0f : aiGamma*aiTrace.bestNext);
         }
         /* Las trazas del panel se muestrean: MAX 2 Hz, otros niveles 10 Hz.
            Cada decision sigue ajustando el modelo aunque no se dibuje. */
@@ -782,6 +878,7 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
     result.avoided = dodges;
     result.reward = episodeReward; result.seconds = playSeconds;
     result.dead = lives == 0; result.interrupted = aiStop;
+    aiCurriculumActive = 0;
     return result;
 }
 
@@ -821,6 +918,7 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     EpisodeResult result;
     if (argc >= 2 && !strcmp(argv[1],"--live")) return arcadeHumanEntry(argc,argv);
     aiStop = aiPaused = aiFast = aiSingleStep = 0; aiLearning = 1;
+    aiCurriculumEnabled = aiCurriculumActive = 0; aiCurriculumStage = 4;
     aiDashboard = interactive; aiBatchDone = aiLastFrame = 0UL;
     aiSpeedIndex = AI_SPEED_MAX; aiSavedSpeed = 0; aiFast = 1; aiActualSpeed = 0.0f;
     aiLiveWanted = aiLiveActive = 0; aiCollectTrace = 1;
@@ -861,6 +959,8 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     } else if (argc != 1) {
         printf("NAVIA [--train N | --train-ui N | --eval N | --random N | --watch]\n"); return 1;
     }
+    /* Entrenar usa la version acotada; evaluar conserva la seleccion antigua. */
+    if (!evaluation) { nnBounded = 1; networkShape(nnHidden,nnWidth); }
     if (interactive) {
         graphicsReady = openAIGraphics();
         if (!graphicsReady) { printf("No se pudo iniciar BGI.\n"); return 1; }
@@ -895,6 +995,10 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     }
     if (evaluation && !loaded) {
         strcpy(uiMessage,"Falta el modelo seleccionado. Entrena NAVIA antes de evaluar.");
+        error = 1; goto cleanup;
+    }
+    if (!evaluation && !loadCurriculum(loaded)) {
+        strcpy(uiMessage,"Estado del curriculum invalido. Se conservan modelos y datos.");
         error = 1; goto cleanup;
     }
     if (!initializeWorld()) { sprintf(uiMessage,"NAVIA: %.70s",loadError); error = 1; goto cleanup; }

@@ -54,7 +54,7 @@ int main(void)
     char *args[] = {"FSSEL", "5"};
     int result = selector_main(2, args);
 
-    file = fopen("C:\\logs\\SELTEST.TXT", "w");
+    file = fopen("C:\\logs\\SELTEST.LOG", "w");
     if (file == NULL) {
         return 1;
     }

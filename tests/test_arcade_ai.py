@@ -1,4 +1,4 @@
-# Python: Windows=../../../environments/windows/venv/Scripts/python.exe | Linux=../../../environments/linux/venv/bin/python
+# Python: Windows=../environments/windows/venv/Scripts/python.exe | Linux=../environments/linux/venv/bin/python
 """Prueba real de NAVIA en un montaje temporal con checkpoint propio."""
 import importlib.util
 import os
@@ -10,8 +10,8 @@ import unittest
 import runpy
 from unittest import mock
 
-ROOT = Path(__file__).resolve().parents[1]
-WORKSPACE = ROOT.parents[1]
+WORKSPACE = Path(__file__).resolve().parents[1]
+ROOT = WORKSPACE/'projects/Arcade_IA'
 spec = importlib.util.spec_from_file_location('ai_builder', WORKSPACE/'tools/build.py')
 builder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(builder)
@@ -68,7 +68,7 @@ class ArcadeAITests(unittest.TestCase):
                 with live['LiveArcadeBridge'](root,'dosbox',executable) as bridge:
                     (folder/'LIVE.REQ').write_text('open\n'); bridge.tick()
                     self.assertFalse((folder/'LIVE.ON').exists())
-                    self.assertIn('fallo simulado',(folder/'LIVEHOST.TXT').read_text())
+                    self.assertIn('fallo simulado',(folder/'LIVEHOST.LOG').read_text())
 
     def test_stale_lock_recovery_preserves_active_or_changed_lock(self):
         with tempfile.TemporaryDirectory(prefix='vsbox-ai-lock-') as temporary:
@@ -118,7 +118,7 @@ class ArcadeAITests(unittest.TestCase):
                 ('src/NAVNET.H','NAVNET.H'),
                 ('src/NAVFAST.H','NAVFAST.H'),
                 ('src/NAVPAR.H','NAVPAR.H'),
-                ('tests/fixtures/AITEST.CPP','AITEST.CPP'),('../../src/paint_polygons.c','PPOLY.C'),
+                ('../../tests/fixtures/AITEST.CPP','AITEST.CPP'),('../../src/paint_polygons.c','PPOLY.C'),
                 ('../../src/paint_polygons.h','PPOLY.H'),('models/nave.obj','models/nave.obj'),
                 ('models/bala.obj','models/bala.obj'),('models/roca.obj','models/roca.obj'),
             ):
@@ -131,14 +131,14 @@ class ArcadeAITests(unittest.TestCase):
                 f'mount t "{WORKSPACE / "TURBOC3"}"','t:','cd BIN',
                 # El arnes anade muchas comprobaciones al EXE; codigo far permite
                 # enlazar bibliotecas fuera de sus 64 KiB, con datos near iguales.
-                'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.TXT',
+                'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                 'cd ..','C:\\AITEST.EXE','exit',
             ):
                 command.extend(['-c',value])
-            with (root/'logs/host.txt').open('wb') as output:
+            with (root/'logs/host.log').open('wb') as output:
                 subprocess.run(command,cwd=root/'logs',stdout=output,stderr=output,check=True,timeout=50)
-            build = (root/'logs/BUILD.TXT').read_text(encoding='cp437')
-            report = root/'logs/AITEST.TXT'
+            build = (root/'logs/BUILD.LOG').read_text(encoding='cp437')
+            report = root/'logs/AITEST.LOG'
             self.assertTrue(report.is_file(),build)
             result = report.read_text()
             self.assertNotIn('FAIL',result,result+'\n'+build)
@@ -148,11 +148,11 @@ class ArcadeAITests(unittest.TestCase):
             self.assertTrue(saved['checksum_ok'])
             self.assertEqual((saved['version'],saved['states']),(2,504))
             self.assertEqual(saved['episodes'],7)
-            neural = reader.checkpoint(root/'logs/ai/S104.Q')
-            self.assertEqual((neural['version'],neural['hidden_layers'],neural['width'],neural['parameters']),(4,1,4,118))
+            neural = reader.checkpoint(root/'logs/ai/B104.Q')
+            self.assertEqual((neural['version'],neural['hidden_layers'],neural['width'],neural['parameters']),(6,1,4,118))
             self.assertEqual(neural['episodes'],11)
             self.assertTrue(neural['checksum_ok'])
-            largest = reader.checkpoint(root/'logs/ai/S316.Q')
+            largest = reader.checkpoint(root/'logs/ai/B316.Q')
             self.assertEqual((largest['hidden_layers'],largest['width'],largest['parameters']),(3,16,986))
             self.assertTrue(largest['checksum_ok'])
             self.assertFalse((root/'logs/ARCADE.DAT').exists())

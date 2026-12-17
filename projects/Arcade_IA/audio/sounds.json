@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "sample_rate": 22050,
+  "sounds": {
+    "MENUMUS": [
+      {"wave": "sine", "frequency_hz": 196.00, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 246.94, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 293.66, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 392.00, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 329.63, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 293.66, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 246.94, "duration_ms": 300, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 146.83, "duration_ms": 300, "volume": 0.20}
+    ],
+    "GAMEMUS": [
+      {"wave": "sine", "frequency_hz": 261.63, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 392.00, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 523.25, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 392.00, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 440.00, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 659.25, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 523.25, "duration_ms": 220, "volume": 0.22, "decay": 0.4},
+      {"wave": "sine", "frequency_hz": 329.63, "duration_ms": 220, "volume": 0.22, "decay": 0.4}
+    ],
+    "SHOT": [
+      {"wave": "sine", "frequency_hz": 1900, "end_hz": 140, "duration_ms": 180, "volume": 0.75, "decay": 1}
+    ],
+    "BOOM": [
+      {"wave": "noise", "duration_ms": 550, "volume": 0.85, "decay": 2}
+    ],
+    "NAV": [
+      {"wave": "sine", "frequency_hz": 760, "end_hz": 960, "duration_ms": 40, "volume": 0.16, "decay": 1}
+    ],
+    "CONFIRM": [
+      {"wave": "sine", "frequency_hz": 880, "duration_ms": 40, "volume": 0.20},
+      {"wave": "sine", "frequency_hz": 1320, "duration_ms": 50, "volume": 0.20, "decay": 1}
+    ],
+    "MOVE": [
+      {"wave": "noise", "duration_ms": 90, "volume": 0.06, "decay": 0.5}
+    ]
+  }
+}

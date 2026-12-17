@@ -1,3 +1,5 @@
+/* Contraste numerico sin inicializacion ni coste de audio. */
+#define ARCADE_NO_AUDIO 1
 #define main arcadeEntry
 #include "ARCADE.CPP"
 #undef main
@@ -5,7 +7,7 @@
 /* Contraste de sensores/inferencia/fisica real con el simulador numerico.
    Montaje temporal: no accede al modelo, selector ni puntajes del usuario. */
 int main() {
-    FILE *report = fopen("A:\\logs\\FASTTEST.TXT","w");
+    FILE *report = fopen("A:\\logs\\FASTTEST.LOG","w");
     int c, step, i, action, prediction;
     if (!report) return 1;
     if (!loadFastModel()) { fprintf(report,"FAIL modelo\n"); fclose(report); return 1; }

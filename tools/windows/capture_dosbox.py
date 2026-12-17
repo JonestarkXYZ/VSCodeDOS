@@ -185,7 +185,7 @@ def main():
     failure = None
     print(f"Capturas: {folder}", flush=True)
     try:
-        with (folder / "host-stdout.txt").open("wb") as out, (folder / "host-stderr.txt").open("wb") as err:
+        with (folder / "host-stdout.log").open("wb") as out, (folder / "host-stderr.log").open("wb") as err:
             process = subprocess.Popen(command, cwd=folder, stdout=out, stderr=err)
         time.sleep(args.startup_delay)
         if process.poll() is not None:

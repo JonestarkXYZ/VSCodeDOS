@@ -24,7 +24,7 @@ MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
 BLOCKED_DIRS = {".git", "turboc3", "turbo.c.3.2", "__pycache__", ".venv", "venv",
                 "node_modules", "dist", "test"}
 BLOCKED_SUFFIXES = {".exe", ".obj", ".dll", ".lib", ".bgi", ".raw", ".zip", ".7z",
-                    ".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx"}
+                    ".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx", ".log", ".dat"}
 PUBLIC_EXAMPLES = {"projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/src/NAVIA.CPP",
                    "projects/Arcade_IA/src/NAVPOL.H", "projects/Arcade_IA/src/NAVNET.H",
                    "projects/Arcade_IA/src/NAVPAR.H", "projects/Arcade_IA/src/NAVFAST.H"}
@@ -51,6 +51,7 @@ def blocked_path(name: str) -> bool:
             or (path.suffix.lower() in BLOCKED_SUFFIXES and not (
                 name.startswith("projects/Arcade_IA/models/") and path.suffix.lower() == ".obj"))
             or (path.name.startswith(".env") and path.name != ".env.example")
+            # SDL clasico puede generar estos TXT incluso sin redireccion del host.
             or path.name.lower() in {"stdout.txt", "stderr.txt", "output.txt", "log.txt"}
             or any(part.startswith(("vsbox-install-", "vsbox-release-")) for part in parts))
 
