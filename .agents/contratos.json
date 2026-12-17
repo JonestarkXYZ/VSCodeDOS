@@ -1,6 +1,81 @@
 {
   "contratos": [
     {
+      "id": "navia_nativo",
+      "origen": "projects/Arcade_IA/tools/ai/train.py",
+      "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
+      "regla": "Ctrl+Shift+B sobre NAVIA delega sin DOSBox ni selector. Un aprendiz con 16 entornos por defecto, escenarios controlados mezclados con partidas normales, 32 entradas continuas, Double DQN/Adam y replay persistente 32768. Guarda escenas, RNG, objetivo y optimizador. LAST y BEST separados; validacion normal emparejada, parada por falta de mejora, holdout reservado y despliegue condicionado. NAVNN03/version 5 conserva formatos anteriores; margen de accion exportado evita cambios por ventajas Q minimas. R recarga en ARCADE",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/native/LAST.npz",
+        "projects/Arcade_IA/logs/ai/native/BEST.npz",
+        "projects/Arcade_IA/logs/ai/native/METRICS.jsonl",
+        "projects/Arcade_IA/logs/ai/native/STATUS.json",
+        "projects/Arcade_IA/logs/ai/NAVIA5.Q",
+        "projects/Arcade_IA/logs/ai/NAVIA5.VAL",
+        "projects/Arcade_IA/config/NAVIA.CFG"
+      ],
+      "evidencia": "train, evaluate, promote, Learner, Batch, loadFastModel y fastAction"
+    },
+    {
+      "id": "navia_aprendizaje",
+      "origen": "projects/Arcade_IA/src/NAVIA.CPP",
+      "entrada": "Solo --legacy: raycasts, limites, acciones y recompensas del juego",
+      "regla": "Hasta 16 ventanas: aprendiz unico con transacciones y actores asincronos. Ocho rayos 360 grados incorporan radio de la nave; 16 entradas y 27648 estados distinguen tipos, bordes y 0/1/2+ balas. Red 1..3 capas x 4..16, Leaky ReLU, salidas iniciales cero, Double DQN, replay 128, lr .0005 y objetivo cada 1000 ajustes. NAVNN02/S*.Q conserva N*.Q y NAVIA02. -0.25 al agotar; coste de disparo sin objetivo y potencial de peligro. V datos/red/valores; Ctrl+V observador 2x; MAX panel 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/NAVIA.Q",
+        "projects/Arcade_IA/logs/ai/NAVIA.BAK",
+        "projects/Arcade_IA/logs/ai/NAVIA.LOG",
+        "projects/Arcade_IA/logs/ai/NAVIA.LCK",
+        "projects/Arcade_IA/logs/ai/STOP.AI",
+        "projects/Arcade_IA/logs/ai/NET.CFG",
+        "projects/Arcade_IA/logs/ai/S{hidden}{width:02d}.Q",
+        "projects/Arcade_IA/logs/ai/LIVE.REQ",
+        "projects/Arcade_IA/logs/ai/LIVE0.BIN",
+        "projects/Arcade_IA/logs/ai/LIVE1.BIN"
+      ],
+      "evidencia": "observeState, updateQ, runEpisode, saveLearning, loadLearning y acquireTraining"
+    },
+    {
+      "id": "arcade_partidas",
+      "origen": "projects/Arcade_IA/src/ARCADE.CPP",
+      "entrada": "Flechas, Espacio, P, Esc, Enter y tres letras",
+      "regla": "Carga mallas/reservas una vez; 27 instancias, 378 caras, 15 tramos, camara 28 grados. Rojas/verdes destructibles; grises absorben balas. Tres balas; verde repone o recarga tras 10 segundos en cero. Esquiva exige amenaza previa sin contacto. Boton/Tab alterna manual/IA; R carga el modelo seleccionado sin sustituir una red ausente por tabla antigua. BOT usa sensores internos; solo el observador dibuja sus rayos. INT 09h se restaura; puntajes se escriben fuera de PLAYING",
+      "salidas": [
+        "projects/Arcade_IA/logs/ARCADE.DAT"
+      ],
+      "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"
+    },
+    {
+      "id": "arcade_observador",
+      "origen": "projects/Arcade_IA/tools/windows/live_arcade.py",
+      "entrada": "LIVE.REQ escrito por Ctrl+V en NAVIA",
+      "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos de 2114 bytes con checksum/serial conservan cuerpos, amenaza previa, suelo y marcadores. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/WNN/LIVE.ON",
+        "projects/Arcade_IA/logs/ai/WNN/LIVEHOST.TXT"
+      ],
+      "evidencia": "LiveArcadeBridge, serviceLiveView, writeLiveFrame, readLiveFrame y runLiveArcade"
+    },
+    {
+      "id": "navia_sesiones",
+      "origen": "projects/Arcade_IA/src/NAVPAR.H",
+      "entrada": "NAVIA_SLOT/NAVIA_TOKEN del supervisor y transiciones (s,a,r,s',fin)",
+      "regla": "Una sesion W01..W16 por ventana. Actores agrupan 100 decisiones: un READY y otro en memoria; ACK confirma/refresca pesos. NEXT preserva el buffer si desaparece el aprendiz. NAVCOOR3/NAVEXP03 separan sensores nuevos; NAVEXP01/02 se recuperan solo en tabular. Solo NAVIA.LCK escribe modelo. APPLY.TXN enlaza checksums con lote/sesion sin duplicar commits. HOST.LCK registra supervisor/DOSBox. Compilacion serializada, EXE privado, VSCode 16 instancias y CLI trabajos independientes",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/WNN/HOST.LCK",
+        "projects/Arcade_IA/logs/ai/WNN/READY.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/NEXT.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/ACK.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/ACTOR.ON",
+        "projects/Arcade_IA/logs/ai/WNN/LIVE.REQ",
+        "projects/Arcade_IA/logs/ai/WNN/LIVE.ON",
+        "projects/Arcade_IA/logs/ai/COORD.DAT",
+        "projects/Arcade_IA/logs/ai/APPLY.TXN",
+        "projects/Arcade_IA/logs/ai/jobs"
+      ],
+      "evidencia": "ParallelSession, compilation_guard, run_navia_build, parallelTick, parallelImport y parallelRecoverTransaction"
+    },
+    {
       "id": "python_local",
       "origen": ".vscode/tasks.json",
       "entrada": "Sistema operativo, script y argumentos",
@@ -28,7 +103,7 @@
       "id": "rueda_windows",
       "origen": "tools/build.py",
       "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
-      "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. MONA consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
+      "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. SHOW3D consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
       "evidencia": "uses_wheel_keys, run_dosbox, run_with_wheel, forward_wheel y handleKey"
     },
     {

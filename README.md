@@ -1,5 +1,8 @@
 # VSBOX
 
+NAVIA ahora entrena sin ventanas DOSBox, con escenarios numericos y seleccion del
+mejor modelo. Consulta [el entrenamiento de NAVIA](projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md).
+
 **Versión: 1.0.0**
 
 Entorno Windows/Linux para compilar y ejecutar una unidad C/C++ con Turbo C 3 dentro de DOSBox desde VSCode.
@@ -158,7 +161,8 @@ En Linux usa `python3` con los mismos argumentos. Antes de aplicar, guarda en Gi
 Las guías históricas `projects/3D/README.TXT` y `tools/BGI_MULTIPAGE_README.TXT` mencionan ejemplos que no están en este árbol. Se conservan como referencia; no son una lista de programas disponibles.
 
 ```powershell
-py -3 -B -m unittest discover -s tests -v
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s tests -v
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -v
 py -3 -B tools/project_map.py --publish
 py -3 -B tools/project_map.py --check
 ```
@@ -203,3 +207,7 @@ Validado en Windows con Python y DOSBox. Las entradas Linux comparten la misma
 lógica y tienen revisión de sintaxis; falta ejecutar el flujo en un Linux real.
 La compilación admite una unidad C/C++ por ejecución y conserva los límites DOS
 de nombres 8.3 para headers y recursos.
+
+ARCADE e IA de entrenamiento: [projects/Arcade_IA/README.md](projects/Arcade_IA/README.md).
+Incluye fuentes, modelos 3D, configuracion, pruebas y datos de aprendizaje;
+DOSBox monta esa carpeta como `A:`.

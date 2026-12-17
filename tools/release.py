@@ -25,6 +25,9 @@ BLOCKED_DIRS = {".git", "turboc3", "turbo.c.3.2", "__pycache__", ".venv", "venv"
                 "node_modules", "dist", "test"}
 BLOCKED_SUFFIXES = {".exe", ".obj", ".dll", ".lib", ".bgi", ".raw", ".zip", ".7z",
                     ".pyc", ".pyo", ".pem", ".key", ".p12", ".pfx"}
+PUBLIC_EXAMPLES = {"projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/src/NAVIA.CPP",
+                   "projects/Arcade_IA/src/NAVPOL.H", "projects/Arcade_IA/src/NAVNET.H",
+                   "projects/Arcade_IA/src/NAVPAR.H", "projects/Arcade_IA/src/NAVFAST.H"}
 PATTERNS = [
     ("posible credencial", re.compile(
         r"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|"
@@ -41,11 +44,12 @@ def blocked_path(name: str) -> bool:
     parts = tuple(part.lower() for part in path.parts)
     if not parts:
         return False
-    return (any(part in BLOCKED_DIRS for part in parts)
+    return (any(part in BLOCKED_DIRS and not (part == 'test' and name in PUBLIC_EXAMPLES) for part in parts)
             or (parts[0] == "environments" and name not in ENVIRONMENT_FILES)
-            or name == "config/FULLSCR.CFG"
-            or (parts[0] == "logs" and name != "logs/.gitkeep")
-            or path.suffix.lower() in BLOCKED_SUFFIXES
+            or name in {"config/FULLSCR.CFG", "projects/Arcade_IA/config/NAVIA.CFG"}
+            or ("logs" in parts and path.name != ".gitkeep")
+            or (path.suffix.lower() in BLOCKED_SUFFIXES and not (
+                name.startswith("projects/Arcade_IA/models/") and path.suffix.lower() == ".obj"))
             or (path.name.startswith(".env") and path.name != ".env.example")
             or path.name.lower() in {"stdout.txt", "stderr.txt", "output.txt", "log.txt"}
             or any(part.startswith(("vsbox-install-", "vsbox-release-")) for part in parts))
@@ -59,7 +63,7 @@ def candidates(root: Path) -> list[str]:
         return sorted(set(name for name in data.decode("utf-8").split("\0") if name))
     names = []
     for directory, dirs, files in os.walk(root):
-        dirs[:] = [name for name in dirs if name.lower() not in BLOCKED_DIRS]
+        dirs[:] = [name for name in dirs if name.lower() not in BLOCKED_DIRS or name.lower() == 'test']
         for name in files:
             names.append((Path(directory) / name).relative_to(root).as_posix())
     return sorted(names)
@@ -74,7 +78,8 @@ def audit(root: Path) -> tuple[list[str], list[str], list[str]]:
         if blocked_path(name):
             excluded.append(name)
             continue
-        allowed = (name in ALLOWED_ROOT or parts[0] in ALLOWED_DIRS
+        allowed = (name in ALLOWED_ROOT or parts[0] in ALLOWED_DIRS or name in PUBLIC_EXAMPLES
+                   or name == 'doc/OBJETOS_3D_EN_MOVIMIENTO.md'
                    or name in ENVIRONMENT_FILES
                    or name == "logs/.gitkeep" or name == ".vscode/tasks.json"
                    or (len(parts) == 2 and parts[0] == ".agents" and parts[1] in MAP_FILES))

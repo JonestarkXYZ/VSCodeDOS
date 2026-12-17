@@ -30,6 +30,9 @@
         "isDefault": true
       },
       "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 16
+      },
       "presentation": {
         "reveal": "always",
         "panel": "shared"

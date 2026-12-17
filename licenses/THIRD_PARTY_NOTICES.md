@@ -1,5 +1,14 @@
 # Third-Party Notices
 
+## NumPy
+
+The optional native NAVIA trainer installs NumPy 2.3.5 into the project-local
+virtual environment. NumPy uses the BSD 3-Clause license; binary wheels also
+include notices for bundled libraries such as OpenBLAS. These binaries are not
+included in this repository or source exports. Consult the installed
+`numpy-2.3.5.dist-info/licenses/` directory and
+https://numpy.org/doc/2.3/license.html before redistributing an installation.
+
 ## Turbo C / Turbo C++ / Borland / Embarcadero
 
 This project can use a local Turbo C 3 compatible DOS toolchain, but that

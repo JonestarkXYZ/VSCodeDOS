@@ -1,12 +1,12 @@
 #include <graphics.h>
 #include <dos.h>
-#include <dir.h>
 #include <conio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
+#include <time.h>
 #include "PPOLY.H"
 
 /* Buffers globales: la pila y los int de Turbo C son pequenos (16 bits). */
@@ -14,11 +14,22 @@
 #define MAX_FACES 1024
 #define FACE_POINTS 4
 #define PI 3.14159265f
+/* Rectangulo del boton, compartido por dibujo y deteccion del clic. */
+#define COLOR_LEFT 8
+#define COLOR_TOP 36
+#define COLOR_RIGHT 207
+#define COLOR_BOTTOM 54
 /* Solicita al build Windows el puente de rueda para DOSBox clasico. */
 #define VSBOX_MOUSE_WHEEL_KEYS 1
 
+/* Cambiar esta ruta para Ctrl+Shift+B; argv[1] permite elegir sin recompilar.
+   En DOSBox, C: es la raiz del proyecto. Usar nombres DOS 8.3. */
+static const char defaultModelPath[] = "A:\\models\\nave.obj";
+/* Vista oblicua comun a cualquier modelo; R recupera estos mismos angulos. */
+static const float initialYaw = -0.35f, initialPitch = 1.15f;
+
 struct Vertex { float x, y, z; };
-struct Face { int vertex[FACE_POINTS], count, color; };
+struct Face { int vertex[FACE_POINTS], count, color, randomColor; };
 static Vertex vertices[MAX_VERTICES];
 static Face faces[MAX_FACES];
 static PPPoint projected[MAX_VERTICES];
@@ -28,40 +39,17 @@ static PPScene batch;
 static int vertexCount, faceCount, centerX, centerY;
 static int mouseReady;
 static int wheelSupported, showLines = 1;
-static float yaw, pitch;
+static int randomColors, draggingModel;
+static float yaw = initialYaw, pitch = initialPitch;
 static float zoom = 1.0f;
 static char loadError[100];
+static char modelInfo[100];
 /* Direccion HACIA el sol en el espacio original: izquierda, arriba, delante. */
 static const Vertex sunDirection = {-1.0f, 1.0f, 2.0f};
 
-/* DOSBox expone nombres 8.3. Identificar el objeto evita depender de ~1. */
-static FILE *openModel(const char *path, int defaultModel) {
+/* Abrir exactamente el modelo elegido, sin buscar un objeto de nombre fijo. */
+static int loadModel(const char *path) {
     FILE *file = fopen(path, "r");
-    struct ffblk entry;
-    char shortPath[80], line[256], name[80];
-    int result;
-    if (file || !defaultModel) return file;
-    result = findfirst("C:\\models\\*.OBJ", &entry, 0);
-    while (result == 0) {
-        sprintf(shortPath, "C:\\models\\%s", entry.ff_name);
-        file = fopen(shortPath, "r");
-        if (file) {
-            while (fgets(line, sizeof(line), file)) {
-                if (sscanf(line, "o %79s", name) == 1 &&
-                    strcmp(name, "Suzanne") == 0) {
-                    rewind(file);
-                    return file;
-                }
-            }
-            fclose(file);
-        }
-        result = findnext(&entry);
-    }
-    return NULL;
-}
-
-static int loadModel(const char *path, int defaultModel) {
-    FILE *file = openModel(path, defaultModel);
     char line[512], *token, *end;
     long index;
     int lineNumber = 0, i, j, ok = 1;
@@ -161,6 +149,9 @@ static int normalizeModel() {
 }
 
 static void bakeLighting() {
+    /* Colores cromaticos visibles sobre negro; se guardan una vez por cara. */
+    static const int palette[] = {BLUE, GREEN, CYAN, RED, MAGENTA, BROWN,
+        LIGHTBLUE, LIGHTGREEN, LIGHTCYAN, LIGHTRED, LIGHTMAGENTA, YELLOW};
     int i, j, color;
     Vertex normal, *a, *b;
     for (i = 0; i < faceCount; ++i) {
@@ -177,6 +168,7 @@ static void bakeLighting() {
                               sunDirection.x, sunDirection.y, sunDirection.z);
         /* Una cara degenerada no tiene normal: conservarla negra. */
         faces[i].color = color < 0 ? BLACK : color;
+        faces[i].randomColor = palette[rand() % (sizeof(palette)/sizeof(palette[0]))];
     }
 }
 
@@ -220,6 +212,24 @@ static void rotateDrag(int dx, int dy) {
     if (pitch < -PI) pitch += 2.0f * PI;
 }
 
+/* Solo alternar al pulsar: mantener el boton del mouse no repite la accion.
+   Un clic en el control queda capturado hasta soltar y nunca gira la malla. */
+static int handleMouse(int x, int y, int buttons, int previousX,
+                       int previousY, int previousButtons) {
+    if (!(buttons & 1)) { draggingModel = 0; return 0; }
+    if (!(previousButtons & 1)) {
+        draggingModel = !(x >= COLOR_LEFT && x <= COLOR_RIGHT &&
+                          y >= COLOR_TOP && y <= COLOR_BOTTOM);
+        if (!draggingModel) { randomColors = !randomColors; return 1; }
+        return 0;
+    }
+    if (draggingModel && (x != previousX || y != previousY)) {
+        rotateDrag(x-previousX, y-previousY);
+        return 1;
+    }
+    return 0;
+}
+
 static int applyZoom(int steps) {
     float previous = zoom;
     /* Acotar antes de proyectar: no cambia la distancia a la camara ni los tonos. */
@@ -233,8 +243,11 @@ static int applyZoom(int steps) {
 static int handleKey(int key) {
     /* Los codigos extendidos se reciben como 0x100 | scan desde el bucle. */
     if (key == 27) return -1;
+    if (key == 'c' || key == 'C') { randomColors = !randomColors; return 1; }
     if (key == 'l' || key == 'L') { showLines = !showLines; return 1; }
-    if (key == 'r' || key == 'R') { yaw = pitch = 0.0f; zoom = 1.0f; return 1; }
+    if (key == 'r' || key == 'R') {
+        yaw = initialYaw; pitch = initialPitch; zoom = 1.0f; return 1;
+    }
     if (key == '+' || key == '=') return applyZoom(1);
     if (key == '-' || key == '_') return applyZoom(-1);
     /* El puente emite RePag/AvPag; un driver nativo ya entrega esos pasos en BH. */
@@ -295,8 +308,9 @@ static int drawModel(int page, int mouseX, int mouseY) {
         for (j = 0; j < faces[index].count; ++j)
             points[j] = projected[faces[index].vertex[faces[index].count - 1 - j]];
         /* Igualar borde y relleno oculta las lineas sin modificar el color guardado. */
-        int border = showLines ? BLACK : faces[index].color;
-        int id = pp_add(&batch, points, faces[index].count, faces[index].color, border);
+        int fill = randomColors ? faces[index].randomColor : faces[index].color;
+        int border = showLines ? BLACK : fill;
+        int id = pp_add(&batch, points, faces[index].count, fill, border);
         if (id < 0) return -1;
         pp_set_depth(&batch, id, faceDepth[index]);
         if (batch.count == PP_MAX_POLYGONS) {
@@ -306,7 +320,16 @@ static int drawModel(int page, int mouseX, int mouseY) {
     }
     if (batch.count) pp_paint(&batch, page);
     setcolor(WHITE);
-    outtextxy(8, 8, "MONA | Izq:girar | Rueda:zoom | L:lineas | R:reiniciar | Esc:salir");
+    outtextxy(8, 8, "VISOR OBJ | Izq:girar | Rueda:zoom | L:lineas | R:reset | Esc:salir");
+    outtextxy(8, 22, modelInfo);
+    /* Dibujar el control despues del modelo para que siga visible con zoom. */
+    setfillstyle(SOLID_FILL, DARKGRAY);
+    bar(COLOR_LEFT, COLOR_TOP, COLOR_RIGHT, COLOR_BOTTOM);
+    setcolor(LIGHTGRAY);
+    rectangle(COLOR_LEFT, COLOR_TOP, COLOR_RIGHT, COLOR_BOTTOM);
+    setcolor(WHITE);
+    outtextxy(COLOR_LEFT+6, COLOR_TOP+6, randomColors ?
+              "C: Colores aleatorios" : "C: Luz direccional");
     /* Cursor propio: no deja rastros al intercambiar paginas VGA. */
     line(mouseX-4, mouseY, mouseX+4, mouseY);
     line(mouseX, mouseY-4, mouseX, mouseY+4);
@@ -320,14 +343,17 @@ int main(int argc, char *argv[]) {
     int gd = VGA, gm = VGAMED, error, page = 1, key;
     int x, y, previousX, previousY, buttons, previousButtons = 0, changed = 1;
     int wheel, action;
-    const char *path = argc > 1 ? argv[1] : "C:\\models\\model_mona.obj";
-    if (!loadModel(path, argc == 1) || !normalizeModel()) {
-        printf("%s\nLimites: %d vertices, %d caras, 3/4 puntos por cara.\n",
+    const char *path = argc > 1 ? argv[1] : defaultModelPath;
+    if (!loadModel(path) || !normalizeModel()) {
+        printf("Modelo: %s\n%s\nLimites: %d vertices, %d caras, 3/4 puntos por cara.\n", path,
                loadError[0] ? loadError : "Modelo sin extension espacial.", MAX_VERTICES, MAX_FACES);
         getch();
         return 1;
     }
+    /* Limitar el texto para que quepa en la cabecera VGA y en el buffer. */
+    sprintf(modelInfo, "%.48s | %d vertices | %d caras", path, vertexCount, faceCount);
     /* Colores fijados antes del bucle: rotar y pulsar R no vuelven a iluminarlos. */
+    srand((unsigned int)time(NULL));
     bakeLighting();
     initgraph(&gd, &gm, "BGI");
     error = graphresult();
@@ -360,9 +386,7 @@ int main(int argc, char *argv[]) {
         }
         readMouse(&x, &y, &buttons, &wheel);
         if (applyZoom(-wheel)) changed = 1;
-        /* Evitar saltos al pulsar: el primer punto del arrastre es el actual. */
-        if ((buttons & 1) && (previousButtons & 1) &&
-            (x != previousX || y != previousY)) rotateDrag(x-previousX, y-previousY);
+        if (handleMouse(x, y, buttons, previousX, previousY, previousButtons)) changed = 1;
         if (changed || x != previousX || y != previousY) {
             if (drawModel(page, x, y) < 0) { error = -1; break; }
             page = 1-page;

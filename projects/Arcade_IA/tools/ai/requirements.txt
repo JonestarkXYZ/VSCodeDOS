@@ -1,0 +1,2 @@
+# Dependencia del entrenador nativo; el juego DOS no necesita NumPy.
+numpy==2.3.5

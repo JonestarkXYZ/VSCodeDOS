@@ -18,15 +18,49 @@ MAP = ROOT / ".agents"
 EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__",
             "dist", ".venv", "venv"}
 # Ejemplo revisado expresamente; el resto del archivo historico sigue excluido.
-INCLUDED_TEST_FILES = ("test/Cubo/COLOR.CPP", "test/Show3D/MONA.CPP")
+INCLUDED_TEST_FILES = ("test/Cubo/COLOR.CPP", "test/Show3D/SHOW3D.CPP")
 ROOT_OUTPUTS = {"LOG.TXT", "OUTPUT.TXT", "stdout.txt", "stderr.txt"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
 DESCRIPTIONS = {
-    "test/Show3D/MONA.CPP": "Visor OBJ con luz fija, giro, zoom y contornos conmutables",
+    "projects/Arcade_IA/README.md": "Estructura, recursos, comandos y dependencias compartidas del juego",
+    "projects/Arcade_IA/docs/REORGANIZACION.md": "Plan previo, alcance y contrato de rutas DOS del traslado",
+    "projects/Arcade_IA/logs/.gitkeep": "Conserva el directorio local de datos del juego",
+    "projects/Arcade_IA/src/NAVFAST.H": "Inferencia NAVNN03 con 32 entradas continuas y seleccion estable de acciones",
+    "projects/Arcade_IA/tools/ai/__init__.py": "Paquete del entrenador numerico NAVIA sin interfaz",
+    "projects/Arcade_IA/tools/ai/environment.py": "Simulacion por lotes y escenarios controlados con reglas ARCADE",
+    "projects/Arcade_IA/tools/ai/network.py": "Double DQN, Adam, replay persistente y exportacion NAVNN03",
+    "projects/Arcade_IA/tools/ai/train.py": "Entrenamiento sin DOSBox, validacion, parada y promocion del mejor modelo",
+    "projects/Arcade_IA/tools/ai/requirements.txt": "Dependencia NumPy fijada para el Python local",
+    "projects/Arcade_IA/tools/linux/train_arcade_ai.py": "Entrada Linux al entrenamiento numerico compartido",
+    "projects/Arcade_IA/config/navia.ini": "Pasos, lotes, memoria, evaluacion y promocion de NAVIA",
+    "projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md": "Uso vigente, entradas continuas, curriculum y limites de validacion",
+    "projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md": "Plan previo al entrenamiento nativo y su contrato DOS",
+    "projects/Arcade_IA/tests/test_navia_native.py": "Causalidad, reanudacion e inferencia/fisica Python contra DOS",
+    "projects/Arcade_IA/tests/fixtures/FASTTEST.CPP": "Contraste DOS de sensores, salidas y transiciones preparadas",
+    "projects/Arcade_IA/tests/fixtures/FASTEVAL.CPP": "Evaluacion sin BGI de partidas completas con redes y referencias",
+    "projects/Arcade_IA/src/NAVNET.H": "Red Q de 16 entradas, Leaky ReLU y checkpoint neuronal NAVNN02",
+    "projects/Arcade_IA/src/NAVPOL.H": "Ocho rayos de colision y politica compartida tabular/neural",
+    "projects/Arcade_IA/src/NAVIA.CPP": "Entrada NAVIA nativa por defecto; conserva coordinador y actores DOS historicos",
+    "projects/Arcade_IA/src/NAVPAR.H": "Lotes asincronos de 100 decisiones, aprendiz unico y recuperacion de confirmaciones",
+    "projects/Arcade_IA/tests/fixtures/PARTEST.CPP": "Regresion DOS de importacion unica, lotes parciales y recuperacion de transacciones",
+    "projects/Arcade_IA/tests/test_arcade_parallel.py": "Prueba lotes asincronos, transacciones y hasta cinco actores con un aprendiz DOS real",
+    "projects/Arcade_IA/tools/windows/live_arcade.py": "Aisla compilaciones y sesiones NAVIA; supervisa un ARCADE propio por ventana",
+    "projects/Arcade_IA/tools/windows/train_arcade_ai.py": "Entrada Windows al entrenador nativo; conserva DOS con --legacy",
+    "projects/Arcade_IA/tests/fixtures/AITEST.CPP": "Prueba DOS de sensores, recompensas, Q-learning y persistencia",
+    "projects/Arcade_IA/tests/test_arcade_ai.py": "Compila y verifica NAVIA en un montaje DOS temporal",
+    "projects/Arcade_IA/docs/IA_ARCADE.md": "Diseno, recompensas, comandos y limites del aprendizaje de NAVIA",
+    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D con control manual/IA, reservas fijas, suelo neon y puntajes",
+    "projects/Arcade_IA/models/bala.obj": "Proyectil octaedrico de 6 vertices y 8 triangulos OBJ",
+    "projects/Arcade_IA/models/roca.obj": "Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ",
+    "projects/Arcade_IA/docs/JUEGO_ARCADE.md": "Plan, controles, persistencia y validacion del arcade 3D",
+    "projects/Arcade_IA/tests/fixtures/ARCTEST.CPP": "Regresion DOS del arcade: reservas, entrada, colisiones, archivo y dibujo",
+    "projects/Arcade_IA/tests/test_arcade.py": "Compila y prueba el juego real en un montaje DOS temporal",
+    "test/Show3D/SHOW3D.CPP": "Visor OBJ con luz direccional o colores por cara, giro y zoom",
     "tools/windows/mouse_wheel.py": "Puente optativo de rueda a RePag/AvPag solo para la ventana DOSBox propia",
     "tests/test_mouse_wheel.py": "Regresion de acumulacion, foco, teclado dirigido y activacion del puente",
     "models/model_mona.obj": "Malla Suzanne de 507 vertices y 500 caras OBJ",
+    "projects/Arcade_IA/models/nave.obj": "Nave delta cerrada de 7 vertices y 10 triangulos OBJ",
     "docs/VISOR_MONA.md": "Plan, uso y limites del visor OBJ con mouse",
     "test/Cubo/COLOR.CPP": "Cubo relleno con visibilidad en perspectiva y doble pagina parcial",
     "doc/OBJETOS_3D_EN_MOVIMIENTO.md": "Diagnostico, captura y dibujo parcial de objetos 3D",
@@ -79,18 +113,23 @@ def inventory() -> list[str]:
         if Path(directory) in {ROOT / "environments/windows", ROOT / "environments/linux"}:
             dirs[:] = []
             files = [name for name in files if name == ".gitkeep"]
+        # Los logs de cualquier subproyecto son locales; solo inventariar el marcador.
+        if Path(directory).name == "logs":
+            dirs[:] = []
+            files = [name for name in files if name == ".gitkeep"]
         dirs[:] = sorted(name for name in dirs if name not in EXCLUDED
                          and not name.startswith("vsbox-install-")
                          and not (Path(directory) / name).is_symlink())
         for name in sorted(files):
             path = Path(directory) / name
             relative = path.relative_to(ROOT).as_posix()
-            if path.is_symlink() or relative in ROOT_OUTPUTS or relative == "config/FULLSCR.CFG":
+            if path.is_symlink() or relative in ROOT_OUTPUTS or relative in {"config/FULLSCR.CFG", "projects/Arcade_IA/config/NAVIA.CFG"}:
                 continue
             if relative.startswith("logs/") and relative != "logs/.gitkeep":
                 continue
-            # Este OBJ es una malla fuente, no un resultado del compilador.
-            if path.suffix.lower() in {".zip", ".exe", ".obj", ".pyc", ".pyo"} and relative != "models/model_mona.obj":
+            # Los OBJ de models son mallas fuente, no objetos del compilador.
+            if path.suffix.lower() in {".zip", ".exe", ".obj", ".pyc", ".pyo"} and not (
+                    relative.startswith(("models/", "projects/Arcade_IA/models/")) and path.suffix.lower() == ".obj"):
                 continue
             paths.append(relative)
     for relative in INCLUDED_TEST_FILES:
@@ -136,6 +175,8 @@ def collect_edges(paths, ids):
     def add(source, kind, target, token, reason):
         if source not in ids or target not in ids:
             raise ValueError(f"Extremo inexistente: {source} -> {target}")
+        # Los fuentes del juego resuelven estas rutas respecto a su propia raiz.
+        token = token.removeprefix("projects/Arcade_IA/")
         content = (ROOT / source).read_text(encoding="utf-8")
         line = next((n for n, text in enumerate(content.splitlines(), 1) if token in text), None)
         if line is None:
@@ -175,12 +216,130 @@ def collect_edges(paths, ids):
         "Usa la API persistente mediante su alias DOS")
     add("test/Cubo/COLOR.CPP", "c", "src/paint_polygons.c", "pp_paint(&scene",
         "Actualiza y pinta las caras XY mediante el modulo enlazado")
-    add("test/Show3D/MONA.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+    add("test/Show3D/SHOW3D.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
         "Reutiliza la API BGI existente mediante su alias DOS")
-    add("test/Show3D/MONA.CPP", "c", "src/paint_polygons.c", "pp_paint(&batch",
+    add("test/Show3D/SHOW3D.CPP", "c", "src/paint_polygons.c", "pp_paint(&batch",
         "Pinta caras en lotes de 64 y fija tonos solares con pp_light_gray al cargar")
-    add("test/Show3D/MONA.CPP", "r", "models/model_mona.obj", "model_mona.obj",
-        "Carga el OBJ por ruta DOS o localiza el alias 8.3 del objeto Suzanne")
+    add("test/Show3D/SHOW3D.CPP", "r", "projects/Arcade_IA/models/nave.obj", "nave.obj",
+        "Carga por defecto la nave desde una ruta DOS editable; argv permite otro OBJ")
+    add("projects/Arcade_IA/src/ARCADE.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Incluye helpers BGI con el alias DOS del modulo compartido")
+    for source in ("projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/src/NAVIA.CPP"):
+        add(source, "i", "projects/Arcade_IA/src/NAVPOL.H", '#include "NAVPOL.H"',
+            "Comparte tabla, sensores y seleccion de accion sin duplicar la politica")
+    for source in ("projects/Arcade_IA/tests/test_arcade.py", "projects/Arcade_IA/tests/test_arcade_ai.py"):
+        add(source, "r", "projects/Arcade_IA/src/NAVPOL.H", "projects/Arcade_IA/src/NAVPOL.H",
+            "Copia la politica real al montaje temporal de las pruebas")
+        add(source, "r", "projects/Arcade_IA/src/NAVNET.H", "projects/Arcade_IA/src/NAVNET.H",
+            "Copia la red compartida para verificar inferencia y persistencia reales")
+    add("projects/Arcade_IA/src/NAVPOL.H", "i", "projects/Arcade_IA/src/NAVNET.H", '#include "NAVNET.H"',
+        "Comparte inferencia neuronal con ARCADE y NAVIA; conserva compatibilidad tabular")
+    add("projects/Arcade_IA/tests/fixtures/AITEST.CPP", "t", "projects/Arcade_IA/src/NAVNET.H", "networkFit(AI_NEURAL_STATES-1,2,targetValue)",
+        "Contrasta el gradiente numerico, aprende pesos, verifica archivos e inferencia")
+    add("projects/Arcade_IA/tests/fixtures/ARCTEST.CPP", "t", "projects/Arcade_IA/src/NAVPOL.H", "tableChecksum(learning)",
+        "Comprueba que jugar y alternar controles no modifican el modelo")
+    add("projects/Arcade_IA/src/ARCADE.CPP", "c", "src/paint_polygons.c", "pp_is_front(face->point",
+        "Descarta caras posteriores y usa pp_light_gray al cargar; caras persistentes propias")
+    for model in ("nave", "bala", "roca"):
+        add("projects/Arcade_IA/src/ARCADE.CPP", "r", f"projects/Arcade_IA/models/{model}.obj", f"{model}.obj",
+            "Carga esta malla una sola vez antes de iniciar el juego")
+        add("projects/Arcade_IA/tests/test_arcade.py", "r", f"projects/Arcade_IA/models/{model}.obj", f"projects/Arcade_IA/models/{model}.obj",
+            "Copia el modelo real al montaje desechable de la prueba")
+    add("projects/Arcade_IA/tests/test_arcade.py", "t", "projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/src/ARCADE.CPP",
+        "Copia el juego como GAME.CPP y compila el arnes con Turbo C/DOSBox")
+    add("projects/Arcade_IA/tests/test_arcade.py", "r", "projects/Arcade_IA/tests/fixtures/ARCTEST.CPP", "projects/Arcade_IA/tests/fixtures/ARCTEST.CPP",
+        "Ejecuta la regresion del juego en un historial temporal")
+    add("projects/Arcade_IA/tests/test_arcade.py", "i", "tools/build.py", "tools/build.py",
+        "Reutiliza la localizacion del ejecutable DOSBox")
+    add("projects/Arcade_IA/tests/fixtures/ARCTEST.CPP", "t", "projects/Arcade_IA/src/ARCADE.CPP", '#include "GAME.CPP"',
+        "Incluye la copia exacta del juego y prueba simulacion, teclado, puntajes y BGI")
+    add("projects/Arcade_IA/src/NAVIA.CPP", "i", "projects/Arcade_IA/src/ARCADE.CPP", '#include "ARCADE.CPP"',
+        "Reutiliza simulacion, reservas, modelos y render con una vida y premio cada diez rocas")
+    add("projects/Arcade_IA/src/NAVIA.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
+        "Activa el enlace del modulo BGI compartido en el build habitual")
+    add("projects/Arcade_IA/src/NAVIA.CPP", "i", "projects/Arcade_IA/src/NAVPAR.H", '#include "NAVPAR.H"',
+        "Integra sesiones actor/aprendiz sin duplicar simulacion ni algoritmo Q")
+    add("projects/Arcade_IA/src/NAVPAR.H", "c", "projects/Arcade_IA/src/NAVIA.CPP", "updateQ(item.state,item.action,item.reward,item.next,item.terminal)",
+        "El unico coordinador aplica las transiciones y guarda antes de confirmar")
+    add("projects/Arcade_IA/src/NAVPAR.H", "c", "projects/Arcade_IA/src/NAVNET.H", "networkShape(value.hidden,value.width)",
+        "Los actores adoptan la arquitectura del coordinador y cargan sus pesos")
+    add("projects/Arcade_IA/src/NAVPAR.H", "c", "projects/Arcade_IA/src/NAVPOL.H", "hashBytes(2166136261UL",
+        "Verifica cabeceras y lotes con el checksum compartido")
+    add("projects/Arcade_IA/tests/fixtures/PARTEST.CPP", "i", "projects/Arcade_IA/src/NAVIA.CPP", '#include "NAVIA.CPP"',
+        "Incluye implementacion real para simular interrupciones de la transaccion")
+    add("projects/Arcade_IA/tests/fixtures/PARTEST.CPP", "t", "projects/Arcade_IA/src/NAVPAR.H", "parallelRecoverTransaction()",
+        "Verifica commits anteriores/posteriores al ACK, duplicados y lote siguiente conservado")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "r", "projects/Arcade_IA/tests/fixtures/PARTEST.CPP", "projects/Arcade_IA/tests/fixtures/PARTEST.CPP",
+        "Compila y ejecuta el arnes en un montaje temporal")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "t", "projects/Arcade_IA/src/NAVIA.CPP", "'NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVPAR.H'",
+        "Abre un aprendiz y hasta cinco actores DOS; verifica contadores, lotes y experiencias exactos")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "t", "projects/Arcade_IA/src/NAVPAR.H", "'NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVPAR.H'",
+        "Copia el protocolo real junto con el entrenador")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "t", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
+        "Prueba aislamiento de sesiones y preservacion de lotes pendientes")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "i", "tools/build.py", "tools/build.py",
+        "Localiza DOSBox para los montajes de prueba")
+    add("projects/Arcade_IA/tests/test_arcade_parallel.py", "c", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py",
+        "Valida el checkpoint comun producido por el aprendiz")
+    add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "i", "tools/build.py", "tools/build.py",
+        "Reutiliza localizacion del ejecutable DOSBox")
+    for source in ("tools/build.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/linux/train_arcade_ai.py"):
+        add(source, "c", "projects/Arcade_IA/tools/ai/train.py", "ai/train.py",
+            "Ejecuta el entrenador numerico compartido sin DOSBox")
+    add("projects/Arcade_IA/src/NAVPOL.H", "i", "projects/Arcade_IA/src/NAVFAST.H", '#include "NAVFAST.H"',
+        "ARCADE incorpora inferencia continua; NAVIA_LEGACY la excluye por limite de segmento")
+    add("projects/Arcade_IA/src/ARCADE.CPP", "c", "projects/Arcade_IA/src/NAVFAST.H", "fastAction()",
+        "El BOT usa el modelo nativo seleccionado y conserva las reglas del juego")
+    for target in ("environment", "network"):
+        add("projects/Arcade_IA/tools/ai/train.py", "i", f"projects/Arcade_IA/tools/ai/{target}.py", f"from projects.Arcade_IA.tools.ai.{target} import",
+            "Reutiliza simulacion numerica y aprendizaje persistente")
+    add("projects/Arcade_IA/tools/ai/train.py", "r", "projects/Arcade_IA/config/navia.ini", "projects/Arcade_IA/config/navia.ini",
+        "Lee parametros compartidos del entrenamiento y evaluacion")
+    add("projects/Arcade_IA/tools/ai/train.py", "r", "projects/Arcade_IA/tools/ai/requirements.txt", "projects/Arcade_IA/tools/ai/requirements.txt",
+        "Instala NumPy fijado exclusivamente en el entorno local")
+    add("projects/Arcade_IA/tools/ai/environment.py", "r", "projects/Arcade_IA/models/roca.obj", "projects/Arcade_IA/models/roca.obj",
+        "Obtiene el radio de colision de la malla usada por DOS")
+    for name in ("environment", "network"):
+        add("projects/Arcade_IA/tests/test_navia_native.py", "t", f"projects/Arcade_IA/tools/ai/{name}.py", f"from projects.Arcade_IA.tools.ai.{name} import",
+            "Prueba causalidad, persistencia, corrupcion y datos de entrada")
+    add("projects/Arcade_IA/tests/test_navia_native.py", "t", "projects/Arcade_IA/src/NAVFAST.H", "'NAVFAST.H'",
+        "Contrasta sensores, Q y acciones contra Turbo C real")
+    add("projects/Arcade_IA/tests/test_navia_native.py", "r", "projects/Arcade_IA/tests/fixtures/FASTTEST.CPP", "projects/Arcade_IA/tests/fixtures/FASTTEST.CPP",
+        "Compila casos de fisica e inferencia en un montaje aislado")
+    for source in ("projects/Arcade_IA/tests/fixtures/FASTTEST.CPP", "projects/Arcade_IA/tests/fixtures/FASTEVAL.CPP"):
+        add(source, "i", "projects/Arcade_IA/src/ARCADE.CPP", '#include "ARCADE.CPP"',
+            "Usa simulacion e inferencia reales sin abrir BGI")
+    add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "c", "tools/build.py", "recover_training_lock(ROOT)",
+        "Recupera bloqueo solo sin procesos DOSBox, tambien si el JOB previo termino")
+    add("tools/build.py", "r", "projects/Arcade_IA/src/NAVIA.CPP", "VSBOX_TRAINING_LOCK",
+        "Reconoce la marca optativa y comprueba bloqueo antes de ejecutar el entrenador")
+    add("tools/build.py", "c", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
+        "Solo al ejecutar NAVIA en Windows supervisa solicitudes de observador externo")
+    add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "c", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
+        "Supervisa el mismo protocolo de cuadros en entrenamiento por comandos y copia de evaluacion")
+    add("projects/Arcade_IA/tools/windows/live_arcade.py", "c", "projects/Arcade_IA/src/ARCADE.CPP", "VIEW.EXE --live",
+        "Lanza el renderer incluido en el mismo EXE que comparte el ABI del cuadro")
+    add("projects/Arcade_IA/tests/test_arcade_ai.py", "t", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
+        "Prueba solicitudes antiguas, apertura, cierre y fallo de lanzamiento sin tocar modelos")
+    add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "c", "tools/windows/run_python.ps1", "tools/windows/run_python.ps1",
+        "Compila NAVIA con el Python local antes de lanzar el entrenamiento")
+    add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "r", "projects/Arcade_IA/src/NAVIA.CPP", "projects/Arcade_IA/src/NAVIA.CPP",
+        "Compila y archiva el entrenador en logs/ai antes de ejecutarlo")
+    add("projects/Arcade_IA/tests/fixtures/AITEST.CPP", "t", "projects/Arcade_IA/src/NAVIA.CPP", '#include "NAVIA.CPP"',
+        "Incluye el entrenador real para probar sensores, reglas, Q y archivos")
+    add("projects/Arcade_IA/tests/test_arcade_ai.py", "i", "tools/build.py", "tools/build.py",
+        "Localiza DOSBox para el montaje aislado de NAVIA")
+    add("projects/Arcade_IA/tests/test_arcade_ai.py", "t", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py",
+        "Valida desde Python el checksum y la cabecera escritos por el entrenador C++ real")
+    for model in ("nave", "bala", "roca"):
+        add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "r", f"projects/Arcade_IA/models/{model}.obj", "for model in ('nave','bala','roca')",
+            "Copia los modelos a un montaje temporal para observar la politica sin interferir")
+    for target in ("projects/Arcade_IA/src/NAVIA.CPP", "projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/tests/fixtures/AITEST.CPP"):
+        add("projects/Arcade_IA/tests/test_arcade_ai.py", "t", target, target,
+            "Copia fuentes reales al montaje desechable y compila el arnes con Turbo C")
+    for model in ("nave", "bala", "roca"):
+        add("projects/Arcade_IA/tests/test_arcade_ai.py", "r", f"projects/Arcade_IA/models/{model}.obj", f"projects/Arcade_IA/models/{model}.obj",
+            "Copia la malla al montaje temporal del entrenamiento")
     for path in ("src/paint_polygons.c", "src/paint_polygons.h"):
         add("tools/build.py", "r", path, '"' + Path(path).name + '"',
             "Copia el modulo optativo como PPOLY.C/H en BUILD")
@@ -260,10 +419,10 @@ def build_bundle(date, old_revision=None):
         "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/run_python.ps1", "tools/linux/run_python.sh", "tools/windows/build.py",
                      "tools/linux/build.py", "tools/windows/setup_turboc3.py",
                      "tools/linux/setup_turboc3.py", "src/main.c", "tools/reset_project.py",
-                     "tools/release.py"],
+                     "tools/release.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/linux/train_arcade_ai.py"],
         "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
-        "exclusiones": sorted(EXCLUDED - {"test"}) + ["test excepto " + " y ".join(INCLUDED_TEST_FILES), "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "logs excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode excepto models/model_mona.obj", "vsbox-install-*", "enlaces simbólicos"],
+        "exclusiones": sorted(EXCLUDED - {"test"}) + ["test excepto " + " y ".join(INCLUDED_TEST_FILES), "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "projects/Arcade_IA/config/NAVIA.CFG", "logs de raiz y projects/Arcade_IA excepto .gitkeep", "salidas raíz", "ZIP/EXE/OBJ/bytecode excepto mallas OBJ de models", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
                     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
@@ -271,6 +430,24 @@ def build_bundle(date, old_revision=None):
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
+        {"id": "navia_nativo", "origen": "projects/Arcade_IA/tools/ai/train.py", "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
+         "regla": "Ctrl+Shift+B sobre NAVIA delega sin DOSBox ni selector. Un aprendiz con 16 entornos por defecto, escenarios controlados mezclados con partidas normales, 32 entradas continuas, Double DQN/Adam y replay persistente 32768. Guarda escenas, RNG, objetivo y optimizador. LAST y BEST separados; validacion normal emparejada, parada por falta de mejora, holdout reservado y despliegue condicionado. NAVNN03/version 5 conserva formatos anteriores; margen de accion exportado evita cambios por ventajas Q minimas. R recarga en ARCADE",
+         "salidas": ["projects/Arcade_IA/logs/ai/native/LAST.npz", "projects/Arcade_IA/logs/ai/native/BEST.npz", "projects/Arcade_IA/logs/ai/native/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native/STATUS.json", "projects/Arcade_IA/logs/ai/NAVIA5.Q", "projects/Arcade_IA/logs/ai/NAVIA5.VAL", "projects/Arcade_IA/config/NAVIA.CFG"],
+         "evidencia": "train, evaluate, promote, Learner, Batch, loadFastModel y fastAction"},
+        {"id": "navia_aprendizaje", "origen": "projects/Arcade_IA/src/NAVIA.CPP", "entrada": "Solo --legacy: raycasts, limites, acciones y recompensas del juego",
+         "regla": "Hasta 16 ventanas: aprendiz unico con transacciones y actores asincronos. Ocho rayos 360 grados incorporan radio de la nave; 16 entradas y 27648 estados distinguen tipos, bordes y 0/1/2+ balas. Red 1..3 capas x 4..16, Leaky ReLU, salidas iniciales cero, Double DQN, replay 128, lr .0005 y objetivo cada 1000 ajustes. NAVNN02/S*.Q conserva N*.Q y NAVIA02. -0.25 al agotar; coste de disparo sin objetivo y potencial de peligro. V datos/red/valores; Ctrl+V observador 2x; MAX panel 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
+         "salidas": ["projects/Arcade_IA/logs/ai/NAVIA.Q", "projects/Arcade_IA/logs/ai/NAVIA.BAK", "projects/Arcade_IA/logs/ai/NAVIA.LOG", "projects/Arcade_IA/logs/ai/NAVIA.LCK", "projects/Arcade_IA/logs/ai/STOP.AI", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/logs/ai/S{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/LIVE.REQ", "projects/Arcade_IA/logs/ai/LIVE0.BIN", "projects/Arcade_IA/logs/ai/LIVE1.BIN"],
+         "evidencia": "observeState, updateQ, runEpisode, saveLearning, loadLearning y acquireTraining"},
+        {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas, Espacio, P, Esc, Enter y tres letras",
+         "regla": "Carga mallas/reservas una vez; 27 instancias, 378 caras, 15 tramos, camara 28 grados. Rojas/verdes destructibles; grises absorben balas. Tres balas; verde repone o recarga tras 10 segundos en cero. Esquiva exige amenaza previa sin contacto. Boton/Tab alterna manual/IA; R carga el modelo seleccionado sin sustituir una red ausente por tabla antigua. BOT usa sensores internos; solo el observador dibuja sus rayos. INT 09h se restaura; puntajes se escriben fuera de PLAYING",
+         "salidas": ["projects/Arcade_IA/logs/ARCADE.DAT"], "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"},
+        {"id": "arcade_observador", "origen": "projects/Arcade_IA/tools/windows/live_arcade.py", "entrada": "LIVE.REQ escrito por Ctrl+V en NAVIA",
+         "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos de 2114 bytes con checksum/serial conservan cuerpos, amenaza previa, suelo y marcadores. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
+         "salidas": ["projects/Arcade_IA/logs/ai/WNN/LIVE.ON", "projects/Arcade_IA/logs/ai/WNN/LIVEHOST.TXT"], "evidencia": "LiveArcadeBridge, serviceLiveView, writeLiveFrame, readLiveFrame y runLiveArcade"},
+        {"id": "navia_sesiones", "origen": "projects/Arcade_IA/src/NAVPAR.H", "entrada": "NAVIA_SLOT/NAVIA_TOKEN del supervisor y transiciones (s,a,r,s',fin)",
+         "regla": "Una sesion W01..W16 por ventana. Actores agrupan 100 decisiones: un READY y otro en memoria; ACK confirma/refresca pesos. NEXT preserva el buffer si desaparece el aprendiz. NAVCOOR3/NAVEXP03 separan sensores nuevos; NAVEXP01/02 se recuperan solo en tabular. Solo NAVIA.LCK escribe modelo. APPLY.TXN enlaza checksums con lote/sesion sin duplicar commits. HOST.LCK registra supervisor/DOSBox. Compilacion serializada, EXE privado, VSCode 16 instancias y CLI trabajos independientes",
+         "salidas": ["projects/Arcade_IA/logs/ai/WNN/HOST.LCK", "projects/Arcade_IA/logs/ai/WNN/READY.DAT", "projects/Arcade_IA/logs/ai/WNN/NEXT.DAT", "projects/Arcade_IA/logs/ai/WNN/ACK.DAT", "projects/Arcade_IA/logs/ai/WNN/ACTOR.ON", "projects/Arcade_IA/logs/ai/WNN/LIVE.REQ", "projects/Arcade_IA/logs/ai/WNN/LIVE.ON", "projects/Arcade_IA/logs/ai/COORD.DAT", "projects/Arcade_IA/logs/ai/APPLY.TXN", "projects/Arcade_IA/logs/ai/jobs"],
+         "evidencia": "ParallelSession, compilation_guard, run_navia_build, parallelTick, parallelImport y parallelRecoverTransaction"},
         {"id": "python_local", "origen": ".vscode/tasks.json", "entrada": "Sistema operativo, script y argumentos",
          "regla": "PowerShell/Bash descarga uv 0.9.18 con SHA-256 fijado y CPython segun environments/python-version; crea o reutiliza un venv aislado; no depende del Python del equipo; conserva entornos invalidos y propaga el codigo de salida",
          "salidas": ["environments/windows/python", "environments/windows/venv", "environments/linux/python", "environments/linux/venv"],
@@ -280,7 +457,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
          "evidencia": "prepare_source y build_command"},
         {"id": "rueda_windows", "origen": "tools/build.py", "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
-         "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. MONA consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
+         "regla": "Solo al ejecutar en Windows, run_dosbox carga tools/windows/mouse_wheel.py; rueda sobre la ventana hija enfocada emite RePag/AvPag dirigidos a su HWND. SDL 1.2 usa windib solo en el entorno del hijo. Hook eliminado al terminar; selector y compile-only no activan el puente. SHOW3D consume WheelAPI nativa si existe e ignora esas teclas para evitar duplicados",
          "evidencia": "uses_wheel_keys, run_dosbox, run_with_wheel, forward_wheel y handleKey"},
         {"id": "perfil_video", "origen": "tools/build.py", "entrada": "dosbox.machine en config/settings.ini",
          "regla": "vgaonly predeterminado evita bandas observadas en BGI a 3000 ciclos; -machine configura compilacion/ejecucion; admite perfiles DOSBox oficiales incluido svga_s3 para VESA; dosbox.cycles configura CPU fija (30000 predeterminado, 1000..1000000) mediante CONFIG interno; no altera el selector ni AppData; capturas reutilizan el perfil y tienen --cycles propio",
@@ -307,6 +484,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["dist/VSBOX-version/", "dist/VSBOX-version.zip", "dist/VSBOX-version-manifest.json"],
          "evidencia": "audit, history_exclusions y export_sources"}]}
     dynamics = {"operaciones": [
+        {"origen": "tools/build.py", "contrato": "navia_nativo", "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"},
         {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
         {"origen": "tools/build.py", "contrato": "rueda_windows", "destino": "tools/windows/mouse_wheel.py instala un hook temporal, filtra rueda por ventana/PID y mantiene la espera del proceso hijo"},
@@ -323,12 +501,13 @@ def build_bundle(date, old_revision=None):
             {"orden": 3, "archivos": ["tools/build.py", "config/settings.ini"], "accion": "Leer INI y preparar preferencia local; localizar DOSBox; validar fuente/toolchain; copiar RUN.BAT y ACTIVE; borrar RESULT anterior", "referencia": "load_settings, prepare_config, find_dosbox y prepare_source"},
             {"orden": 4, "archivos": ["tools/build.py", "projects/FSSELECT/FSSEL.C"], "accion": "Si selector_enabled está activo, generar FSSEL.EXE solo si falta o cambió y abrirlo; si no, leer último modo de config sin ventana auxiliar", "referencia": "main, ensure_selector y saved_screen"},
             {"orden": 5, "archivos": ["projects/FSSELECT/FSSEL.C", "tools/build.py"], "condicion": "Selector activado", "accion": "Leer último modo; dibujar marco una vez; Enter o plazo del INI guarda config/FULLSCR.CFG y FSSEL.OK", "referencia": "FSSEL main, draw_options, draw_status y select_screen", "fallo": "Escape o cerrar sin marca nueva cancela antes de compilar el fuente activo"},
-            {"orden": 6, "archivos": ["tools/build.py", "tools/RUN.BAT"], "accion": "Abrir sesión con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extensión", "referencia": "build_command y subprocess.run"},
+            {"orden": 6, "archivos": ["tools/build.py", "tools/RUN.BAT"], "accion": "En Windows y con VSBOX_TRAINING_LOCK, recuperar bloqueo solo sin procesos DOSBox ni cambios en el archivo. Abrir sesion con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extension", "referencia": "recover_training_lock, build_command y subprocess.run"},
             {"orden": 7, "archivos": ["tools/RUN.BAT", "tools/DOSDATE.C"], "accion": "Limpiar EXE/OBJ actuales, preparar fecha si se puede y compilar ACTIVE con includes de toolchain, projects/3D y D:, enlazando GRAPHICS.LIB", "referencia": "TCC.EXE y bloque de fecha de RUN.BAT", "fallo": "Error de TCC o ausencia de EXE impide ejecución y no produce marca OK"},
             {"orden": 8, "archivos": ["tools/RUN.BAT"], "accion": "Copiar EXE nuevo a logs/build/ACTIVE.EXE, comprobar copia, crear RESULT.TXT=OK y ejecutar desde C:/TURBOC3; CHECK salta ejecucion pero conserva copia", "referencia": "COPY /B, marca de resultado, CD y llamada al EXE"},
             {"orden": 9, "archivos": ["src/main.c"], "condicion": "Solo si este es el fuente activo", "accion": "Inicializar BGI, cargar y dibujar cinco modelos, esperar tecla y cerrar gráficos", "referencia": "main, loadModel y drawModel"},
             {"orden": 10, "archivos": ["tools/RUN.BAT", "tools/build.py"], "accion": "Añadir OUTPUT a LOG dentro de logs, cerrar DOSBox y comprobar RESULT; stdout/stderr también en logs por run_dosbox", "referencia": "Etiqueta END, run_dosbox y main", "limite": "La marca confirma compilación; no demuestra finalización correcta del programa C si se cerró DOSBox antes"}],
         "variantes": [
+            {"opcion": "NAVIA nativa", "efecto": "VSBOX_NATIVE_TRAINING inicia entrenador de consola sin selector; projects/Arcade_IA/config/navia.ini controla la tanda; --legacy conserva el ejecutable DOS historico"},
             {"opcion": "--prepare-only", "efecto": "Prepara BAT y fuente y termina; no busca ni abre DOSBox"},
             {"opcion": "--compile-only", "efecto": "Omite selector y ejecuta RUN.BAT con CHECK; compila sin ejecutar el programa"},
             {"opcion": "--fullscreen / --windowed", "efecto": "Opciones mutuamente excluyentes; omiten selector y fijan el modo sin cambiar FULLSCR.CFG"},
@@ -363,8 +542,11 @@ flowchart TD
     B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
     RW --> W["tools/windows/build.py con environments/windows/venv"]
     RL --> L["tools/linux/build.py con environments/linux/venv"]
-    W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
-    L --> P
+    W --> NN{"NAVIA nativa sin --legacy ni compile/prepare-only?"}
+    L --> NN
+    NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
+    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA5.Q"]
+    NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
     Q -->|No: modo guardado| D
@@ -390,6 +572,21 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
   SDL 1.2 usa windib solo en ese proceso. Selector y compile-only no lo activan.
+- ARCADE e IA, recursos, configuracion, pruebas y datos propios estan en projects/Arcade_IA/.
+  DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
+- NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
+  consola sin graficos ni DOSBox, escenarios numericos, replay y estado persistentes.
+  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA5.Q solo se selecciona tras
+  superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H y R recarga.
+  El uso actual se documenta en projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md.
+- Solo NAVIA --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
+  en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
+  La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.
+  Cada actor agrupa 100 decisiones entre partidas y prepara otro lote mientras
+  espera el recibo. NEXT.DAT conserva el segundo lote si desaparece el aprendiz.
+  La tarea admite 16 instancias. W01..W16 separan colas, controles y cuadros.
+  Ctrl+V abre el ARCADE --live de esa sesion y limita su partida a 2x.
+  Su presupuesto CPU es al menos 100000 ciclos; otros programas conservan el INI.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
@@ -442,10 +639,15 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
-Los ejemplos test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP se incluyen expresamente;
+Los ejemplos test/Cubo/COLOR.CPP, test/Show3D/SHOW3D.CPP y
+projects/Arcade_IA/src/ARCADE.CPP y projects/Arcade_IA/src/NAVIA.CPP se incluyen expresamente;
+tambien su politica compartida projects/Arcade_IA/src/NAVPOL.H, red projects/Arcade_IA/src/NAVNET.H
+y protocolo de experiencias projects/Arcade_IA/src/NAVPAR.H, ademas de la inferencia
+continua projects/Arcade_IA/src/NAVFAST.H.
 el resto de test sigue fuera del inventario. Sus guias estan en
-doc/OBJETOS_3D_EN_MOVIMIENTO.md y docs/VISOR_MONA.md. La malla fuente
-models/model_mona.obj se incluye aunque otros OBJ compilados se excluyan.
+doc/OBJETOS_3D_EN_MOVIMIENTO.md, docs/VISOR_MONA.md, projects/Arcade_IA/docs/JUEGO_ARCADE.md y
+projects/Arcade_IA/docs/IA_ARCADE.md.
+Las mallas fuente OBJ de models/ se incluyen; los OBJ compilados se excluyen.
 La herramienta de secuencias esta en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del

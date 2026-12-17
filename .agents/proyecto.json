@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-13T15:27:57+00:00",
-  "revision_git_base": "abcf63d87610331d24c0d1e40a4346e251942786",
+  "actualizado_utc": "2026-12-17T01:10:27+00:00",
+  "revision_git_base": "dc717cfb5286a2f0227fed2a7689da218a176026",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -15,7 +15,9 @@
     "tools/linux/setup_turboc3.py",
     "src/main.c",
     "tools/reset_project.py",
-    "tools/release.py"
+    "tools/release.py",
+    "projects/Arcade_IA/tools/windows/train_arcade_ai.py",
+    "projects/Arcade_IA/tools/linux/train_arcade_ai.py"
   ],
   "cobertura": {
     "inventario": "completa dentro del alcance",
@@ -31,12 +33,13 @@
     "__pycache__",
     "dist",
     "venv",
-    "test excepto test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP",
+    "test excepto test/Cubo/COLOR.CPP y test/Show3D/SHOW3D.CPP",
     "environments/windows y environments/linux excepto .gitkeep",
     "config/FULLSCR.CFG",
-    "logs excepto .gitkeep",
+    "projects/Arcade_IA/config/NAVIA.CFG",
+    "logs de raiz y projects/Arcade_IA excepto .gitkeep",
     "salidas raíz",
-    "ZIP/EXE/OBJ/bytecode excepto models/model_mona.obj",
+    "ZIP/EXE/OBJ/bytecode excepto mallas OBJ de models",
     "vsbox-install-*",
     "enlaces simbólicos"
   ],
@@ -46,5 +49,5 @@
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
     "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
   ],
-  "siguiente_id": 57
+  "siguiente_id": 91
 }

@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ARCADE_ROOT = PROJECT_ROOT / "projects/Arcade_IA"
 DOSBOX_MACHINES = ("hercules", "cga", "tandy", "pcjr", "ega", "vgaonly", "svga_s3",
                    "svga_et3000", "svga_et4000", "svga_paradise", "vesa_nolfb", "vesa_oldvbe")
 
@@ -70,12 +71,64 @@ def uses_wheel_keys(source: Path) -> bool:
         source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE))
 
 
-def run_dosbox(command: list[str], *, wheel_keys: bool = False) -> None:
+def uses_training_lock(source: Path) -> bool:
+    """Marca explicita: la recuperacion no afecta a otros ejemplos del proyecto."""
+    return source.is_file() and bool(re.search(
+        r'^\s*#\s*define\s+VSBOX_TRAINING_LOCK\s+1\b',
+        source.read_text(encoding="utf-8", errors="replace"), re.MULTILINE))
+
+
+def dosbox_processes_active() -> bool:
+    """Cualquier DOSBox impide recuperar: tambien puede ser un entrenador visual.
+
+    No inferir ausencia de procesos por un fallo de consulta ni por JOB.JSON viejo.
+    Solo se devuelve el numero de procesos, sin exponer lineas de comandos.
+    """
+    command = "@(Get-CimInstance Win32_Process -Filter \"Name LIKE 'DOSBox%'\").Count"
+    try:
+        result = subprocess.run(['powershell','-NoProfile','-NonInteractive','-Command',
+                                 "$ErrorActionPreference='Stop'; " + command],
+                                capture_output=True,text=True,check=True,timeout=10)
+        return int(result.stdout.strip()) > 0
+    except (OSError,ValueError,subprocess.SubprocessError) as error:
+        raise RuntimeError('No se pudo comprobar DOSBox; el bloqueo se conserva.') from error
+
+
+def recover_training_lock(root: Path | None = None) -> bool:
+    """Solo para el host Windows, antes de abrir DOSBox; nunca toca el modelo.
+
+    Una identidad/fecha distinta indica que otro proceso recreo el bloqueo
+    durante la consulta. En ese caso se conserva aunque el proceso no figurase.
+    """
+    lock = (root or ARCADE_ROOT)/'logs/ai/NAVIA.LCK'
+    try:
+        before = lock.stat()
+    except FileNotFoundError:
+        return True
+    if dosbox_processes_active():
+        return False
+    try:
+        after = lock.stat()
+        if (before.st_ino,before.st_mtime_ns,before.st_ctime_ns,before.st_size) != (
+                after.st_ino,after.st_mtime_ns,after.st_ctime_ns,after.st_size):
+            return False
+        lock.unlink()
+    except FileNotFoundError:
+        pass
+    return True
+
+
+def run_dosbox(command: list[str], *, wheel_keys: bool = False, live_training: bool = False) -> None:
     """El cwd mantiene también los stdout.txt/stderr.txt internos de SDL en logs."""
     logs = PROJECT_ROOT / "logs"
     logs.mkdir(exist_ok=True)
     with (logs / "stdout.txt").open("ab") as out, (logs / "stderr.txt").open("ab") as err:
-        if wheel_keys and os.name == "nt":
+        if live_training and os.name == "nt":
+            adapter = runpy.run_path(str(ARCADE_ROOT / "tools/windows/live_arcade.py"))
+            adapter["run_with_live"](command, root=ARCADE_ROOT,
+                                     executable=logs / "build/ACTIVE.EXE",
+                                     cwd=logs, stdout=out, stderr=err)
+        elif wheel_keys and os.name == "nt":
             adapter = runpy.run_path(str(PROJECT_ROOT / "tools/windows/mouse_wheel.py"))
             adapter["run_with_wheel"](command, cwd=logs, stdout=out, stderr=err)
         else:
@@ -148,6 +201,9 @@ def build_command(executable: str, source: Path, staged: Path,
                 "c:", "cd TURBOC3\\BIN",
                 f"RUN.BAT TURBOC3\\BUILD ACTIVE {staged.suffix}" +
                 mode + module]
+    # A: mantiene modelos y estado dentro del juego sin usar nombres DOS largos.
+    if ARCADE_ROOT.is_dir():
+        commands.insert(1, f'mount a "{ARCADE_ROOT}"')
     for value in commands:
         command.extend(["-c", value])
     return command
@@ -214,12 +270,27 @@ def main() -> int:
     screen.add_argument("--windowed", action="store_true", help="Ventana sin selector.")
     parser.add_argument("--compile-only", action="store_true", help="Compilar sin ejecutar.")
     parser.add_argument("--prepare-only", action="store_true", help="Preparar sin abrir DOSBox.")
+    parser.add_argument("--legacy", action="store_true", help="Usar el entrenador DOS historico de NAVIA.")
     args = parser.parse_args()
     try:
+        source = (PROJECT_ROOT / args.source).resolve()
+        if (source.is_relative_to(PROJECT_ROOT) and source.is_file() and source.suffix.lower() in ('.c','.cpp') and
+            not (args.legacy or args.compile_only or args.prepare_only) and
+            re.search(r'^\s*#\s*define\s+VSBOX_NATIVE_TRAINING\s+1\b',
+                      source.read_text(encoding='utf-8'),re.MULTILINE)):
+            # El entrenamiento nativo no necesita Turbo C, selector ni DOSBox.
+            native = runpy.run_path(str(ARCADE_ROOT/'tools/ai/train.py'))
+            return native['main']([])
         settings = load_settings(PROJECT_ROOT)
         prepare_config(PROJECT_ROOT)
         requested = args.dosbox or os.environ.get("DOSBOX") or settings["dosbox"] or None
         executable = None if args.prepare_only else find_dosbox(requested)
+        source = (PROJECT_ROOT / args.source).resolve()
+        if os.name == "nt" and not args.prepare_only and uses_training_lock(source):
+            # Los alias de TCC se comparten solo durante la compilacion; cada
+            # ventana ejecuta despues su copia y tiene sesion/observador propios.
+            adapter = runpy.run_path(str(ARCADE_ROOT / "tools/windows/live_arcade.py"))
+            return adapter["run_navia_build"](globals(),args,settings,executable)
         staged = prepare_source(args.source)
         if args.prepare_only:
             print(f"Preparado: {staged}")
@@ -230,10 +301,16 @@ def main() -> int:
         if not (args.compile_only or args.fullscreen or args.windowed):
             fullscreen = (select_screen(executable, settings["countdown_seconds"])
                           if settings["selector_enabled"] else saved_screen(PROJECT_ROOT))
+        live_training = not args.compile_only and os.name == "nt" and uses_training_lock(staged)
+        # NAVIA necesita CPU para el gradiente; no cambiar los ciclos del arcade humano.
+        cycles = max(settings["cycles"],100000) if live_training else settings["cycles"]
         command = build_command(executable, source, staged, args.compile_only, fullscreen,
-                                settings["machine"], settings["cycles"])
+                                settings["machine"], cycles)
         print(f"DOSBox: {source}", flush=True)
-        if not args.compile_only and os.name == "nt" and uses_wheel_keys(staged):
+        if live_training:
+            recover_training_lock()
+            run_dosbox(command, live_training=True)
+        elif not args.compile_only and os.name == "nt" and uses_wheel_keys(staged):
             run_dosbox(command, wheel_keys=True)
         else:
             run_dosbox(command)

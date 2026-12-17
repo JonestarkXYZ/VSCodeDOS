@@ -21,8 +21,11 @@ flowchart TD
     B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
     RW --> W["tools/windows/build.py con environments/windows/venv"]
     RL --> L["tools/linux/build.py con environments/linux/venv"]
-    W --> P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
-    L --> P
+    W --> NN{"NAVIA nativa sin --legacy ni compile/prepare-only?"}
+    L --> NN
+    NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
+    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA5.Q"]
+    NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
     Q -->|No: modo guardado| D
@@ -48,6 +51,21 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
   SDL 1.2 usa windib solo en ese proceso. Selector y compile-only no lo activan.
+- ARCADE e IA, recursos, configuracion, pruebas y datos propios estan en projects/Arcade_IA/.
+  DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
+- NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
+  consola sin graficos ni DOSBox, escenarios numericos, replay y estado persistentes.
+  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA5.Q solo se selecciona tras
+  superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H y R recarga.
+  El uso actual se documenta en projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md.
+- Solo NAVIA --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
+  en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
+  La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.
+  Cada actor agrupa 100 decisiones entre partidas y prepara otro lote mientras
+  espera el recibo. NEXT.DAT conserva el segundo lote si desaparece el aprendiz.
+  La tarea admite 16 instancias. W01..W16 separan colas, controles y cuadros.
+  Ctrl+V abre el ARCADE --live de esa sesion y limita su partida a 2x.
+  Su presupuesto CPU es al menos 100000 ciclos; otros programas conservan el INI.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.
   Distribuciones, venv, uv y caches no pertenecen al inventario publicable.
@@ -100,10 +118,15 @@ esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpie
 Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
-Los ejemplos test/Cubo/COLOR.CPP y test/Show3D/MONA.CPP se incluyen expresamente;
+Los ejemplos test/Cubo/COLOR.CPP, test/Show3D/SHOW3D.CPP y
+projects/Arcade_IA/src/ARCADE.CPP y projects/Arcade_IA/src/NAVIA.CPP se incluyen expresamente;
+tambien su politica compartida projects/Arcade_IA/src/NAVPOL.H, red projects/Arcade_IA/src/NAVNET.H
+y protocolo de experiencias projects/Arcade_IA/src/NAVPAR.H, ademas de la inferencia
+continua projects/Arcade_IA/src/NAVFAST.H.
 el resto de test sigue fuera del inventario. Sus guias estan en
-doc/OBJETOS_3D_EN_MOVIMIENTO.md y docs/VISOR_MONA.md. La malla fuente
-models/model_mona.obj se incluye aunque otros OBJ compilados se excluyan.
+doc/OBJETOS_3D_EN_MOVIMIENTO.md, docs/VISOR_MONA.md, projects/Arcade_IA/docs/JUEGO_ARCADE.md y
+projects/Arcade_IA/docs/IA_ARCADE.md.
+Las mallas fuente OBJ de models/ se incluyen; los OBJ compilados se excluyen.
 La herramienta de secuencias esta en tools/windows/capture_dosbox.py.
 Se incluyen las guías históricas porque siguen siendo documentación propia;
 sus ejemplos ausentes no se crean como nodos. Los metadatos se excluyen del

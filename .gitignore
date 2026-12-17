@@ -40,9 +40,19 @@ venv/
 
 # Geometria OBJ de entrada; no es un objeto compilado de Turbo C.
 !models/model_mona.obj
+!models/nave.obj
+!models/bala.obj
+!models/roca.obj
+!projects/Arcade_IA/models/*.obj
 
 # Estado local del selector; settings.ini conserva los valores compartidos.
 /config/FULLSCR.CFG
+/config/NAVIA.CFG
+/projects/Arcade_IA/config/NAVIA.CFG
+
+# Checkpoints, replay, puntajes y evidencias locales del juego.
+/projects/Arcade_IA/logs/*
+!/projects/Arcade_IA/logs/.gitkeep
 
 # Python, venv, uv y cache locales; compartir solo version, guia y marcadores.
 /environments/windows/*

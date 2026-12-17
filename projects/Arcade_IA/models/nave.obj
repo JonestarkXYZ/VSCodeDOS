@@ -1,0 +1,24 @@
+# Nave delta lowpoly: 7 vertices, 10 triangulos; malla cerrada sin materiales.
+# X: alas; Y: arriba; +Z: nariz. Caras CCW vistas desde el exterior.
+o Nave
+# Contorno: nariz, ala izquierda, cola izquierda, cola derecha, ala derecha.
+v 0.0 0.0 3.0
+v -2.8 0.0 -1.8
+v -0.6 0.0 -1.0
+v 0.6 0.0 -1.0
+v 2.8 0.0 -1.8
+# Cresta de cabina y centro inferior: dan volumen con solo dos vertices mas.
+v 0.0 0.7 0.2
+v 0.0 -0.25 -0.1
+# Cinco paneles superiores.
+f 2 1 6
+f 3 2 6
+f 4 3 6
+f 5 4 6
+f 1 5 6
+# Cinco paneles inferiores con recorrido inverso.
+f 1 2 7
+f 2 3 7
+f 3 4 7
+f 4 5 7
+f 5 1 7

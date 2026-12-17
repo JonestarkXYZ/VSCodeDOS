@@ -1,0 +1,191 @@
+#ifndef NAVPOL_H
+#define NAVPOL_H
+#include <io.h>
+
+/* Politica compartida por ARCADE y NAVIA. Incluir despues de Body, cuerpos y
+   clamp. Las funciones son las mismas del entrenador; no escriben archivos.
+   NAVIA02 distingue tipos y municion; no interpreta tablas de reglas antiguas. */
+#define AI_STATES 504
+#define AI_ACTIONS 10
+#define AI_STEPS 6
+#define AI_VERSION 2UL
+#define AI_RAY_RANGE 360.0f
+#define AI_RAYS 8
+#define AI_NEURAL_STATES 27648
+
+static const char qPath[] = "A:\\logs\\ai\\NAVIA.Q";
+static const char backupPath[] = "A:\\logs\\ai\\NAVIA.BAK";
+
+struct LearningHeader {
+    char magic[8];
+    unsigned long version, states, actions, episodes, decisions, rng, bestKills, checksum;
+};
+
+static float far qValues[AI_STATES][AI_ACTIONS];
+static LearningHeader learning;
+static int aiNeural;
+static float rayDistance[AI_RAYS];
+static int rayKind[AI_RAYS]; /* I/C/D, laterales y espalda: mismo orden en ambas apps. */
+static unsigned long aiRng = 123456789UL;
+static void policyValues(int observation, float *values);
+
+static unsigned long aiRandom() {
+    aiRng = aiRng*1664525UL+1013904223UL;
+    return aiRng;
+}
+
+static void rayDirection(int ray, float *dx, float *dz) {
+    static const float directionX[3] = {-0.214862f,0.0f,0.214862f};
+    static const float directionZ[3] = {0.976644f,1.0f,0.976644f};
+    static const float radialX[AI_RAYS] = {-0.422618f,0.0f,0.422618f,-0.866025f,0.866025f,-0.866025f,0.866025f,0.0f};
+    static const float radialZ[AI_RAYS] = {0.906308f,1.0f,0.906308f,0.5f,0.5f,-0.5f,-0.5f,-1.0f};
+    *dx = aiNeural ? radialX[ray] : directionX[ray];
+    *dz = aiNeural ? radialZ[ray] : directionZ[ray];
+}
+
+static float castRay(int ray) {
+    float nearest = AI_RAY_RANGE, x, y, z, along, distance2, half, entry, radius, dx, dz;
+    Body *ship = &bodies[0], *rock;
+    int i;
+    rayDirection(ray,&dx,&dz);
+    rayKind[ray] = -1;
+    for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
+        rock = &bodies[i]; if (!rock->active) continue;
+        x = rock->position.x-ship->position.x;
+        y = rock->position.y-ship->position.y;
+        z = rock->position.z-ship->position.z;
+        along = x*dx+z*dz;
+        distance2 = x*x+y*y+z*z-along*along;
+        radius = rock->radius+(aiNeural ? ship->radius : 0.0f);
+        if (distance2 > radius*radius) continue;
+        half = (float)sqrt(clamp(radius*radius-distance2,0.0f,1000000.0f));
+        if (along+half < 0.0f) continue;
+        entry = along-half; if (entry < 0.0f) entry = 0.0f;
+        if (entry < nearest) { nearest = entry; rayKind[ray] = rock->rockKind; }
+    }
+    return nearest;
+}
+
+static int rayBin(float distance) {
+    return distance < 140.0f ? 1 : 0;
+}
+
+static int observeState() {
+    int i, result, center;
+    int xEdge = bodies[0].position.x < -88.0f ? 1 : (bodies[0].position.x > 88.0f ? 2 : 0);
+    int zEdge = bodies[0].position.z < SHIP_Z_MIN+15.0f ? 1 :
+                (bodies[0].position.z > SHIP_Z_MAX-15.0f ? 2 : 0);
+    for (i = 0; i < (aiNeural ? AI_RAYS : 3); ++i) rayDistance[i] = castRay(i);
+    if (aiNeural) {
+        /* Ocho amenazas, tipo central, bordes X/Z y 0/1/2+ balas: cabe en int DOS.
+           Ninguna tabla antigua se interpreta con esta codificacion. */
+        result = 0;
+        for (i = 0; i < AI_RAYS; ++i) if (rayBin(rayDistance[i])) result |= 1 << i;
+        center = rayKind[1] < 0 ? 0 : 1+rayKind[1];
+        return (((result*4+center)*3+xEdge)*3+zEdge)*3+(ammunition > 1 ? 2 : ammunition);
+    }
+    /* Laterales 2*2, central 1+3*2, bordes 3*3, municion 2 = 504.
+       El central distingue rojo/verde/gris y lejos/cerca de 140 unidades. */
+    center = rayKind[1] < 0 ? 0 : 1+rayKind[1]*2+rayBin(rayDistance[1]);
+    result = (rayBin(rayDistance[0])*7+center)*2+rayBin(rayDistance[2]);
+    return ((result*3+xEdge)*3+zEdge)*2+(ammunition == 0 ? 1 : 0);
+}
+
+static int observationCount() { return aiNeural ? AI_NEURAL_STATES : AI_STATES; }
+
+static int greedyAction(int observation) {
+    int i, best = 0, ties = 1;
+    float values[AI_ACTIONS], value;
+    policyValues(observation,values); value = values[0];
+    for (i = 1; i < AI_ACTIONS; ++i) {
+        if (values[i] > value+0.000001f) {
+            best = i; value = values[i]; ties = 1;
+        } else if (fabs(values[i]-value) <= 0.000001f) {
+            ++ties;
+            if ((aiRandom() >> 8) % ties == 0UL) best = i;
+        }
+    }
+    return best;
+}
+
+static int chooseAction(int observation, float epsilon) {
+    if ((aiRandom() >> 8) % 10000UL < (unsigned long)(epsilon*10000.0f))
+        return (int)((aiRandom() >> 8) % AI_ACTIONS);
+    return greedyAction(observation);
+}
+
+static void applyAction(int action) {
+    int movement = action/2;
+    memset(held,0,sizeof(held));
+    held[57] = (unsigned char)(action%2);
+    if (movement == 1) held[75] = 1;
+    if (movement == 2) held[77] = 1;
+    if (movement == 3) held[72] = 1;
+    if (movement == 4) held[80] = 1;
+}
+
+static int fileExists(const char *path) {
+    return access(path,0) == 0;
+}
+
+static unsigned long hashBytes(unsigned long hash, const void *data, unsigned int size) {
+    const unsigned char *bytes = (const unsigned char *)data;
+    unsigned int i;
+    for (i = 0; i < size; ++i) { hash ^= bytes[i]; hash *= 16777619UL; }
+    return hash;
+}
+
+#include "NAVNET.H"
+#ifndef NAVIA_LEGACY
+#include "NAVFAST.H"
+#endif
+
+static void policyValues(int observation, float *values) {
+    if (aiNeural) {
+        networkForward(nnWeights,observation,nnActivation);
+        memcpy(values,nnActivation[nnHidden+1],AI_ACTIONS*sizeof(float));
+    } else _fmemcpy(values,qValues[observation],AI_ACTIONS*sizeof(float));
+}
+
+static unsigned long tableChecksum(LearningHeader header) {
+    unsigned long hash;
+    unsigned int i;
+    const unsigned char far *bytes = (const unsigned char far *)qValues;
+    header.checksum = 0UL;
+    hash = hashBytes(2166136261UL,&header,sizeof(header));
+    for (i = 0; i < sizeof(qValues); ++i) { hash ^= bytes[i]; hash *= 16777619UL; }
+    return hash;
+}
+
+static void newLearning() {
+    aiNeural = 0;
+    _fmemset(qValues,0,sizeof(qValues)); memset(&learning,0,sizeof(learning));
+    strcpy(learning.magic,"NAVIA02"); learning.version = AI_VERSION;
+    learning.states = AI_STATES; learning.actions = AI_ACTIONS;
+    learning.rng = aiRng;
+}
+
+static int readCheckpoint(const char *path) {
+    FILE *file = fopen(path,"rb");
+    LearningHeader header;
+    int i, j, ok;
+    float row[AI_ACTIONS];
+    if (!file) return 0;
+    ok = fread(&header,sizeof(header),1,file) == 1;
+    if (!ok || memcmp(header.magic,"NAVIA02",8) || header.version != AI_VERSION ||
+        header.states != AI_STATES || header.actions != AI_ACTIONS) { fclose(file); return 0; }
+    for (i = 0; i < AI_STATES; ++i) {
+        if (fread(row,sizeof(row),1,file) != 1) { ok = 0; break; }
+        _fmemcpy(qValues[i],row,sizeof(row));
+    }
+    ok = ok && fgetc(file) == EOF && !ferror(file);
+    if (fclose(file) != 0) ok = 0;
+    if (!ok || header.checksum != tableChecksum(header)) return 0;
+    for (i = 0; i < AI_STATES; ++i) for (j = 0; j < AI_ACTIONS; ++j)
+        if (!(qValues[i][j] >= -1000.0f && qValues[i][j] <= 1000.0f)) return 0;
+    learning = header; aiRng = header.rng;
+    aiNeural = 0;
+    return 1;
+}
+
+#endif

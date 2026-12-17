@@ -1,6 +1,11 @@
 {
   "operaciones": [
     {
+      "origen": "tools/build.py",
+      "contrato": "navia_nativo",
+      "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"
+    },
+    {
       "origen": ".vscode/tasks.json",
       "contrato": "python_local",
       "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"
@@ -106,8 +111,8 @@
         "tools/build.py",
         "tools/RUN.BAT"
       ],
-      "accion": "Abrir sesión con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extensión",
-      "referencia": "build_command y subprocess.run"
+      "accion": "En Windows y con VSBOX_TRAINING_LOCK, recuperar bloqueo solo sin procesos DOSBox ni cambios en el archivo. Abrir sesion con -fullscreen solo para valor 1; montar C: proyecto y D: carpeta fuente; llamar RUN.BAT TURBOC3/BUILD ACTIVE con extension",
+      "referencia": "recover_training_lock, build_command y subprocess.run"
     },
     {
       "orden": 7,
@@ -148,6 +153,10 @@
     }
   ],
   "variantes": [
+    {
+      "opcion": "NAVIA nativa",
+      "efecto": "VSBOX_NATIVE_TRAINING inicia entrenador de consola sin selector; projects/Arcade_IA/config/navia.ini controla la tanda; --legacy conserva el ejecutable DOS historico"
+    },
     {
       "opcion": "--prepare-only",
       "efecto": "Prepara BAT y fuente y termina; no busca ni abre DOSBox"

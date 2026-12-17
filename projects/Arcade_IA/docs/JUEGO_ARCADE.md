@@ -1,0 +1,231 @@
+# NEON RAID: arcade 3D para Turbo C++ y DOSBox
+
+## Bot con sensores alrededor de la nave
+
+La red actual usa ocho rayos y 16 entradas; BOT usa los sensores sin dibujarlos.
+Las lineas de deteccion solo se muestran en el observador del entrenamiento.
+Los pesos se cargan de `projects/Arcade_IA/logs/ai/S*.Q`, segun `NET.CFG`. Los antiguos N*.Q se
+conservan, pero sus 12 entradas no representan estos sensores. Si falta la
+red seleccionada se informa en pantalla, sin sustituirla por una tabla vieja.
+**R** recarga pesos y **Tab** alterna manual/BOT. Recompilar y abrir ARCADE
+para aplicar cambios del programa. El contador EP indica partidas entrenadas,
+no garantiza puntaje o supervivencia; ver `projects/Arcade_IA/docs/IA_ARCADE.md` para evaluacion.
+
+## Plan previo
+
+1. Crear `projects/Arcade_IA/src/ARCADE.CPP` independiente del visor. Reutilizar
+   `projects/Arcade_IA/models/nave.obj` y los helpers de visibilidad/luz de `src/paint_polygons.c`.
+2. Crear por coordenadas `projects/Arcade_IA/models/bala.obj` (octaedro, ocho triangulos) y
+   `projects/Arcade_IA/models/roca.obj` (octaedro estrellado, veinticuatro triangulos).
+   Cargar las tres mallas solo al arrancar.
+3. Reservar estaticamente una nave, dieciseis balas, diez rocas y quince
+   tramos de suelo. Registrar sus caras una sola vez; ocultar y reutilizar
+   las mismas instancias, sin new/delete/malloc/free ni carga durante el vuelo.
+4. Proyectar una camara fija desde atras y arriba, dibujar suelo de lineas
+   neon con tramos circulares, ordenar caras globalmente y usar dos paginas VGA.
+5. Leer pulsacion y liberacion de teclas mediante INT 09h; permitir flechas y
+   disparo simultaneos. Restaurar el vector al salir. Flechas izquierda/derecha
+   desplazan e inclinan la nave; arriba/abajo avanzan y retroceden dentro de
+   limites. Altura sobre el suelo fija; Espacio dispara, P pausa, Esc termina.
+6. Simular a pasos fijos con tiempo transcurrido, colisiones barridas, tres
+   vidas e invulnerabilidad temporal. Las rocas destruidas se ocultan y
+   reaparecen mas adelante usando la misma instancia; cada una da cien puntos.
+7. Mostrar carga, menu PLAY/EXIT, marcador, pausa y fin con tres iniciales.
+   Anexar cada partida a `projects/Arcade_IA/logs/ARCADE.DAT`, con puntaje, duracion y fecha/hora;
+   leer los cinco mejores registros para el menu. Informar errores de escritura.
+8. Verificar con Turbo C real: carga, limites, reciclaje, disparo, impactos,
+   vidas, pausa, entradas, puntajes en archivo de prueba y dibujo en DOSBox.
+   Revisar capturas y actualizar el mapa, conservando los IDs existentes.
+
+## Alcance de la primera version
+
+Juego de esquivar/disparar con perspectiva 3D; no incluye vuelo libre ni
+fisica de simulador. La malla neon retrocede para representar avance continuo.
+La ordenacion por profundidad es painter, sin z-buffer. Las balas y las rocas
+son volumenes 3D; los textos y menus se dibujan como interfaz BGI.
+
+## Ajuste de camara compartida
+
+Plan del ajuste: exponer la inclinacion sobre el eje X en una constante,
+subirla a 28 grados y verificar que el reciclaje del suelo siga fuera de
+pantalla. ARCADE y la vista 3D de NAVIA usan la misma proyeccion.
+
+En `projects/Arcade_IA/src/ARCADE.CPP`, `CAMERA_PITCH_DEG` controla la inclinacion:
+un valor mayor mira mas hacia abajo. El valor es `28.0f` grados; tras
+editarlo hay que recompilar ARCADE y NAVIA. El seno y coseno se calculan
+una sola vez al construir la escena. Cambiar mucho el angulo requiere
+comprobar de nuevo el margen de reciclaje del suelo.
+
+## Ejecutar y jugar
+
+Para observar la partida exacta que esta entrenando NAVIA, abrir NAVIA mediante
+el flujo normal y pulsar **Ctrl+V**. El renderer ARCADE se ejecuta en otra
+ventana en modo `--live`, solo lee cuadros y no escribe puntajes ni modelos.
+**Esc** cierra el observador; el entrenador recupera su velocidad anterior.
+El detalle del intercambio de cuadros y del limite 2x esta en `projects/Arcade_IA/docs/IA_ARCADE.md`.
+
+Abrir `projects/Arcade_IA/src/ARCADE.CPP` y pulsar **Ctrl+Shift+B**. El selector habitual
+elige ventana/pantalla completa antes de compilar. No requiere el visor abierto.
+
+| Control | Accion |
+| --- | --- |
+| Flechas en el menu | Elegir PLAY o EXIT |
+| Enter | Confirmar seleccion |
+| Izquierda / derecha | Desplazar e inclinar la nave |
+| Arriba / abajo | Avanzar / retroceder dentro del area de vuelo |
+| Espacio mantenido | Disparar con cadencia limitada |
+| P | Pausar o continuar; Enter tambien continua |
+| Tab / clic en el boton de control | Alternar MANUAL / IA sin reiniciar |
+| R | Recargar el ultimo modelo IA guardado |
+| Esc en vuelo/pausa | Finalizar y entrar las iniciales |
+| A-Z, Backspace | Escribir o corregir las tres iniciales |
+| Enter al finalizar | Guardar; otro Enter vuelve al menu |
+| Esc en el menu | Salir |
+
+La nave mantiene altura fija. X esta limitado a [-108,108] y Z a [-20,100],
+evitando salir por los bordes o subir indefinidamente. Tres colisiones terminan
+la partida; cada impacto da 1.4 segundos de invulnerabilidad con parpadeo.
+Destruir una roca da cien puntos. Esquivar una roca no quita vidas.
+
+Se pueden destruir las **rojas** y las **verdes**. Las verdes son la excepcion
+de recarga: al destruir una, el cargador vuelve a tres balas. Las **grises**
+son indestructibles y absorben el disparo. Todos los tipos hacen dano al tocar
+la nave. Al reaparecer hay 40% rojas, 20% verdes y 40% grises.
+La nave empieza con **tres balas disponibles**; cada disparo real consume una.
+Si queda en cero durante **diez segundos de juego**, recupera tres. Pausar
+congela la recarga, y alternar MANUAL/IA conserva municion y tiempo restante.
+El HUD muestra balas, cuenta atras y la leyenda de colores.
+
+El arcade comienza en **MANUAL**. Durante PLAY o PAUSA, el boton superior
+derecho y **Tab** cambian quien maneja la misma nave. En manual se usan
+flechas y Espacio; en IA se ejecuta la politica aprendida con exploracion cero.
+Se conservan posicion, vida, balas, rocas y puntaje al alternar. **R** recarga
+el modelo disponible y la cabecera muestra sus episodios acumulados.
+
+`projects/Arcade_IA/src/NAVPOL.H` comparte sensores, decisiones y formato del checkpoint
+con `projects/Arcade_IA/src/NAVIA.CPP`. El arcade lee `projects/Arcade_IA/logs/ai/NAVIA.Q` o su copia
+verificada; no escribe Q, no actualiza sus valores ni toma el bloqueo del
+entrenador. Si no hay modelo valido, sigue disponible el control manual.
+El entrenamiento en segundo plano puede continuar mientras se juega.
+La version neuronal comparte inferencia en `projects/Arcade_IA/src/NAVNET.H`. Al recargar
+con R, ARCADE intenta el modelo seleccionado por `projects/Arcade_IA/logs/ai/NET.CFG`; si no hay
+red valida, intenta la tabla anterior. La cabecera distingue RED de Q.
+La configuracion de capas y las cuatro vistas estan en `projects/Arcade_IA/docs/IA_ARCADE.md`.
+Las reglas del arcade siguen siendo tres vidas y cien puntos por roca;
+NAVIA entrena con una vida y cien puntos cada diez rocas. El puntaje arcade
+por ello no se compara directamente con los puntos del LOG de entrenamiento.
+El limite del marcador es 9 999 999; la velocidad de las rocas aumenta hasta un
+maximo. Las colisiones son aproximaciones por esferas con barrido relativo.
+
+## Modelos y reservas
+
+### Ajuste previsto del reciclaje del suelo
+
+Extender una celda (80 unidades) el margen cercano: reciclar desde Z=-170
+en vez de -90 y conservar quince tramos para mantener el alcance lejano.
+El extremo delantero de cada tramo debe quedar fuera de la pantalla antes
+de trasladarlo al fondo; conservar velocidad, separacion y reservas fijas.
+
+| Recurso | Vertices | Triangulos | Instancias |
+| --- | ---: | ---: | ---: |
+| `projects/Arcade_IA/models/nave.obj` | 7 | 10 | 1 |
+| `projects/Arcade_IA/models/bala.obj` | 6 | 8 | 16 |
+| `projects/Arcade_IA/models/roca.obj` | 14 | 24 | 10 |
+
+Las tres mallas se leen antes del menu y se comparten entre las instancias.
+`buildScene()` registra las 378 caras una sola vez. `active` oculta una
+instancia; `shown` indica si una cara esta visible desde la camara. Destruir
+una roca oculta la misma reserva durante un segundo y la devuelve lejos.
+Una bala sale del campo, se oculta y queda disponible para el siguiente disparo.
+No se vuelve a registrar ninguna cara al reiniciar la partida.
+
+Quince tramos de suelo de 80 unidades retroceden y, al cruzar Z=-170,
+suman la longitud total del circuito. El margen adicional de 80 unidades
+deja tambien el extremo delantero fuera de pantalla antes del reciclaje.
+Se mantiene el alcance lejano y se dibujan solo lineas.
+La simulacion usa pasos de 20 ms y un maximo de seis pasos por cuadro;
+el objetivo de presentacion es 25 FPS, sujeto a CPU/emulacion. Una pausa larga
+del host descarta tiempo acumulado para evitar saltos y colisiones instantaneas.
+La pausa del juego congela simulacion y suelo.
+
+El render usa posiciones y caras persistentes, proyeccion en perspectiva,
+descarte posterior y ordenacion global por profundidad media. Reutiliza
+`src/paint_polygons.h` mediante `PPOLY.H` y los helpers de
+`src/paint_polygons.c`; dibuja directamente las caras conservadas para
+superar el limite de 64 poligonos de una escena PPScene sin recrear lotes.
+El z-buffer y el recorte de modelos que atraviesen la camara quedan fuera
+del alcance: las posiciones y escalas de esta escena los mantienen alejados.
+
+## Puntajes
+
+`projects/Arcade_IA/logs/ARCADE.DAT` se crea al guardar la primera partida y **anexa** un registro
+por partida, sin reemplazar el historial. Cada linea contiene:
+
+```text
+INICIALES PUNTOS SEGUNDOS AAAA-MM-DD HH:MM:SS
+```
+
+Se admiten exactamente tres letras A-Z, siempre en mayusculas. Se leen los
+cinco mejores puntajes al arrancar; al guardar se actualiza la tabla en memoria.
+No hay acceso a archivos durante el vuelo. Un error de guardado deja la
+pantalla de iniciales abierta y permite reintentar con Enter. El historial se
+mantiene en `projects/Arcade_IA/logs/` como dato local y no entra al mapa de archivos publicables.
+Las fechas corresponden al reloj DOS del entorno donde se ejecuta.
+
+## Verificacion realizada
+
+Rocas y municion (2026-12-14): la suite completa paso 34 pruebas con DOSBox.
+El arnes verifica gris indestructible, verde que repone tres balas, bloqueo
+al agotar el cargador, diez segundos de recarga solo en PLAYING y esquiva
+unica sin premio tras contactos durante la invulnerabilidad. Se conserva
+el conteo de caras y el cambio manual/IA sin entrenar desde ARCADE.
+La ejecucion del main real en montaje temporal alterno controles y guardo
+solo un puntaje de prueba; Q permanecio identico y se restauro INT 09h.
+Se reviso `projects/Arcade_IA/logs/captures/20261214-223858-arcade/03d_vuelo_IA.png`: se muestran
+rocas rojas/grises, leyenda, balas 0/3, recarga y control IA. Esto no acredita
+fluidez percibida ni manejo con teclado fisico.
+
+Margen del suelo (2026-12-14): ARCTEST paso con quince tramos; verifico
+reciclaje circular y que el extremo delantero, al alcanzar el limite de
+reciclaje, se proyecta mas de ocho pixeles por debajo de la pantalla VGA.
+Esto comprueba la geometria del margen; queda la revision visual del usuario.
+
+Control manual/IA (2026-12-14): el arnes ARCTEST verifica cambio de direccion
+y disparo segun el controlador activo, conservacion de vida/partida, clic sin
+repeticion y checksum Q intacto tras alternar. El lector y la politica se
+extraen sin cambios a NAVPOL.H; AITEST sigue verificando el formato existente.
+La prueba local `projects/Arcade_IA/logs/verify_arcade_ui.py` ejecuto el main real con modelo
+copiado: alterno Tab en ambos sentidos, hizo clic en el boton, continuo el
+vuelo con IA y recargo con R. Q permanecio byte a byte identico, y se restauro
+el teclado al salir. Capturas revisadas en
+`projects/Arcade_IA/logs/captures/20261214-171623-arcade/`. Se probaron mensajes de teclado/mouse
+dirigidos al DOSBox de prueba; falta la evaluacion fisica del usuario.
+
+Turbo C++ 3.00 compilo el juego y el arnes `projects/Arcade_IA/tests/fixtures/ARCTEST.CPP`.
+La prueba `projects/Arcade_IA/tests/test_arcade.py` copia fuentes y modelos a un montaje temporal:
+no escribe sobre el historial real. Comprueba limites en las cuatro flechas,
+inclinacion, reutilizacion de balas/rocas/suelo, impactos barridos, vidas,
+invulnerabilidad, pausa, orden de iniciales, escritura y ranking, ausencia de
+duplicado al volver al menu, conservacion de IDs y ocultacion/rasterizado BGI.
+Resultado: cero fallos, 378 caras, 573 muestras no negras y avance del reloj
+de 100 ms en una espera de 100 ms.
+
+Comando PowerShell desde la raiz:
+
+```powershell
+$env:VSBOX_TEST_DOSBOX = '1'
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/windows/run_python.ps1 -m unittest discover -s projects/Arcade_IA/tests -p test_arcade.py -v
+```
+
+La prueba local `projects/Arcade_IA/logs/verify_arcade_ui.py` ejecuto el `main` real con teclado
+emulado mediante mensajes dirigidos exclusivamente a su ventana DOSBox:
+PLAY, derecha + disparo mantenidos, pausa, fin, iniciales, guardado, menu y
+EXIT. El proceso termino normalmente y restauro INT 09h. Solo se escribio un
+registro BOT en un montaje temporal. Se inspeccionaron las cinco pantallas de
+`projects/Arcade_IA/logs/captures/20261214-123011-arcade/`. Esto valida el transporte y el resultado
+visual capturado, no la sensacion de control con teclado fisico ni la fluidez
+percibida. La configuracion de DOSBox del usuario no se modifica.
+
+La suite completa termino con **33 pruebas correctas**, con las integraciones
+DOSBox activadas. El mapa se publico y verifico; `git diff --check` no reporto
+errores. Se deja compilado el juego final en `logs/build/ACTIVE.EXE`.
