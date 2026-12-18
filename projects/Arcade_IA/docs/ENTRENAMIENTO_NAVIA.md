@@ -1,8 +1,16 @@
 # NAVIA numerico: uso actual
 
 Ctrl+Shift+B con `projects/Arcade_IA/src/NAVIA.CPP` abierto compila y abre
-la interfaz visual DOS: formulario, paneles, neuronas y observador 3D con Ctrl+V.
-El selector sigue la configuracion habitual. Sus tandas se explican en
+la interfaz visual DOS: guardada/cero, muestras y arquitectura persistidas,
+paneles, neuronas y observador 3D con Ctrl+V. Ctrl+Shift+N en el aprendiz
+crea experiencias que cierran automaticamente y se contrastan en el resumen.
+El entrenamiento DOS actual L/version 11 usa 21 entradas continuas y cinco
+salidas independientes W/A/S/D/Espacio; requiere una red nueva. Los sensores
+cubren ocho sectores e incluyen vidas. Empieza con asteroides mezclados y
+tres vidas: dano -2, curacion efectiva +1, muerte -5 y pared bloqueada -0.10/s.
+K/version 10 queda conservado (`--train-v10 N`). El periodo sin balas mantiene
+dos segundos de gracia. F2/Ctrl+N abre experiencias durante el entrenamiento.
+El selector sigue la configuracion habitual. Los contratos se explican en
 [IA_ARCADE.md](IA_ARCADE.md).
 
 El entrenador numerico de esta guia es una alternativa explicita, sin BGI:

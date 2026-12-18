@@ -120,6 +120,17 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   espera el recibo. NEXT.DAT conserva el segundo lote si desaparece el aprendiz.
   La tarea admite 16 instancias. W01..W16 separan colas, controles y cuadros.
   Ctrl+V abre el ARCADE --live de esa sesion y limita su partida a 2x.
+  Inicio: guardada/cero, muestras y arquitectura persistidas en SETUP.CFG.
+  Ctrl+Shift+N/Ctrl+N/F2 en el aprendiz pide experiencias y muestras; se acepta
+  la tecla encolada aunque Shift ya este libre. Un actor recibe un aviso.
+  Windows reserva las
+  sesiones y lanza actores ligados por NAVIA_PARENT. Cierran tras ACK y DONE;
+  IMPORT y GROUP*.json acreditan lo recibido. SUMMARY.LOG resume la sesion
+  propia/remota y distingue grupos completos, incompletos o fallidos.
+  L/version 11 aporta 21 entradas continuas y cinco teclas W/A/S/D/Espacio;
+  ocho sectores cubren el circulo y distinguen vidas. Mezcla desde el inicio,
+  tres vidas, dano -2, curar +1, pared -.10/s y cero balas: dos segundos de gracia.
+  NAVCOOR7/NAVEXP06 transporta L sin mezclar K/v10 ni C/v8.
   Su presupuesto CPU es al menos 100000 ciclos; otros programas conservan el INI.
 - El Python fijado en environments/python-version se instala localmente con uv;
   los lanzadores conservan venv invalidos y propagan el codigo de salida.

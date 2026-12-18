@@ -29,6 +29,7 @@ class ArcadeTests(unittest.TestCase):
                 ('src/ARCADE.CPP', 'GAME.CPP'),
                 ('src/NAVPOL.H', 'NAVPOL.H'),
                 ('src/NAVNET.H', 'NAVNET.H'),
+                ('src/NAVKEY.H', 'NAVKEY.H'),
                 ('src/NAVFAST.H', 'NAVFAST.H'),
                 ('../../tests/fixtures/ARCTEST.CPP', 'ARCTEST.CPP'),
                 ('../../src/paint_polygons.c', 'PPOLY.C'),

@@ -16,6 +16,9 @@ static void aiCurriculumRock(int id);
 #define main arcadeHumanEntry
 #include "ARCADE.CPP"
 #undef main
+/* Turbo C limita cada segmento de codigo a 64 KiB. Mantener el entrenador
+   en otro segmento far conserva el renderer y evita recortar funciones. */
+#pragma codeseg NAVIA_TRAIN
 #include "NAVPOL.H"
 #include <fcntl.h>
 #include <io.h>
@@ -54,6 +57,9 @@ static int aiSetupField, aiSpeedIndex, aiSavedSpeed, aiSelectedLayer = 1, aiSele
 static int aiNumericPage;
 static int aiSessionSlot, aiActor, aiParallelError;
 static unsigned long aiSessionToken;
+/* Los actores gestionados quedan ligados a un aprendiz concreto. */
+static unsigned long aiExpectedCoordinator;
+static int aiStartFresh;
 static char aiSessionDir[64] = "A:\\logs\\ai";
 static int aiLiveWanted, aiLiveActive, aiLiveSavedSpeed, aiCollectTrace = 1;
 static unsigned long aiLiveRequestedAt, aiLivePollAt, aiLiveFrameAt;
@@ -81,7 +87,7 @@ static void aiCurriculumRock(int id) {
 #define AI_NUMERIC_ROWS 24
 struct NumericNeuron { int layer, index; float value, bias; };
 
-static int numericNeuronCount() { return aiNeural ? NN_INPUTS+nnHidden*nnWidth+AI_ACTIONS : 0; }
+static int numericNeuronCount() { return aiNeural ? nnSizes[0]+nnHidden*nnWidth+nnSizes[nnHidden+1] : 0; }
 static int numericPageCount() {
     int count = numericNeuronCount();
     return count ? (count+AI_NUMERIC_ROWS-1)/AI_NUMERIC_ROWS : 1;
@@ -94,7 +100,8 @@ static int numericNeuronRow(int row, NumericNeuron *entry) {
     if (row < 0 || row >= numericNeuronCount()) return 0;
     for (layer = 0; layer <= nnHidden+1; ++layer) {
         if (row < nnSizes[layer]) {
-            entry->layer = layer; entry->index = row; entry->value = nnActivation[layer][row];
+            entry->layer = layer; entry->index = row;
+            entry->value = aiKeyMode ? keyActivation[layer][row] : nnActivation[layer][row];
             base = layer ? nnOffsets[layer]+row*(nnSizes[layer-1]+1)+nnSizes[layer-1] : 0;
             entry->bias = layer ? nnWeights[base] : 0.0f;
             return 1;
@@ -145,7 +152,7 @@ static void serviceLiveView() {
         }
     }
     if (aiLiveActive && now-aiLiveFrameAt >= 40UL) {
-        writeLiveFrame(displayEpisode,aiAction,aiPaused,episodeReward,exploration);
+        writeLiveFrame(displayEpisode,aiAction,aiPaused,episodeReward,exploration,aiSectorSensors);
         aiLiveFrameAt = now;
     }
 }
@@ -175,11 +182,15 @@ struct DecisionTrace {
     float values[AI_ACTIONS];
 };
 static DecisionTrace aiTrace;
-static float aiDeltaHistory[AI_HISTORY];
+/* Fuera de DGROUP: reservar heap cercano para el controlador grafico BGI. */
+static float far aiDeltaHistory[AI_HISTORY];
 static int aiHistoryHead, aiHistoryCount;
 struct Experience { int state, action, next, terminal; float reward; };
-static Experience aiReplay[128];
+static Experience far aiReplay[128];
 static int aiReplayHead, aiReplayCount;
+static KeyExperience far keyReplay[64];
+static int keyReplayHead, keyReplayCount, keyAmmoPending, keyAmmoFired;
+static float keyAmmoClock, keyTraceInput[KEY_INPUTS];
 
 static const char *modelPath() { return aiNeural ? netPath : qPath; }
 static const char *modelBackup() { return aiNeural ? netBackup : backupPath; }
@@ -195,6 +206,8 @@ static int readTrainingModel(const char *path) {
     file = fopen(path,"rb"); if (!file) return 0;
     ok = fread(&header,sizeof(header),1,file) == 1; fclose(file);
     if (!ok || header.hidden != nnHidden || header.width != nnWidth) return 0;
+    if (aiKeyMode && header.progress.version != (aiSectorSensors ? 11UL : 10UL)) return 0;
+    if (aiKeyMode) return readKeyNetwork(path);
     /* Un archivo con nombre C no puede reanudar pesos de sensores B/S. */
     return readNetwork(path,aiShortSensors ? 8UL : (nnBounded ? 6UL : 4UL));
 }
@@ -218,6 +231,7 @@ static void captureDecision(int observation, int action) {
     aiTrace.observation = observation; aiTrace.action = action;
     aiTrace.x = bodies[0].position.x; aiTrace.z = bodies[0].position.z;
     aiTrace.ammo = ammunition;
+    if (aiKeyMode) memcpy(keyTraceInput,keyInput,sizeof(keyTraceInput));
     for (i = 0; i < 3; ++i) { aiTrace.ray[i] = rayDistance[i]; aiTrace.kind[i] = rayKind[i]; }
 }
 
@@ -229,7 +243,7 @@ static float transitionReward(long oldKills, long oldScore, unsigned long oldSho
                               long oldDodges, unsigned long oldDepletions, int dead) {
     return (shotsFired-oldShots)*rewardShot+(kills-oldKills)*rewardRock+
         ((score-oldScore)/100L)*rewardPoints+(dodges-oldDodges)*rewardDodge+
-        (ammoDepletions-oldDepletions)*rewardEmptyAmmo+
+        (aiKeyMode ? 0.0f : (ammoDepletions-oldDepletions)*rewardEmptyAmmo)+
         (dead ? rewardDeath : 0.0f);
 }
 
@@ -238,7 +252,7 @@ static float transitionReward(long oldKills, long oldScore, unsigned long oldSho
 static float dangerPotential(int observation) {
     unsigned int mask = (unsigned int)observation/108U;
     int count = 0;
-    if (!aiNeural) return 0.0f;
+    if (!aiNeural || aiKeyMode) return 0.0f;
     while (mask) { count += mask & 1U; mask >>= 1; }
     return -0.05f*count;
 }
@@ -258,7 +272,7 @@ static int shotOpportunity() {
 static void updateQ(int observation, int action, float reward, int next, int terminal) {
     int i;
     float values[AI_ACTIONS], best, target, maxChange = 0.0f;
-    Experience *sample;
+    Experience far *sample;
     if (aiNeural) {
         /* El objetivo ya hace el forward de la red objetivo: no repetirlo. */
         target = neuralTarget(reward,next,terminal);
@@ -298,6 +312,64 @@ static void updateQ(int observation, int action, float reward, int next, int ter
     }
 }
 
+/* La ventana de municion se cancela solo al recuperar las tres balas.
+   El coste de pared usa tiempo simulado, nunca velocidad de Windows/DOSBox. */
+static float keyFeedback(float dt, unsigned int mask) {
+    float reward = 0.0f;
+    if (ammunition == AMMO_CAPACITY) keyAmmoPending = keyAmmoFired = 0;
+    else {
+        if (!keyAmmoPending && ammunition == 0) { keyAmmoPending = 1; keyAmmoClock = 0.0f; }
+        if (keyAmmoPending && !keyAmmoFired) {
+            keyAmmoClock += dt;
+            if (keyAmmoClock >= 1.99999f) { reward += rewardEmptyAmmo; keyAmmoFired = 1; }
+        }
+    }
+    if (aiSectorSensors) {
+        /* Solo la direccion neta bloqueada; A+D y W+S se cancelan. */
+        if (((mask & 10) == 2 && bodies[0].position.x <= -SHIP_X_LIMIT+0.01f) ||
+            ((mask & 10) == 8 && bodies[0].position.x >= SHIP_X_LIMIT-0.01f) ||
+            ((mask & 5) == 1 && bodies[0].position.z >= SHIP_Z_MAX-0.01f) ||
+            ((mask & 5) == 4 && bodies[0].position.z <= SHIP_Z_MIN+0.01f)) reward -= 0.10f*dt;
+    } else if (((mask & 2) && bodies[0].position.x <= -SHIP_X_LIMIT+0.01f) ||
+        ((mask & 8) && bodies[0].position.x >= SHIP_X_LIMIT-0.01f) ||
+        ((mask & 1) && bodies[0].position.z >= SHIP_Z_MAX-0.01f) ||
+        ((mask & 4) && bodies[0].position.z <= SHIP_Z_MIN+0.01f)) reward -= 0.02f*dt;
+    return reward;
+}
+
+/* Premiar solo curacion efectiva; perder y recuperar la misma vida cuesta -1. */
+static float sectorEventsReward(unsigned long oldHits, unsigned long oldGains) {
+    return aiSectorSensors ? -2.0f*(shipHits-oldHits)+1.0f*(lifeGains-oldGains) : 0.0f;
+}
+
+static void updateKeyQ(const float *input, unsigned int mask, float reward, const float *future, int terminal) {
+    KeyExperience sample;
+    int i; float before, target, value, maxChange, bootstrap;
+    if (aiCollectTrace) _fmemcpy(nnPrevious,nnWeights,nnParameters*sizeof(float));
+    keyFit(input,mask,reward,future,terminal); before = keyBefore; target = keyTarget;
+    bootstrap = keyBootstrapValue; maxChange = nnLastMaxChange;
+    memcpy(sample.input,input,sizeof(sample.input)); memcpy(sample.future,future,sizeof(sample.future));
+    sample.mask = mask; sample.reward = reward; sample.terminal = terminal;
+    keyReplay[keyReplayHead] = sample; keyReplayHead = (keyReplayHead+1)%64;
+    if (keyReplayCount < 64) ++keyReplayCount;
+    if (keyReplayCount >= 4) for (i = 0; i < 3; ++i) {
+        sample = keyReplay[(aiRandom()>>8)%keyReplayCount];
+        keyFit(sample.input,sample.mask,sample.reward,sample.future,sample.terminal);
+        if (nnLastMaxChange > maxChange) maxChange = nnLastMaxChange;
+    }
+    nnLastMaxChange = maxChange;
+    if (aiCollectTrace) {
+        value = keyForward(nnWeights,input,keyActivation);
+        aiTrace.valid = 1; aiTrace.action = mask; aiTrace.terminal = terminal;
+        aiTrace.reward = nnNormalize(reward/NN_VALUE_SCALE); aiTrace.before = before;
+        aiTrace.target = target; aiTrace.after = keyQ(value,keyActivation,mask);
+        aiTrace.bestNext = bootstrap;
+        for (i = 0; i < KEY_OUTPUTS; ++i) aiTrace.values[i] = keyActivation[nnHidden+1][i];
+        aiDeltaHistory[aiHistoryHead] = aiTrace.after-before; aiHistoryHead = (aiHistoryHead+1)%AI_HISTORY;
+        if (aiHistoryCount < AI_HISTORY) ++aiHistoryCount;
+    }
+}
+
 /* Si falta o falla el principal, se verifica la copia antes de recuperarla.
    Evaluar nunca renombra datos; entrenar conserva el principal corrupto como BAD. */
 static int loadLearning(int training) {
@@ -311,7 +383,8 @@ static int loadLearning(int training) {
         printf("Recuperada copia anterior del entrenamiento.\n"); return 1;
     }
     if (primaryExists || backupExists) return -1;
-    if (aiNeural) newNetworkLearning(nnHidden,nnWidth); else newLearning();
+    if (aiKeyMode) newKeyLearning(nnHidden,nnWidth,aiSectorSensors);
+    else if (aiNeural) newNetworkLearning(nnHidden,nnWidth); else newLearning();
     return 0;
 }
 
@@ -349,6 +422,9 @@ static int loadCurriculum(int loaded) {
     strcpy(aiCurriculumBackup,aiCurriculumPath); strcpy(strrchr(aiCurriculumBackup,'.'),".CUB");
     memset(&aiCurriculum,0,sizeof(aiCurriculum)); memcpy(aiCurriculum.magic,"NCUR0001",8);
     aiCurriculum.base = learning.decisions;
+    /* L empieza directamente en mezcla; sus decisiones no consumen tandas. */
+    aiCurriculumEnabled = !aiSectorSensors;
+    if (aiSectorSensors) return 1;
     if (loaded && (fileExists(aiCurriculumPath) || fileExists(aiCurriculumBackup))) {
         file = fopen(fileExists(aiCurriculumPath) ? aiCurriculumPath : aiCurriculumBackup,"rb");
         if (!file) return 0;
@@ -439,6 +515,7 @@ static int logEpisode(const EpisodeResult *result) {
 
 static void pollAIKeys();
 static void drawAIFrame();
+static void showAIMessage(const char *title, const char *message);
 /* Protocolo acotado actor/aprendiz y confirmacion persistente de cada lote. */
 #include "NAVPAR.H"
 
@@ -460,7 +537,7 @@ static int setupAIKey(int key, unsigned long *limit) {
     if (key == 256+72 || key == 256+15) {
         aiSetupField = aiNeural ? (aiSetupField+2)%3 : 0; return 0;
     }
-    if (key == 'm' || key == 'M') { aiNeural = !aiNeural; aiSetupField = 0; return 0; }
+    if ((key == 'm' || key == 'M') && !aiKeyMode) { aiNeural = !aiNeural; aiSetupField = 0; return 0; }
     if (key == 8 && length) field[length-1] = 0;
     else if (key >= '0' && key <= '9' && length < (aiSetupField ? 2 : 7)) {
         field[length] = (char)key; field[length+1] = 0;
@@ -484,8 +561,9 @@ static void drawAISetup() {
     centered(20,"NAVIA",LIGHTCYAN,3);
     panel(42,61,598,312);
     centered(73,"CONFIGURAR ENTRENAMIENTO",WHITE,2);
-    centered(104,aiNeural ? "M: MODELO RED NEURONAL" : "M: MODELO TABULAR ANTERIOR",LIGHTCYAN,1);
-    setcolor(LIGHTGRAY); outtextxy(72,132,"Episodios extra (0=continuo)");
+    centered(104,aiNeural ? (aiStartFresh ? "RED NUEVA / CINCO TECLAS INDEPENDIENTES" :
+        "IA GUARDADA / capas y ancho seleccionan el modelo") : "M: MODELO TABULAR ANTERIOR",LIGHTCYAN,1);
+    setcolor(LIGHTGRAY); outtextxy(72,132,"Muestras extra (0=continuo)");
     outtextxy(72,165,"Capas ocultas (1..3)"); outtextxy(72,198,"Neuronas por capa (4..16)");
     for (int i = 0; i < 3; ++i) {
         setfillstyle(SOLID_FILL,aiSetupField == i ? BLUE : DARKGRAY);
@@ -494,11 +572,12 @@ static void drawAISetup() {
         sprintf(text,"%s%s",i == 0 ? aiCountText : (i == 1 ? aiHiddenText : aiWidthText),aiSetupField == i ? "_" : "");
         outtextxy(418,131+i*33,text);
     }
-    centered(230,aiNeural ? "16 entradas -> ocultas -> 10 salidas / [-1,+1]" : "Tabla anterior: 504 estados y 10 acciones",LIGHTGRAY,1);
+    centered(230,aiKeyMode ? "21 entradas -> ocultas -> W A S D ESPACIO / [-1,+1]" :
+        (aiNeural ? "16 entradas -> ocultas -> 10 salidas / [-1,+1]" : "Tabla anterior: 504 estados y 10 acciones"),LIGHTGRAY,1);
     centered(250,"ARRIBA/ABAJO o TAB: campo / Digitos: editar",LIGHTGRAY,1);
     centered(269,"ENTER: ENTRENAR   ESC: CANCELAR",WHITE,1);
     if (aiSetupNotice[0]) centered(293,aiSetupNotice,LIGHTRED,1);
-    centered(332,"R/L: velocidad / F: MAX / V: datos / Ctrl+V: ARCADE",LIGHTGRAY,1);
+    centered(332,"F2 / Ctrl+Shift+N: experiencias / Ctrl+V: ARCADE",LIGHTGRAY,1);
     presentAIPage();
 }
 
@@ -508,23 +587,167 @@ static int configureAI(unsigned long *limit) {
         drawAISetup(); key = getch();
         if (key == 0 || key == 224) key = 256+getch();
         result = setupAIKey(key,limit);
+        if (result > 0 && !aiStartFresh && !fileExists(modelPath()) && !fileExists(modelBackup())) {
+            strcpy(aiSetupNotice,"No existe ese modelo: cambia capas/ancho o vuelve con ESC.");
+            continue;
+        }
         if (result) return result > 0;
     }
 }
 
+/* Preferencias locales; cancelar formularios no escribe ningun archivo. */
+static void loadAISetup() {
+    FILE *file = fopen("A:\\logs\\ai\\SETUP.CFG","r");
+    unsigned long count; int fresh, hidden, width; char magic[12];
+    if (!file) return;
+    if (fscanf(file,"%11s %d %lu %d %d",magic,&fresh,&count,&hidden,&width) == 5 &&
+        !strcmp(magic,"NAVSET01") && (fresh == 0 || fresh == 1) && count <= 1000000UL &&
+        hidden >= 1 && hidden <= 3 && width >= 4 && width <= 16) {
+        aiStartFresh = fresh; sprintf(aiCountText,"%lu",count);
+        sprintf(aiHiddenText,"%d",hidden); sprintf(aiWidthText,"%d",width);
+    }
+    fclose(file);
+}
+
+static int saveAISetup(unsigned long count) {
+    FILE *file = fopen("A:\\logs\\ai\\SETUP.TMP","w"); int ok;
+    if (!file) return 0;
+    ok = fprintf(file,"NAVSET01 %d %lu %d %d\n",aiStartFresh,count,nnHidden,nnWidth) > 0;
+    if (fclose(file) != 0) ok = 0;
+    if (!ok) return 0;
+    if (fileExists("A:\\logs\\ai\\SETUP.CFG") && trainingRemove("A:\\logs\\ai\\SETUP.CFG")) return 0;
+    return trainingRename("A:\\logs\\ai\\SETUP.TMP","A:\\logs\\ai\\SETUP.CFG") == 0;
+}
+
+static int chooseAIStart() {
+    int key;
+    for (;;) {
+        setactivepage(page); cleardevice(); panel(40,60,600,296);
+        centered(80,"INICIAR NAVIA",LIGHTCYAN,2);
+        centered(130,"1: USAR IA GUARDADA (continuar entrenamiento)",aiStartFresh ? LIGHTGRAY : YELLOW,1);
+        centered(168,"2: ENTRENAR DESDE CERO",aiStartFresh ? YELLOW : LIGHTGRAY,1);
+        centered(205,"Desde cero conserva un respaldo de los datos anteriores.",LIGHTGRAY,1);
+        centered(250,"1/2 o flechas: elegir   ENTER: seguir   ESC: cancelar",WHITE,1);
+        presentAIPage(); key = getch();
+        if (key == 0 || key == 224) key = 256+getch();
+        if (key == 27) return 0;
+        if (key == '1') aiStartFresh = 0;
+        if (key == '2') aiStartFresh = 1;
+        if (key == 256+72 || key == 256+80) aiStartFresh = !aiStartFresh;
+        if (key == 13) return 1;
+    }
+}
+
+/* Copiar antes de reiniciar: BAK por si solo se rota en el siguiente commit.
+   El directorio Rxxxxxxx es exclusivo; no se pisan respaldos anteriores. */
+static int archiveAIModel() {
+    char folder[64], source[80], destination[80], base[64], buffer[512];
+    const char *extensions[] = {".Q",".BAK",".BAD",".LOG",".CUR",".CUB"};
+    FILE *input, *output; unsigned int size; int i, ok;
+    if (parallelPending() || parallelActors() || fileExists(parallelTxnPath)) return 0;
+    sprintf(folder,"A:\\logs\\ai\\R%07lX",aiSessionToken & 0x0FFFFFFFUL);
+    if (mkdir(folder) != 0) return 0;
+    strcpy(base,modelPath()); *strrchr(base,'.') = 0;
+    for (i = 0; i < 6; ++i) {
+        sprintf(source,"%s%s",base,extensions[i]); if (!fileExists(source)) continue;
+        sprintf(destination,"%s\\%s",folder,strrchr(source,'\\')+1);
+        input = fopen(source,"rb"); if (!input) return 0;
+        output = fopen(destination,"wb"); if (!output) { fclose(input); return 0; }
+        ok = 1;
+        while ((size = fread(buffer,1,sizeof(buffer),input)) != 0)
+            if (fwrite(buffer,1,size,output) != size) { ok = 0; break; }
+        if (ferror(input)) ok = 0;
+        fclose(input); if (fclose(output) != 0) ok = 0;
+        if (!ok) return 0;
+    }
+    /* La nueva serie de metricas comienza en el episodio uno. */
+    output = fopen(modelLog(),"w"); if (!output) return 0;
+    return fclose(output) == 0;
+}
+
+/* Formulario modal del coordinador. Al cerrarlo se reanuda el estado de pausa
+   anterior; las otras ventanas pueden seguir preparando sus buffers. */
+static void configureExperiences() {
+    char workersText[3] = "1", samplesText[9] = "100", notice[72] = "";
+    char text[80], *field, *end; unsigned long workers, samples;
+    unsigned int length; int selected = 0, key;
+    if (!aiVisual) return;
+    if (!parallelCoordinator || aiActor || aiStop) {
+        /* Una ventana auxiliar no puede solicitar grupos al supervisor. */
+        showAIMessage("EXPERIENCIAS NO DISPONIBLES",aiActor ?
+            "Abre este formulario en la ventana COORDINADOR / APRENDE." :
+            "Inicia un entrenamiento en el coordinador para crear experiencias.");
+        return;
+    }
+    for (;;) {
+        setactivepage(page); cleardevice(); panel(40,56,600,310);
+        centered(74,"CREAR EXPERIENCIAS",LIGHTCYAN,2);
+        sprintf(text,"Red %c: %d capas x %d / sensores 180",aiSectorSensors ? 'L' : 'K',nnHidden,nnWidth);
+        centered(109,text,WHITE,1);
+        setcolor(LIGHTGRAY); outtextxy(64,148,"Experiencias simultaneas (1..15)");
+        outtextxy(64,189,"Muestras por experiencia (1..1000000)");
+        for (int i = 0; i < 2; ++i) {
+            setfillstyle(SOLID_FILL,selected == i ? BLUE : DARKGRAY); bar(416,139+i*41,570,163+i*41);
+            sprintf(text,"%s%s",i ? samplesText : workersText,selected == i ? "_" : "");
+            setcolor(YELLOW); outtextxy(424,148+i*41,text);
+        }
+        centered(236,"TAB/flechas: campo  ENTER: crear  ESC: cancelar",WHITE,1);
+        centered(265,"Cada muestra es un episodio completo.",LIGHTGRAY,1);
+        centered(291,notice,LIGHTRED,1); presentAIPage();
+        key = getch(); if (key == 0 || key == 224) key = 256+getch();
+        if (key == 27) return;
+        if (key == 9 || key == 256+72 || key == 256+80) selected = !selected;
+        field = selected ? samplesText : workersText; length = strlen(field);
+        if (key == 8 && length) field[length-1] = 0;
+        if (key >= '0' && key <= '9' && length < (selected ? 7 : 2)) {
+            field[length] = (char)key; field[length+1] = 0;
+        }
+        if (key != 13) continue;
+        workers = strtoul(workersText,&end,10);
+        if (!workersText[0] || *end || !workers || workers > 15UL) {
+            strcpy(notice,"Experiencias: escribe un numero de 1 a 15."); continue;
+        }
+        samples = strtoul(samplesText,&end,10);
+        if (!samplesText[0] || *end || !samples || samples > 1000000UL) {
+            strcpy(notice,"Muestras: escribe un numero de 1 a 1000000."); continue;
+        }
+        if (parallelRequestWorkers(workers,samples)) return;
+        strcpy(notice,"No disponible: revisa supervisor, guardado o grupo activo.");
+    }
+}
+
 static const char *rayKindName(int kind) {
-    return kind == ROCK_RED ? "ROJA" : (kind == ROCK_GREEN ? "VERDE" :
+    if (kind == AI_LIFE_KIND) return "VIDA";
+    return kind == ROCK_RED ? "ROJA" : (kind == ROCK_GREEN ? "AMAR" :
         (kind == ROCK_ARMORED ? "GRIS" : "LIBRE"));
 }
 
 static int rayKindColor(int kind) {
-    return kind == ROCK_RED ? LIGHTRED : (kind == ROCK_GREEN ? LIGHTGREEN : LIGHTGRAY);
+    if (kind == AI_LIFE_KIND) return LIGHTGREEN;
+    return kind == ROCK_RED ? LIGHTRED : (kind == ROCK_GREEN ? YELLOW : LIGHTGRAY);
 }
 
 static const char *actionName(int action) {
     static const char *names[AI_ACTIONS] = {"QUIETO","QUIETO+F","IZQ","IZQ+F",
         "DER","DER+F","ADEL","ADEL+F","ATRAS","ATRAS+F"};
+    static char keys[8];
+    if (aiKeyMode) {
+        sprintf(keys,"%c%c%c%c%c",action & 1 ? 'W' : '-',action & 2 ? 'A' : '-',
+            action & 4 ? 'S' : '-',action & 8 ? 'D' : '-',action & 16 ? 'F' : '-'); return keys;
+    }
     return names[action];
+}
+
+static const char *keyOutputName(int index) {
+    static const char *names[KEY_OUTPUTS] = {"W","A","S","D","ESPACIO"};
+    return names[index];
+}
+
+static const char *keyInputName(int index) {
+    static char label[16];
+    static const char *extra[5] = {"Pared A","Pared D","Pared W","Pared S","Balas"};
+    if (index >= 16) return extra[index-16];
+    sprintf(label,"R%d %s",index/2,index%2 ? "tipo" : "cerca"); return label;
 }
 
 static void drawDeltaHistory() {
@@ -568,6 +791,8 @@ static void drawAIDashboard() {
     if (aiCurriculumEnabled) {
         sprintf(text,"TANDA %d/5: %s",aiCurriculumStage+1,aiCurriculumNames[aiCurriculumStage]);
         setcolor(LIGHTGREEN); outtextxy(8,31,text);
+    } else if (aiSectorSensors) {
+        setcolor(LIGHTGREEN); outtextxy(8,31,"MIXTO DESDE INICIO / TRES VIDAS");
     }
     panel(5,40,199,231); panel(206,40,427,231); panel(434,40,634,279);
     setcolor(LIGHTCYAN); outtextxy(12,49,"ENTRADAS AL DECIDIR");
@@ -582,9 +807,12 @@ static void drawAIDashboard() {
     sprintf(text,"Z %5.0f [%s]",aiTrace.z,aiTrace.z < SHIP_Z_MIN+15.0f ? "MIN" :
         (aiTrace.z > SHIP_Z_MAX-15.0f ? "MAX" : "INT")); outtextxy(12,144,text);
     sprintf(text,"Municion %d/3",aiTrace.ammo); setcolor(YELLOW); outtextxy(12,165,text);
-    sprintf(text,"Estado s = %d / %d",aiTrace.observation,observationCount()-1);
+    if (aiKeyMode) strcpy(text,aiSectorSensors ? "L11: 8 sectores + vida" : "21 entradas continuas");
+    else sprintf(text,"Estado s = %d / %d",aiTrace.observation,observationCount()-1);
     setcolor(LIGHTCYAN); outtextxy(12,187,text);
-    sprintf(text,"Vacios %lu x -0.25",ammoDepletions);
+    if (aiKeyMode) sprintf(text,"Sin 3: %.2fs %s",keyAmmoPending ? clamp(2.0f-keyAmmoClock,0.0f,2.0f) : 2.0f,
+        keyAmmoFired ? "-0.25" : "gracia");
+    else sprintf(text,"Vacios %lu x -0.25",ammoDepletions);
     setcolor(LIGHTGRAY); outtextxy(12,208,text);
     setcolor(LIGHTCYAN); outtextxy(213,49,aiActor ? "ACTOR: ENVIA (s,a,r,s')" :
         (aiLearning ? "ACTUALIZACION Q(s,a)" : "Q: SOLO LECTURA"));
@@ -597,15 +825,18 @@ static void drawAIDashboard() {
     sprintf(text,"Q nuevo  %+.4f",aiTrace.after); setcolor(LIGHTGREEN); outtextxy(213,155,text);
     sprintf(text,"Cambio   %+.4f",aiTrace.after-aiTrace.before); outtextxy(213,172,text);
     setcolor(LIGHTGRAY); outtextxy(213,190,aiActor ? "ajuste en coordinador" :
-        (aiNeural ? "lr .0005 / Double DQN" : "alfa .15 / gamma .995"));
+        (aiKeyMode ? "lr .002 / Q por teclas" : (aiNeural ? "lr .0005 / Double DQN" : "alfa .15 / gamma .995")));
     sprintf(text,"epsilon %.4f / R %.2f",exploration,episodeReward); outtextxy(213,208,text);
-    setcolor(LIGHTCYAN); outtextxy(441,49,"SALIDAS / Q(s,a)");
-    for (i = 0; i < AI_ACTIONS; ++i)
+    setcolor(LIGHTCYAN); outtextxy(441,49,aiKeyMode ? (exploration > 0.0f ?
+        "TECLAS / EXPLORACION" : "TECLAS / >0 PULSADA") : "SALIDAS / Q(s,a)");
+    for (i = 0; i < (aiKeyMode ? KEY_OUTPUTS : AI_ACTIONS); ++i)
         if (fabs(aiTrace.values[i]) > scale) scale = (float)fabs(aiTrace.values[i]);
-    for (i = 0; i < AI_ACTIONS; ++i) {
-        y = 69+i*20; selected = aiTrace.valid && i == aiTrace.action;
+    for (i = 0; i < (aiKeyMode ? KEY_OUTPUTS : AI_ACTIONS); ++i) {
+        y = 69+i*(aiKeyMode ? 38 : 20);
+        selected = aiTrace.valid && (aiKeyMode ? (aiTrace.action & (1<<i)) != 0 : i == aiTrace.action);
         if (selected) { setfillstyle(SOLID_FILL,BLUE); bar(440,y-2,628,y+16); }
-        sprintf(text,"%d %-8s %+.3f",i,actionName(i),aiTrace.values[i]);
+        if (aiKeyMode) sprintf(text,"%d %-8s %+.4g",i,keyOutputName(i),aiTrace.values[i]);
+        else sprintf(text,"%d %-8s %+.3f",i,actionName(i),aiTrace.values[i]);
         setcolor(selected ? YELLOW : LIGHTGRAY); outtextxy(441,y,text);
         setcolor(DARKGRAY); line(446,y+12,622,y+12);
         length = (int)(aiTrace.values[i]*86.0f/scale);
@@ -613,18 +844,19 @@ static void drawAIDashboard() {
         line(534,y+12,534+length,y+12);
     }
     drawDeltaHistory();
-    sprintf(text,"Mover:%s F:%d",actionName((aiTrace.action/2)*2),aiTrace.action%2);
+    if (aiKeyMode) sprintf(text,"Teclas:%s",actionName(aiTrace.action));
+    else sprintf(text,"Mover:%s F:%d",actionName((aiTrace.action/2)*2),aiTrace.action%2);
     setcolor(YELLOW); outtextxy(441,286,text);
     setcolor(aiPaused ? YELLOW : LIGHTGREEN);
     outtextxy(441,303,aiLiveActive ? "ARCADE VIVO: MAX 2x" :
         (aiLiveWanted ? "ABRIENDO ARCADE..." : (aiPaused ? "PAUSA / N: UN PASO" : "SIN OBSERVADOR 3D")));
-    setcolor(WHITE); outtextxy(8,322,"R/L:vel F:MAX P:pausa N:paso V:datos Ctrl+V:3D ESC:salir");
+    setcolor(WHITE); outtextxy(8,322,"R/L:vel F:MAX P:pausa V:datos Ctrl+V:3D F2/Ctrl+N:exp ESC:salir");
     if (parallelCoordinator) sprintf(text,"COORD: actores %d | episodios importados %lu | decisiones %lu",
         parallelActors(),parallelImported,learning.decisions);
     else if (aiActor) sprintf(text,"ACTOR: buffer %lu / %d | lotes %lu | sincronizaciones %lu",
         parallelCount,PAR_SYNC_DECISIONS,parallelSentBatches,parallelRefreshes);
-    else sprintf(text,aiNeural ? "Red 16 -> %d capas x %d -> 10 / %u pesos y sesgos" :
-        "Tabla Q 504x10 / modelo anterior conservado",nnHidden,nnWidth,nnParameters);
+    else sprintf(text,aiKeyMode ? "Red 21 -> %d capas x %d -> 5 teclas / %u parametros" : (aiNeural ? "Red 16 -> %d capas x %d -> 10 / %u pesos y sesgos" :
+        "Tabla Q 504x10 / modelo anterior conservado"),nnHidden,nnWidth,nnParameters);
     setcolor(LIGHTGRAY); outtextxy(8,338,text);
     presentAIPage();
 }
@@ -640,9 +872,53 @@ static void showAIMessage(const char *title, const char *message) {
     }
 }
 
+/* Resumen de esta ejecucion: las medias incorporan partidas remotas, mientras
+   los contadores historicos del modelo se presentan por separado. */
+static void summarizeAISession(unsigned long own, unsigned long initial, unsigned long rocks,
+    unsigned long points, unsigned long deaths, unsigned long shots, float reward, float seconds,
+    int error, int visual) {
+    ParallelSummary summary; FILE *file;
+    char path[80], lines[8][80]; unsigned long count = own+parallelImported;
+    int managed = parallelReadSummary(&summary), complete;
+    complete = !error && learning.episodes-initial == count && !parallelPending() && !fileExists(parallelTxnPath);
+    if (parallelRequestSerial && (!managed || summary.groups != parallelRequestSerial || summary.failed || summary.verified != summary.workers ||
+        summary.expected != summary.imported)) complete = 0;
+    sprintf(lines[0],"%s",complete ? "GUARDADO Y REVISADO" : "INCOMPLETO / REVISAR INFORME");
+    sprintf(lines[1],"Muestras propias %lu / remotas %lu / reunidas %lu",own,parallelImported,count);
+    sprintf(lines[2],"Modelo: %lu episodios historicos / checksum %08lX",learning.episodes,learning.checksum);
+    if (managed) sprintf(lines[3],"Experiencias verificadas %lu/%lu / muestras %lu/%lu",
+        summary.verified,summary.workers,summary.imported,summary.expected);
+    else strcpy(lines[3],parallelRequestSerial ? "Sin auditoria del supervisor: no verificado." : "Sin experiencias creadas desde este panel.");
+    sprintf(lines[4],"Medias rocas %.2f / puntos %.2f / recompensa %.3f",count ?
+        (float)(rocks+parallelRemoteRocks)/count : 0.0f,count ?
+        (float)(points+parallelRemotePoints)/count : 0.0f,count ? (reward+parallelRemoteReward)/count : 0.0f);
+    sprintf(lines[5],"Muertes %lu / disparos %lu / segundos simulados %.1f",deaths+parallelRemoteDeaths,
+        shots+parallelRemoteShots,seconds+parallelRemoteSeconds);
+    sprintf(lines[6],"Decisiones remotas confirmadas %lu",parallelImportedDecisions);
+    sprintf(lines[7],"Informe: logs/ai/W%02d/SUMMARY.LOG y GROUP*.json",aiSessionSlot);
+    parallelPath(path,aiSessionSlot,"SUMMARY.LOG"); file = fopen(path,"w");
+    if (file) {
+        for (int i = 0; i < 8; ++i) fprintf(file,"%s\n",lines[i]);
+        if (fclose(file) != 0) complete = 0;
+    } else complete = 0;
+    if (!complete) strcpy(lines[0],"INCOMPLETO / REVISAR INFORME");
+    if (!visual) return;
+    setactivepage(page); cleardevice(); panel(7,10,633,330);
+    centered(25,lines[0],complete ? LIGHTGREEN : LIGHTRED,1);
+    for (int i = 1; i < 8; ++i) { setcolor(WHITE); outtextxy(14,50+i*31,lines[i]); }
+    centered(344,"ENTER o ESC: CERRAR",LIGHTGRAY,1); presentAIPage();
+    for (;;) { int key = getch(); if (key == 0 || key == 224) { getch(); continue; }
+        if (key == 13 || key == 27) break;
+    }
+}
+
 static void handleAIKey(int key) {
     if (key == 27) aiStop = 1;
     if (key == 22) requestLiveView(); /* BIOS entrega Ctrl+V como ASCII 22. */
+    /* BIOS conserva ASCII 14 para Ctrl+N y Ctrl+Shift+N, pero no los
+       modificadores del evento. Shift puede estar suelto al leer la cola.
+       F2 ofrece el mismo formulario sin depender de combinaciones host. */
+    if (key == 14 || key == 256+60) configureExperiences();
     if (aiVisual && (key == 'p' || key == 'P')) { aiPaused = !aiPaused; aiSingleStep = 0; }
     if (aiVisual && (key == 'r' || key == 'R') && aiSpeedIndex < AI_SPEED_MAX) ++aiSpeedIndex;
     if (aiVisual && (key == 'l' || key == 'L') && aiSpeedIndex > 0) --aiSpeedIndex;
@@ -699,7 +975,8 @@ static void drawNetworkView() {
         centered(130,"MODELO TABULAR",LIGHTCYAN,2);
         centered(170,"Para usar neuronas: M en la configuracion inicial.",WHITE,1);
     } else {
-        networkForward(nnWeights,aiTrace.observation,nnActivation);
+        if (aiKeyMode) keyForward(nnWeights,keyTraceInput,keyActivation);
+        else networkForward(nnWeights,aiTrace.observation,nnActivation);
         sprintf(text,"EP %lu | %d capas ocultas x %d | %u parametros | %s",
             displayEpisode,nnHidden,nnWidth,nnParameters,aiPaused ? "PAUSA" : "APRENDE");
         setcolor(WHITE); outtextxy(8,23,text);
@@ -717,18 +994,18 @@ static void drawNetworkView() {
             }
         }
         for (l = 0; l <= last; ++l) for (n = 0; n < nnSizes[l]; ++n) {
-            value = nnActivation[l][n]; selected = l == aiSelectedLayer && n == aiSelectedNeuron;
+            value = aiKeyMode ? keyActivation[l][n] : nnActivation[l][n]; selected = l == aiSelectedLayer && n == aiSelectedNeuron;
             color = fabs(value) < 0.001f ? DARKGRAY : (value >= 0.0f ? LIGHTCYAN : LIGHTMAGENTA);
             setfillstyle(SOLID_FILL,color); setcolor(selected ? YELLOW : WHITE);
             fillellipse(neuronX(l),neuronY(l,n),selected ? 6 : 4,selected ? 6 : 4);
-            if (l == 0) { setcolor(LIGHTGRAY); outtextxy(3,neuronY(l,n)-3,inputNames[n]); }
-            if (l == last) { setcolor(n == aiTrace.action ? YELLOW : LIGHTGRAY);
-                outtextxy(550,neuronY(l,n)-3,actionName(n)); }
+            if (l == 0) { setcolor(LIGHTGRAY); outtextxy(3,neuronY(l,n)-3,aiKeyMode ? keyInputName(n) : inputNames[n]); }
+            if (l == last) { setcolor((aiKeyMode ? (aiTrace.action & (1<<n)) != 0 : n == aiTrace.action) ? YELLOW : LIGHTGRAY);
+                outtextxy(550,neuronY(l,n)-3,aiKeyMode ? keyOutputName(n) : actionName(n)); }
         }
         base = nnOffsets[aiSelectedLayer]+aiSelectedNeuron*(nnSizes[aiSelectedLayer-1]+1);
         i = base+nnSizes[aiSelectedLayer-1];
         sprintf(text,"C%d N%d act:%+.3f sesgo:%+.4f d:%+.5f",aiSelectedLayer,aiSelectedNeuron,
-            nnActivation[aiSelectedLayer][aiSelectedNeuron],nnWeights[i],nnWeights[i]-nnPrevious[i]);
+            aiKeyMode ? keyActivation[aiSelectedLayer][aiSelectedNeuron] : nnActivation[aiSelectedLayer][aiSelectedNeuron],nnWeights[i],nnWeights[i]-nnPrevious[i]);
         setcolor(YELLOW); outtextxy(8,288,text);
         i = base+aiSelectedWeight;
         sprintf(text,"W%d:%+.4f d:%+.5f | max ajuste %.5f | Flechas:neurona W:peso",aiSelectedWeight,
@@ -736,7 +1013,7 @@ static void drawNetworkView() {
         setcolor(WHITE); outtextxy(8,303,text);
     }
     setcolor(LIGHTGRAY); outtextxy(8,321,"Cian: peso +  Magenta: peso -  Blanco: conexion seleccionada");
-    outtextxy(8,338,"R/L:vel F:MAX P:pausa N:paso V:datos Ctrl+V:3D ESC:salir");
+    outtextxy(8,338,"R/L:vel F:MAX P:pausa V:datos Ctrl+V:3D F2/Ctrl+N:exp ESC:salir");
     presentAIPage();
 }
 
@@ -753,7 +1030,8 @@ static void drawNumericNetworkView() {
     } else {
         /* Un forward para toda la pagina: cada fila pertenece al mismo estado
            y a los mismos pesos actuales, tambien cuando el juego esta pausado. */
-        networkForward(nnWeights,aiTrace.observation,nnActivation);
+        if (aiKeyMode) keyForward(nnWeights,keyTraceInput,keyActivation);
+        else networkForward(nnWeights,aiTrace.observation,nnActivation);
         if (aiNumericPage >= numericPageCount()) aiNumericPage = numericPageCount()-1;
         first = aiNumericPage*AI_NUMERIC_ROWS;
         sprintf(text,"EP %lu | s=%d | pagina %d/%d | %d neuronas | %s",displayEpisode,
@@ -776,7 +1054,7 @@ static void drawNumericNetworkView() {
         setcolor(LIGHTGRAY); outtextxy(8,307,"float32: 9 cifras significativas / entrada sin sesgo: --");
     }
     setcolor(LIGHTGRAY); outtextxy(8,322,"RePag/AvPag o Arriba/Abajo: pagina  P:pausa N:paso V:vista");
-    outtextxy(8,338,"R/L:vel F:MAX V:datos Ctrl+V:3D ESC:guardar/salir");
+    outtextxy(8,338,"R/L:vel F:MAX Ctrl+V:3D F2/Ctrl+N:exp ESC:guardar/salir");
     presentAIPage();
 }
 
@@ -791,21 +1069,24 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
     int observation, next, action, steps = 0, i, dead, terminal, firstStep, speed, stepping, aimed;
     int stepLimit = AI_EPISODE_STEPS;
     long oldKills, oldScore, oldDodges;
-    unsigned long oldShots, oldDepletions, decisionStart, budget, elapsed;
-    float reward, values[AI_ACTIONS];
+    unsigned long oldShots, oldDepletions, oldHits, oldGains, decisionStart, budget, elapsed;
+    float reward, feedback, values[AI_ACTIONS], input[KEY_INPUTS], value;
     aiCurriculumActive = training && aiCurriculumEnabled;
     aiCurriculumStage = aiCurriculumActive ? curriculumPhase() : 4;
-    if (aiCurriculumActive && !aiCurriculumStage) stepLimit = 100; /* 2 s: tres balas, sin recarga. */
+    if (aiCurriculumActive && !aiCurriculumStage) stepLimit = aiKeyMode ? 200 : 100;
     if (aiCurriculumActive && aiCurriculumStage == 4 && !aiCurriculum.seed) {
         aiCurriculum.seed = (unsigned long)time(NULL)^aiRng^gameMillis();
         if (!aiCurriculum.seed) aiCurriculum.seed = 1UL;
         aiRng ^= aiCurriculum.seed; seed = (unsigned int)(aiRandom() >> 8);
     }
     memset(&result,0,sizeof(result)); srand(seed); startGame(); episodeReward = 0.0f;
+    keyAmmoPending = keyAmmoFired = 0; keyAmmoClock = 0.0f;
     while (state == PLAYING && steps < stepLimit && !aiStop) {
         pollAIKeys(); parallelTick();
         /* Cambiar de escena al avanzar la tanda, sin inventar una muerte. */
-        if (aiCurriculumActive && curriculumPhase() != aiCurriculumStage) break;
+        /* V10 cierra la partida antes de cambiar de tanda: sus transiciones
+           y metricas finales siempre conservan un limite de episodio valido. */
+        if (aiCurriculumActive && !aiKeyMode && curriculumPhase() != aiCurriculumStage) break;
         while (aiPaused && !aiSingleStep && !aiStop) {
             serviceLiveView(); parallelTick();
             if (aiVisual && gameMillis()-aiLastFrame >= aiFrameInterval()) {
@@ -820,14 +1101,18 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
         stepping = aiSingleStep;
         aiCollectTrace = aiVisual && (stepping || gameMillis()-aiLastFrame >= aiFrameInterval());
         observation = observeState();
+        if (aiKeyMode) memcpy(input,keyInput,sizeof(input));
         aimed = shotOpportunity();
-        action = randomPolicy ? (int)((aiRandom() >> 8) % AI_ACTIONS) :
+        action = randomPolicy ? (int)((aiRandom() >> 8) % (aiKeyMode ? 32 : AI_ACTIONS)) :
             chooseAction(observation,training ? exploration : 0.0f);
         aiAction = action; captureDecision(observation,action); applyAction(action);
         oldKills = kills; oldScore = score; oldShots = shotsFired; oldDodges = dodges;
         oldDepletions = ammoDepletions;
+        oldHits = shipHits; oldGains = lifeGains;
+        feedback = 0.0f;
         for (i = 0; i < AI_STEPS && state == PLAYING && steps < stepLimit; ++i) {
             updateGame(0.02f); ++steps;
+            if (aiKeyMode) feedback += keyFeedback(0.02f,(unsigned int)action);
             serviceLiveView();
             if (aiLiveActive && !stepping && speed > 0 && speed <= 2 && i%2 == 1 && i < AI_STEPS-1) {
                 budget = decisionBudget((unsigned long)(steps-firstStep)*20UL,speed);
@@ -835,7 +1120,8 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
             }
         }
         dead = lives == 0; terminal = dead || steps >= stepLimit;
-        reward = transitionReward(oldKills,oldScore,oldShots,oldDodges,oldDepletions,dead);
+        reward = transitionReward(oldKills,oldScore,oldShots,oldDodges,oldDepletions,dead)+feedback+
+            sectorEventsReward(oldHits,oldGains);
         if (aiCurriculumActive && !aiCurriculumStage && !aiNeural)
             reward += (shotsFired-oldShots)*rewardWaste; /* Disparar al vacio nunca suma. */
         next = observeState();
@@ -845,13 +1131,30 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
         }
         episodeReward += reward;
         if (terminal && aiVisual && aiSpeedIndex != AI_SPEED_MAX) aiCollectTrace = 1;
-        if (training && aiActor) parallelRecord(observation,action,reward,next,terminal);
+        if (training && aiActor) {
+            if (aiKeyMode) {
+                parallelRecordKey(input,action,reward,keyInput,terminal);
+                if (!terminal && parallelCount >= PAR_SYNC_DECISIONS && !parallelFlush()) { aiParallelError = aiStop = 1; }
+            } else parallelRecord(observation,action,reward,next,terminal);
+        }
         if (training && !aiActor) {
-            updateQ(observation,action,reward,next,terminal); ++learning.decisions;
+            if (aiKeyMode) updateKeyQ(input,action,reward,keyInput,terminal);
+            else updateQ(observation,action,reward,next,terminal);
+            ++learning.decisions;
         } else {
             /* Observar muestra valores reales, sin modificar la tabla. */
             aiTrace.valid = 1; aiTrace.next = next; aiTrace.terminal = terminal;
             aiTrace.reward = aiNeural && nnBounded ? nnNormalize(reward/NN_VALUE_SCALE) : reward;
+            if (aiKeyMode) {
+                value = keyForward(nnWeights,keyInput,keyScratch);
+                unsigned int nextKeys = keyMask(keyScratch);
+                value = keyForward(nnTarget,keyInput,keyScratch);
+                aiTrace.bestNext = keyQ(value,keyScratch,nextKeys);
+                aiTrace.target = nnNormalize(reward/NN_VALUE_SCALE+(terminal ? 0.0f : aiGamma*nnRestore(aiTrace.bestNext)));
+                value = keyForward(nnWeights,input,keyActivation);
+                aiTrace.before = aiTrace.after = keyQ(value,keyActivation,action);
+                for (i = 0; i < KEY_OUTPUTS; ++i) aiTrace.values[i] = keyActivation[nnHidden+1][i];
+            } else {
             policyValues(next,values); aiTrace.bestNext = values[0];
             for (i = 0; i < AI_ACTIONS; ++i) {
                 if (values[i] > aiTrace.bestNext) aiTrace.bestNext = values[i];
@@ -860,6 +1163,7 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
             aiTrace.target = aiNeural && nnBounded ?
                 nnNormalize(reward/NN_VALUE_SCALE+(terminal ? 0.0f : aiGamma*nnRestore(aiTrace.bestNext))) :
                 reward+(terminal ? 0.0f : aiGamma*aiTrace.bestNext);
+            }
         }
         /* Las trazas del panel se muestrean: MAX 2 Hz, otros niveles 10 Hz.
            Cada decision sigue ajustando el modelo aunque no se dibuje. */
@@ -888,13 +1192,18 @@ static int initializeWorld() {
     if (!loadMesh(shipPath,&meshes[0]) || !loadMesh(bulletPath,&meshes[1]) ||
         !loadMesh(rockPath,&meshes[2])) return 0;
     for (i = 0; i < 3; ++i) shadeMesh(&meshes[i],i);
+    if (aiSectorSensors) {
+        if (!loadMesh(lifePath,&meshes[3])) return 0;
+        shadeMesh(&meshes[3],3);
+    }
     return buildScene();
 }
 
 static int openAIGraphics() {
-    int gd = VGA, gm = VGAMED;
+    int gd = VGA, gm = VGAMED, status;
     initgraph(&gd,&gm,"BGI");
-    if (graphresult() != grOk) return 0;
+    status = graphresult();
+    if (status != grOk) { printf("BGI: %d %s\n",status,grapherrormsg(status)); return 0; }
     page = 1; setbkcolor(BLACK); setactivepage(0); cleardevice();
     setactivepage(1); cleardevice(); setvisualpage(0);
     return 1;
@@ -913,6 +1222,9 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     int evaluation = 0, randomPolicy = 0, loaded, locked = 0, error = 0;
     /* El lote con panel conserva controles/resumen sin necesitar teclado al arrancar. */
     int directPanel = argc == 3 && !strcmp(argv[1],"--train-ui");
+    int experienceMode = argc == 3 && !strcmp(argv[1],"--experience");
+    int oldTraining = argc == 3 && !strcmp(argv[1],"--train-v8");
+    int oldKeyTraining = argc == 3 && !strcmp(argv[1],"--train-v10");
     int interactive = argc == 1 || directPanel, graphicsReady = 0, ran = 0, i;
     char *end;
     char uiMessage[100] = "";
@@ -924,6 +1236,10 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     aiSpeedIndex = AI_SPEED_MAX; aiSavedSpeed = 0; aiFast = 1; aiActualSpeed = 0.0f;
     aiLiveWanted = aiLiveActive = 0; aiCollectTrace = 1;
     aiActor = aiParallelError = parallelCoordinator = parallelStopping = 0;
+    aiStartFresh = 0; aiExpectedCoordinator = 0UL;
+    _fmemset(parallelAudits,0,sizeof(parallelAudits)); parallelRequestSerial = 0UL;
+    parallelRemoteRocks = parallelRemotePoints = parallelRemoteDeaths = parallelRemoteShots = 0UL;
+    parallelRemoteReward = parallelRemoteSeconds = 0.0f;
     parallelCount = parallelImported = parallelImportedDecisions = parallelLastPoll = 0UL;
     parallelProduced = 0UL;
     parallelPendingSequence = parallelSentBatches = parallelRefreshes = 0UL;
@@ -932,10 +1248,15 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     end = getenv("NAVIA_SLOT"); aiSessionSlot = end ? atoi(end) : 0;
     if (aiSessionSlot < 0 || aiSessionSlot > PAR_SLOTS) aiSessionSlot = 0;
     end = getenv("NAVIA_TOKEN"); aiSessionToken = end ? strtoul(end,NULL,10) : (unsigned long)time(NULL);
+    end = getenv("NAVIA_PARENT"); if (end) aiExpectedCoordinator = strtoul(end,NULL,10);
+    if (experienceMode && (!aiExpectedCoordinator || !aiSessionSlot)) {
+        printf("--experience requiere una sesion y un coordinador fijados por el supervisor.\n"); return 1;
+    }
     if (aiSessionSlot) sprintf(aiSessionDir,"A:\\logs\\ai\\W%02d",aiSessionSlot);
     else strcpy(aiSessionDir,"A:\\logs\\ai");
     configureLiveSlot(aiSessionSlot);
     aiMeasuredSim = aiMeasuredWall = 0UL; aiReplayHead = aiReplayCount = 0;
+    keyReplayHead = keyReplayCount = 0;
     aiSelectedLayer = 1; aiSelectedNeuron = aiSelectedWeight = aiSetupField = 0;
     aiNumericPage = 0;
     aiNeural = readNetworkSelection(&nnHidden,&nnWidth);
@@ -944,35 +1265,54 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     sprintf(aiHiddenText,"%d",nnHidden); sprintf(aiWidthText,"%d",nnWidth);
     aiHistoryHead = aiHistoryCount = 0; memset(&aiTrace,0,sizeof(aiTrace));
     for (i = 0; i < 3; ++i) aiTrace.kind[i] = -1;
-    aiVisual = interactive || (argc == 2 && !strcmp(argv[1],"--watch"));
+    aiVisual = interactive || experienceMode || (argc == 2 && !strcmp(argv[1],"--watch"));
     if (argc == 2 && !strcmp(argv[1],"--watch")) {
         evaluation = 1; aiLearning = 0; aiSpeedIndex = aiSavedSpeed = 0;
     }
     else if (argc == 3 && (!strcmp(argv[1],"--train") || !strcmp(argv[1],"--eval") ||
-                          !strcmp(argv[1],"--random") || directPanel)) {
+                          !strcmp(argv[1],"--random") || directPanel || experienceMode || oldTraining || oldKeyTraining)) {
         limit = strtoul(argv[2],&end,10);
         if (end == argv[2] || *end || argv[2][0] == '-' || limit > 1000000UL) {
             printf("Cantidad invalida: usar 0..1000000 episodios.\n"); return 1;
         }
-        evaluation = !directPanel && strcmp(argv[1],"--train") != 0;
+        evaluation = !directPanel && !experienceMode && !oldTraining && !oldKeyTraining && strcmp(argv[1],"--train") != 0;
         randomPolicy = !strcmp(argv[1],"--random"); aiLearning = !evaluation;
         if (evaluation && !limit) { printf("La evaluacion requiere episodios > 0.\n"); return 1; }
+        if (experienceMode && !limit) { printf("Una experiencia requiere muestras > 0.\n"); return 1; }
     } else if (argc != 1) {
-        printf("NAVIA [--train N | --train-ui N | --eval N | --random N | --watch]\n"); return 1;
+        printf("NAVIA [--train N | --train-ui N | --train-v8 N | --train-v10 N | --eval N | --random N | --watch]\n"); return 1;
     }
     /* Entrenar usa la version acotada; evaluar conserva la seleccion antigua. */
-    if (!evaluation) { nnBounded = 1; aiShortSensors = 1; networkShape(nnHidden,nnWidth); }
+    if (!evaluation) {
+        aiNeural = nnBounded = aiShortSensors = 1; aiKeyMode = !oldTraining;
+        aiSectorSensors = !oldTraining && !oldKeyTraining;
+        if (experienceMode) {
+            /* NET.CFG se reescribe al guardar. Heredar del coordinador fijado
+               evita interpretar una lectura parcial como otra version. */
+            ParallelCoordinator owner;
+            for (i = 0; i < 100; ++i) {
+                if (parallelReadCoordinator(&owner) && owner.session == aiExpectedCoordinator) break;
+                delay(10);
+            }
+            if (i == 100 || (memcmp(owner.magic,"NAVCOOR6",8) && memcmp(owner.magic,"NAVCOOR7",8))) {
+                strcpy(uiMessage,"No hay coordinador compatible para esta experiencia."); error = 1; goto cleanup;
+            }
+            aiSectorSensors = !memcmp(owner.magic,"NAVCOOR7",8);
+        }
+        networkShape(nnHidden,nnWidth);
+    }
     if (interactive) {
         graphicsReady = openAIGraphics();
         if (!graphicsReady) { printf("No se pudo iniciar BGI.\n"); return 1; }
         aiSetupNotice[0] = 0;
         for (;;) {
-            if (!directPanel && !configureAI(&limit)) {
+            if (!directPanel) loadAISetup();
+            if (!directPanel && (!chooseAIStart() || !configureAI(&limit))) {
                 setactivepage(0); setvisualpage(0); closegraph(); return 0;
             }
             mkdir("A:\\logs"); mkdir("A:\\logs\\ai");
             locked = acquireTraining();
-            if (locked || parallelJoin()) break;
+            if (locked || (!aiStartFresh && parallelJoin())) break;
             if (directPanel) {
                 strcpy(uiMessage,"No se puede unir al coordinador. Revisa las sesiones activas.");
                 error = 1; goto cleanup;
@@ -984,18 +1324,31 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     aiBatchLimit = limit;
     mkdir("A:\\logs"); mkdir("A:\\logs\\ai");
     if (!evaluation && !locked) {
-        locked = acquireTraining();
+        /* Un actor gestionado nunca toma el puesto del aprendiz si este cae. */
+        locked = experienceMode ? 0 : acquireTraining();
         if (!locked && !parallelJoin()) {
             strcpy(uiMessage,"No se puede unir al coordinador. Usa el lanzador Windows actualizado.");
             error = 1; goto cleanup;
         }
     }
-    loaded = aiActor ? (parallelRefreshActor() ? 1 : -1) : loadLearning(!evaluation);
+    if (interactive && !directPanel && !aiActor && aiStartFresh) {
+        if (!archiveAIModel()) {
+            strcpy(uiMessage,"No se pudo respaldar o hay experiencias pendientes. Datos conservados.");
+            error = 1; goto cleanup;
+        }
+        if (aiKeyMode) newKeyLearning(nnHidden,nnWidth,aiSectorSensors);
+        else if (aiNeural) newNetworkLearning(nnHidden,nnWidth); else newLearning();
+        loaded = 0;
+    } else loaded = aiActor ? (parallelRefreshActor() ? 1 : -1) : loadLearning(!evaluation);
     if (loaded < 0 || (aiActor && !loaded)) {
         strcpy(uiMessage,"Checkpoint invalido. Se conserva la tabla en disco."); error = 1; goto cleanup;
     }
     if (evaluation && !loaded) {
         strcpy(uiMessage,"Falta el modelo seleccionado. Entrena NAVIA antes de evaluar.");
+        error = 1; goto cleanup;
+    }
+    if (interactive && !directPanel && !aiStartFresh && !loaded) {
+        strcpy(uiMessage,"No existe esa IA guardada. Inicia de cero o elige otra arquitectura.");
         error = 1; goto cleanup;
     }
     if (!evaluation && !loadCurriculum(loaded)) {
@@ -1009,6 +1362,9 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
         }
         parallelCoordinator = 1;
         if (!parallelPublishCoordinator()) { error = 1; goto cleanup; }
+        if (interactive && !directPanel && !saveAISetup(limit)) {
+            strcpy(uiMessage,"Modelo guardado; no se pudo guardar SETUP.CFG."); error = 1; goto cleanup;
+        }
     }
     if (aiActor) aiRng ^= aiSessionToken+((unsigned long)aiSessionSlot*2654435761UL);
     if (aiVisual && !graphicsReady) {
@@ -1046,13 +1402,14 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     }
     /* El ultimo lote puede tener menos de 100 decisiones; confirmarlo al salir. */
     if (aiActor && !error && !parallelFinish()) error = 1;
+    if (experienceMode && !error && !aiParallelError && !parallelWriteDone(done)) error = 1;
     /* El aprendiz sigue vivo despues de su lote mientras otros aportan.
        Esc en el coordinador propaga parada; aun asi confirma los lotes pendientes. */
     if (parallelCoordinator) {
-        if (!aiStop && (parallelActors() || parallelPending())) {
+        if (!aiStop && (parallelActors() || parallelPending() || parallelLaunching())) {
             printf("COORDINADOR: lote propio terminado; sigue atendiendo actores.\n"); fflush(stdout);
         }
-        while (!error && !aiParallelError && (parallelActors() || parallelPending())) {
+        while (!error && !aiParallelError && (parallelActors() || parallelPending() || parallelLaunching())) {
             pollAIKeys(); parallelTick(); serviceLiveView();
             if (aiVisual && gameMillis()-aiLastFrame >= 500UL) { drawAIFrame(); aiLastFrame = gameMillis(); }
             delay(10);
@@ -1060,6 +1417,11 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
     }
     if (aiParallelError) error = 1;
     if (!evaluation && !aiActor && !error && !saveLearning()) error = 1;
+    if (!evaluation && !aiActor && !error) {
+        /* Releer lo guardado comprueba bytes/checksum, no solo fwrite/rename. */
+        unsigned long expectedChecksum = learning.checksum;
+        if (!readTrainingModel(modelPath()) || learning.checksum != expectedChecksum) error = 1;
+    }
     if (error) strcpy(uiMessage,aiParallelError ?
         "Error en colas/transaccion o escritura. Pendientes conservados." :
         "Error al escribir aprendizaje o metricas. Revisa logs/ai.");
@@ -1067,9 +1429,11 @@ cleanup:
     if (parallelCoordinator) { parallelStopping = 1; parallelPublishCoordinator(); }
     parallelLeave();
     if (aiLiveWanted) requestLiveView(); /* Cerrar tambien al mostrar el resumen. */
-    if (locked) remove(lockPath); /* Liberar tambien al esperar el resumen final. */
+    if (locked) remove(lockPath); /* Conservar la posibilidad de iniciar otro lote al revisar el informe. */
+    if (ran && !evaluation && !aiActor) summarizeAISession(done,initialEpisodes,totalRocks,totalPoints,
+        deaths,totalShots,totalReward,totalSeconds,error,graphicsReady && interactive);
     if (graphicsReady) {
-        if (interactive) {
+        if (interactive && (!ran || aiActor || evaluation)) {
             if (!error) sprintf(uiMessage,aiActor ? "Actor: %lu episodios enviados | Modelo %lu" :
                 "Propios %lu | Total compartido %lu",done,learning.episodes);
             showAIMessage(error ? "ERROR" : (aiStop ? "DETENIDO Y GUARDADO" : "LOTE TERMINADO"),uiMessage);

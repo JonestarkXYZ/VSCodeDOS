@@ -8,6 +8,9 @@
 #define PAR_RESULTS 100
 /* Se publica entre partidas: admitir la ultima partida completa de hasta 500 pasos. */
 #define PAR_CAPACITY (AI_EPISODE_STEPS/AI_STEPS+PAR_SYNC_DECISIONS)
+#define PAR_KEY_CAPACITY 128
+/* V10 envia tambien durante una partida: buffer continuo menor de 64 KiB. */
+static KeyExperience far parallelKeyExperience[PAR_KEY_CAPACITY];
 struct ParallelBatch {
     char magic[8];
     unsigned long session, sequence, count;
@@ -48,11 +51,34 @@ static ParallelGroup parallelGroup;
 static int parallelResultCount, parallelGrouped;
 static unsigned long parallelPendingSequence, parallelSentBatches, parallelRefreshes;
 static unsigned long parallelCount, parallelSequence = 1UL, parallelLastPoll;
+/* Recibos independientes del ACK: contrastan produccion e importacion.
+   Solo ulong en el protocolo nuevo para compartir el layout con Windows. */
+struct ParallelAudit {
+    char magic[8];
+    unsigned long session, sequence, episodes, decisions, checksum;
+};
+struct ParallelRequest {
+    char magic[8];
+    unsigned long session, serial, workers, samples, hidden, width, model, checksum;
+};
+struct ParallelSummary {
+    char magic[8];
+    unsigned long session, groups, workers, verified, expected, imported, decisions, failed, checksum;
+};
+static ParallelAudit far parallelAudits[PAR_SLOTS];
+static unsigned long parallelRequestSerial;
+static unsigned long parallelCoordinatorSeen;
+static unsigned long parallelRemoteRocks, parallelRemotePoints, parallelRemoteDeaths, parallelRemoteShots;
+static float parallelRemoteReward, parallelRemoteSeconds;
 static unsigned long parallelImported, parallelImportedDecisions;
 static unsigned long parallelProduced;
 static int parallelCoordinator, parallelStopping, parallelPollSlot = 1;
 static const char parallelCoordPath[] = "A:\\logs\\ai\\COORD.DAT";
 static const char parallelTxnPath[] = "A:\\logs\\ai\\APPLY.TXN";
+
+/* La geometria y los tipos son parte del contrato, aunque el layout coincida. */
+static const char *parallelCoordMagic() { return aiSectorSensors ? "NAVCOOR7" : (aiKeyMode ? "NAVCOOR6" : "NAVCOOR5"); }
+static const char *parallelKeyMagic() { return aiSectorSensors ? "NAVEXP06" : "NAVEXP05"; }
 
 static void parallelPath(char *path, int slot, const char *name) {
     sprintf(path,"A:\\logs\\ai\\W%02d\\%s",slot,name);
@@ -84,7 +110,7 @@ static int parallelPublish(const char *path, const char *temporary, const void *
 
 static int parallelReadCoordinator(ParallelCoordinator *value) {
     if (!parallelRead(parallelCoordPath,value,sizeof(*value)) ||
-        (memcmp(value->magic,"NAVCOOR3",8) && memcmp(value->magic,"NAVCOOR4",8) && memcmp(value->magic,"NAVCOOR5",8)) || value->slot < 0 || value->slot > PAR_SLOTS ||
+        (memcmp(value->magic,"NAVCOOR3",8) && memcmp(value->magic,"NAVCOOR4",8) && memcmp(value->magic,"NAVCOOR5",8) && memcmp(value->magic,"NAVCOOR6",8) && memcmp(value->magic,"NAVCOOR7",8)) || value->slot < 0 || value->slot > PAR_SLOTS ||
         value->neural < 0 || value->neural > 1 ||
         (value->neural && (value->hidden < 1 || value->hidden > 3 || value->width < 4 || value->width > 16))) return 0;
     return value->checksum == parallelStructChecksum(value,sizeof(*value));
@@ -102,7 +128,7 @@ static int parallelOwnerAlive(const ParallelCoordinator *value) {
 
 static int parallelPublishCoordinator() {
     ParallelCoordinator value;
-    memset(&value,0,sizeof(value)); memcpy(value.magic,aiNeural && aiShortSensors ? "NAVCOOR5" : (aiNeural && nnBounded ? "NAVCOOR4" : "NAVCOOR3"),8);
+    memset(&value,0,sizeof(value)); memcpy(value.magic,aiKeyMode ? parallelCoordMagic() : (aiNeural && aiShortSensors ? "NAVCOOR5" : (aiNeural && nnBounded ? "NAVCOOR4" : "NAVCOOR3")),8);
     value.session = aiSessionToken; value.slot = aiSessionSlot; value.neural = aiNeural;
     value.hidden = nnHidden; value.width = nnWidth; value.stopping = parallelStopping;
     value.checksum = parallelStructChecksum(&value,sizeof(value));
@@ -112,12 +138,22 @@ static int parallelPublishCoordinator() {
 static int parallelJoin() {
     ParallelCoordinator value;
     char path[80];
-    FILE *file;
-    if (!aiSessionSlot || !parallelReadCoordinator(&value) || value.stopping || !parallelOwnerAlive(&value)) return 0;
+    FILE *file; int attempt;
+    if (!aiSessionSlot) return 0;
+    /* El primer join tambien puede coincidir con la publicacion por rename. */
+    for (attempt = 0; attempt < 100; ++attempt) {
+        if (parallelReadCoordinator(&value)) break;
+        delay(10);
+    }
+    if (attempt == 100 || value.stopping || !parallelOwnerAlive(&value)) return 0;
     /* Un actor corto no puede interpretar experiencias de sensores de 360. */
-    if (value.neural && memcmp(value.magic,"NAVCOOR5",8)) return 0;
+    if (value.neural && memcmp(value.magic,parallelCoordMagic(),8)) return 0;
+    if (aiExpectedCoordinator && value.session != aiExpectedCoordinator) return 0;
+    parallelCoordinatorSeen = gameMillis();
     aiActor = 1; aiNeural = value.neural;
-    nnBounded = !memcmp(value.magic,"NAVCOOR5",8); aiShortSensors = nnBounded;
+    aiSectorSensors = !memcmp(value.magic,"NAVCOOR7",8);
+    aiKeyMode = aiSectorSensors || !memcmp(value.magic,"NAVCOOR6",8);
+    nnBounded = aiKeyMode || !memcmp(value.magic,"NAVCOOR5",8); aiShortSensors = nnBounded;
     if (aiNeural) networkShape(value.hidden,value.width);
     parallelPath(path,aiSessionSlot,"ACTOR.ON"); file = fopen(path,"w");
     if (!file) { aiActor = 0; return 0; }
@@ -177,7 +213,7 @@ static int parallelAcknowledge(int slot, unsigned long session, unsigned long se
 static int parallelRecoverTransaction() {
     ParallelTransaction value;
     if (!fileExists(parallelTxnPath)) return 1;
-    if (!parallelRead(parallelTxnPath,&value,sizeof(value)) || memcmp(value.magic,"NAVTXN01",8) ||
+    if (!parallelRead(parallelTxnPath,&value,sizeof(value)) || memcmp(value.magic,aiSectorSensors ? "NAVTXN02" : "NAVTXN01",8) ||
         value.slot < 1 || value.slot > PAR_SLOTS || value.neural != aiNeural ||
         (aiNeural && (value.hidden != nnHidden || value.width != nnWidth)) ||
         value.checksum != parallelStructChecksum(&value,sizeof(value))) return 0;
@@ -197,8 +233,8 @@ static unsigned long parallelModelChecksum() {
 
 static unsigned long parallelGroupChecksum() {
     unsigned long hash = parallelStructChecksum(&parallelGroup,sizeof(parallelGroup));
-    const unsigned char far *bytes = (const unsigned char far *)parallelExperience;
-    unsigned int i, size = (unsigned int)parallelGroup.count*sizeof(Experience);
+    const unsigned char far *bytes = aiKeyMode ? (const unsigned char far *)parallelKeyExperience : (const unsigned char far *)parallelExperience;
+    unsigned int i, size = (unsigned int)parallelGroup.count*(aiKeyMode ? sizeof(KeyExperience) : sizeof(Experience));
     for (i = 0; i < size; ++i) { hash ^= bytes[i]; hash *= 16777619UL; }
     bytes = (const unsigned char far *)parallelResults;
     size = parallelGroup.results*sizeof(ParallelResult);
@@ -210,14 +246,15 @@ static int parallelLoadBatch(int slot) {
     char path[80], magic[8]; FILE *file;
     unsigned int i, previous = 0; int ok;
     Experience item;
+    KeyExperience keyItem;
     ParallelResult entry;
     parallelPath(path,slot,"READY.DAT"); file = fopen(path,"rb");
     if (!file) { parallelPath(path,slot,"NEXT.DAT"); file = fopen(path,"rb"); }
     if (!file) return 0;
     ok = fread(magic,sizeof(magic),1,file) == 1 && fseek(file,0L,SEEK_SET) == 0;
-    parallelGrouped = ok && (!memcmp(magic,"NAVEXP04",8) || !memcmp(magic,"NAVEXP03",8) || !memcmp(magic,"NAVEXP02",8));
+    parallelGrouped = ok && (!memcmp(magic,"NAVEXP06",8) || !memcmp(magic,"NAVEXP05",8) || !memcmp(magic,"NAVEXP04",8) || !memcmp(magic,"NAVEXP03",8) || !memcmp(magic,"NAVEXP02",8));
     /* La arquitectura numerica igual no significa sensores iguales. */
-    if (ok && aiNeural && memcmp(magic,aiShortSensors ? "NAVEXP04" : "NAVEXP03",8)) { fclose(file); return -1; }
+    if (ok && aiNeural && memcmp(magic,aiKeyMode ? parallelKeyMagic() : (aiShortSensors ? "NAVEXP04" : "NAVEXP03"),8)) { fclose(file); return -1; }
     if (parallelGrouped) {
         ok = fread(&parallelGroup,sizeof(parallelGroup),1,file) == 1;
         memset(&parallelBatch,0,sizeof(parallelBatch));
@@ -229,12 +266,20 @@ static int parallelLoadBatch(int slot) {
         ok = ok && !memcmp(magic,"NAVEXP01",8) && fread(&parallelBatch,sizeof(parallelBatch),1,file) == 1;
         parallelResultCount = 1;
     }
-    if (!ok || !parallelBatch.count || parallelResultCount < 1 || parallelResultCount > PAR_RESULTS ||
-        parallelBatch.count > PAR_CAPACITY || parallelBatch.neural != aiNeural ||
+    if (!ok || !parallelBatch.count || parallelResultCount < (aiKeyMode ? 0 : 1) || parallelResultCount > PAR_RESULTS ||
+        parallelBatch.count > (aiKeyMode ? PAR_KEY_CAPACITY : PAR_CAPACITY) || parallelBatch.neural != aiNeural ||
         (aiNeural && (parallelBatch.hidden != nnHidden || parallelBatch.width != nnWidth)) ||
         (!parallelGrouped && (parallelBatch.ammo < 0 || parallelBatch.ammo > AMMO_CAPACITY ||
         parallelBatch.result.interrupted < 0 || parallelBatch.result.interrupted > 1))) { fclose(file); return -1; }
     for (i = 0; i < parallelBatch.count; ++i) {
+        if (aiKeyMode) {
+            if (fread(&keyItem,sizeof(keyItem),1,file) != 1 || keyItem.mask > 31 || keyItem.terminal > 1 ||
+                !(keyItem.reward >= -100.0f && keyItem.reward <= 100.0f)) { ok = 0; break; }
+            for (int k = 0; k < KEY_INPUTS; ++k) if (!(keyItem.input[k] >= -1.0f && keyItem.input[k] <= 1.0f &&
+                keyItem.future[k] >= -1.0f && keyItem.future[k] <= 1.0f)) { ok = 0; break; }
+            if (!ok) break;
+            parallelKeyExperience[i] = keyItem; continue;
+        }
         if (fread(&item,sizeof(item),1,file) != 1 || item.state < 0 || item.state >= observationCount() ||
             item.next < 0 || item.next >= observationCount() || item.action < 0 || item.action >= AI_ACTIONS ||
             item.terminal < 0 || item.terminal > 1 || !(item.reward >= -100.0f && item.reward <= 100.0f)) {
@@ -253,11 +298,11 @@ static int parallelLoadBatch(int slot) {
             entry.ammo < 0 || entry.ammo > AMMO_CAPACITY ||
             !(entry.epsilon >= 0.0f && entry.epsilon <= 1.0f) ||
             entry.result.interrupted < 0 || entry.result.interrupted > 1 ||
-            (!entry.result.interrupted && !parallelExperience[entry.end-1].terminal)) { ok = 0; break; }
+            (!entry.result.interrupted && !(aiKeyMode ? parallelKeyExperience[entry.end-1].terminal : parallelExperience[entry.end-1].terminal))) { ok = 0; break; }
         previous = entry.end; parallelResults[i] = entry;
     }
     ok = ok && fgetc(file) == EOF && !ferror(file); fclose(file);
-    return ok && previous == parallelBatch.count && (parallelGrouped ?
+    return ok && (aiKeyMode ? previous <= parallelBatch.count : previous == parallelBatch.count) && (parallelGrouped ?
         parallelGroup.checksum == parallelGroupChecksum() :
         parallelBatch.checksum == parallelBatchChecksum(&parallelBatch)) ? 1 : -1;
 }
@@ -270,18 +315,25 @@ static int parallelImport(int slot) {
     int loaded = parallelLoadBatch(slot), record = aiCollectTrace, savedAmmo;
     float savedEpsilon;
     Experience item;
+    KeyExperience keyItem;
     ParallelResult entry;
+    ParallelAudit auditValue, *audit = &auditValue;
+    char receipt[80], receiptTemp[80];
+    _fmemcpy(audit,&parallelAudits[slot-1],sizeof(*audit));
     if (loaded <= 0) return loaded;
     if (parallelAcknowledged(slot,parallelBatch.session,parallelBatch.sequence))
         return parallelAcknowledge(slot,parallelBatch.session,parallelBatch.sequence) ? 1 : -1;
     if (fileExists(parallelTxnPath) || !saveLearning()) return -1;
-    memset(&transaction,0,sizeof(transaction)); memcpy(transaction.magic,"NAVTXN01",8);
+    memset(&transaction,0,sizeof(transaction)); memcpy(transaction.magic,aiSectorSensors ? "NAVTXN02" : "NAVTXN01",8);
     transaction.before = learning.checksum; transaction.slot = slot;
     transaction.session = parallelBatch.session; transaction.sequence = parallelBatch.sequence;
     transaction.neural = aiNeural; transaction.hidden = nnHidden; transaction.width = nnWidth;
     aiCollectTrace = 0;
     for (i = 0; i < parallelBatch.count; ++i) {
-        item = parallelExperience[i]; updateQ(item.state,item.action,item.reward,item.next,item.terminal);
+        if (aiKeyMode) {
+            keyItem = parallelKeyExperience[i];
+            updateKeyQ(keyItem.input,keyItem.mask,keyItem.reward,keyItem.future,keyItem.terminal);
+        } else { item = parallelExperience[i]; updateQ(item.state,item.action,item.reward,item.next,item.terminal); }
         ++learning.decisions;
     }
     aiCollectTrace = record;
@@ -307,6 +359,9 @@ static int parallelImport(int slot) {
         ++learning.episodes; learning.decisions = beforeDecisions+entry.end;
         ammunition = entry.ammo; exploration = entry.epsilon;
         loaded = logEpisode(&entry.result);
+        parallelRemoteRocks += entry.result.rocks; parallelRemotePoints += entry.result.points;
+        parallelRemoteDeaths += entry.result.dead; parallelRemoteShots += entry.result.shots;
+        parallelRemoteReward += entry.result.reward; parallelRemoteSeconds += entry.result.seconds;
     }
     learning.episodes = afterEpisodes; learning.decisions = afterDecisions;
     ammunition = savedAmmo; exploration = savedEpsilon;
@@ -314,7 +369,55 @@ static int parallelImport(int slot) {
         remove(parallelTxnPath) != 0) return -1;
     parallelImported += completed;
     parallelImportedDecisions += parallelBatch.count;
+    if (audit->session != parallelBatch.session) {
+        memset(audit,0,sizeof(*audit)); memcpy(audit->magic,"NAVAUD01",8);
+        audit->session = parallelBatch.session;
+    }
+    audit->sequence = parallelBatch.sequence;
+    audit->episodes += completed; audit->decisions += parallelBatch.count;
+    audit->checksum = parallelStructChecksum(audit,sizeof(*audit));
+    parallelPath(receipt,slot,"IMPORT.DAT"); parallelPath(receiptTemp,slot,"IMPORT.TMP");
+    if (!parallelPublish(receipt,receiptTemp,audit,sizeof(*audit))) return -1;
+    _fmemcpy(&parallelAudits[slot-1],audit,sizeof(*audit));
     return 1;
+}
+
+/* La solicitud precede a la reserva Windows: evita que el aprendiz termine
+   durante el arranque de las ventanas de experiencias. */
+static int parallelLaunching() {
+    char path[80];
+    parallelPath(path,aiSessionSlot,"SPAWN.REQ"); if (fileExists(path)) return 1;
+    parallelPath(path,aiSessionSlot,"SPAWN.ON"); return fileExists(path);
+}
+
+static int parallelRequestWorkers(unsigned long workers, unsigned long samples) {
+    ParallelRequest value; char path[80], temporary[80];
+    if (!parallelCoordinator || aiStop || !aiSessionSlot || !aiNeural || !workers ||
+        workers >= PAR_SLOTS || !samples || samples > 1000000UL || parallelLaunching()) return 0;
+    parallelPath(path,aiSessionSlot,"HOST.LCK"); if (!fileExists(path) || !saveLearning()) return 0;
+    memset(&value,0,sizeof(value)); memcpy(value.magic,"NAVREQ01",8);
+    value.session = aiSessionToken; value.serial = ++parallelRequestSerial;
+    value.workers = workers; value.samples = samples;
+    value.hidden = nnHidden; value.width = nnWidth; value.model = learning.checksum;
+    value.checksum = parallelStructChecksum(&value,sizeof(value));
+    parallelPath(path,aiSessionSlot,"SPAWN.REQ"); parallelPath(temporary,aiSessionSlot,"SPAWN.TMP");
+    return parallelPublish(path,temporary,&value,sizeof(value));
+}
+
+static int parallelReadSummary(ParallelSummary *value) {
+    char path[80]; parallelPath(path,aiSessionSlot,"SUMMARY.DAT");
+    return parallelRead(path,value,sizeof(*value)) && !memcmp(value->magic,"NAVSUM01",8) &&
+        value->session == aiSessionToken && value->checksum == parallelStructChecksum(value,sizeof(*value));
+}
+
+static int parallelWriteDone(unsigned long done) {
+    ParallelAudit value; char path[80], temporary[80];
+    memset(&value,0,sizeof(value)); memcpy(value.magic,"NAVDONE1",8);
+    value.session = aiSessionToken; value.sequence = parallelSequence-1UL;
+    value.episodes = done; value.decisions = parallelProduced;
+    value.checksum = parallelStructChecksum(&value,sizeof(value));
+    parallelPath(path,aiSessionSlot,"DONE.DAT"); parallelPath(temporary,aiSessionSlot,"DONE.TMP");
+    return parallelPublish(path,temporary,&value,sizeof(value));
 }
 
 static int parallelActors() {
@@ -344,8 +447,13 @@ static void parallelTick() {
     parallelLastPoll = now;
     if (aiActor) {
         if (parallelReadCoordinator(&value)) {
+            parallelCoordinatorSeen = now;
             if (value.stopping) aiStop = 1;
-            if (!parallelOwnerAlive(&value)) aiStop = aiParallelError = 1;
+            if (!parallelOwnerAlive(&value) || (aiExpectedCoordinator && value.session != aiExpectedCoordinator))
+                aiStop = aiParallelError = 1;
+        } else if (aiExpectedCoordinator && (!fileExists(lockPath) || now-parallelCoordinatorSeen > 3000UL)) {
+            /* COORD se publica por rename: una ausencia corta no es una caida. */
+            aiStop = aiParallelError = 1;
         }
         return;
     }
@@ -381,6 +489,14 @@ static void parallelRecord(int observation, int action, float reward, int next, 
     ++parallelProduced;
 }
 
+static void parallelRecordKey(const float *input, unsigned int mask, float reward, const float *future, int terminal) {
+    KeyExperience item;
+    if (parallelCount == PAR_KEY_CAPACITY) { aiParallelError = aiStop = 1; return; }
+    memcpy(item.input,input,sizeof(item.input)); memcpy(item.future,future,sizeof(item.future));
+    item.mask = mask; item.reward = reward; item.terminal = terminal;
+    parallelKeyExperience[parallelCount++] = item; ++parallelProduced;
+}
+
 static int parallelPublishBatch(const EpisodeResult *result) {
     char path[80], temporary[80]; FILE *file;
     unsigned int i; int ok; Experience item;
@@ -406,9 +522,9 @@ static int parallelPublishBatch(const EpisodeResult *result) {
 static int parallelPublishGroup(const char *name) {
     char path[80], temporary[80]; FILE *file;
     unsigned int i; int ok;
-    Experience item; ParallelResult entry;
+    Experience item; KeyExperience keyItem; ParallelResult entry;
     parallelPath(path,aiSessionSlot,name); if (fileExists(path)) return 0;
-    memset(&parallelGroup,0,sizeof(parallelGroup)); memcpy(parallelGroup.magic,aiNeural && aiShortSensors ? "NAVEXP04" : "NAVEXP03",8);
+    memset(&parallelGroup,0,sizeof(parallelGroup)); memcpy(parallelGroup.magic,aiKeyMode ? parallelKeyMagic() : (aiNeural && aiShortSensors ? "NAVEXP04" : "NAVEXP03"),8);
     parallelGroup.session = aiSessionToken; parallelGroup.sequence = parallelSequence;
     parallelGroup.count = parallelCount; parallelGroup.neural = aiNeural;
     parallelGroup.hidden = nnHidden; parallelGroup.width = nnWidth;
@@ -416,7 +532,8 @@ static int parallelPublishGroup(const char *name) {
     parallelPath(temporary,aiSessionSlot,"BATCH.TMP"); file = fopen(temporary,"wb"); if (!file) return 0;
     ok = fwrite(&parallelGroup,sizeof(parallelGroup),1,file) == 1;
     for (i = 0; ok && i < parallelCount; ++i) {
-        item = parallelExperience[i]; ok = fwrite(&item,sizeof(item),1,file) == 1;
+        if (aiKeyMode) { keyItem = parallelKeyExperience[i]; ok = fwrite(&keyItem,sizeof(keyItem),1,file) == 1; }
+        else { item = parallelExperience[i]; ok = fwrite(&item,sizeof(item),1,file) == 1; }
     }
     for (i = 0; ok && i < parallelResultCount; ++i) {
         entry = parallelResults[i]; ok = fwrite(&entry,sizeof(entry),1,file) == 1;
@@ -444,7 +561,7 @@ static int parallelWaitPending() {
         /* Al perder al aprendiz, persistir tambien el segundo lote sin tocar READY.
            El siguiente coordinador procesa READY primero y despues NEXT. */
         if (!fileExists(lockPath)) {
-            if (parallelCount && parallelResultCount && parallelPublishGroup("NEXT.DAT")) {
+            if (parallelCount && (parallelResultCount || aiKeyMode) && parallelPublishGroup("NEXT.DAT")) {
                 parallelCount = 0UL; parallelResultCount = 0;
             }
             return 0;

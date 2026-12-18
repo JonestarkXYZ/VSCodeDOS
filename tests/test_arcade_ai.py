@@ -116,6 +116,7 @@ class ArcadeAITests(unittest.TestCase):
                 ('src/NAVIA.CPP','NAVIA.CPP'),('src/ARCADE.CPP','ARCADE.CPP'),
                 ('src/NAVPOL.H','NAVPOL.H'),
                 ('src/NAVNET.H','NAVNET.H'),
+                ('src/NAVKEY.H','NAVKEY.H'),
                 ('src/NAVFAST.H','NAVFAST.H'),
                 ('src/NAVPAR.H','NAVPAR.H'),
                 ('../../tests/fixtures/AITEST.CPP','AITEST.CPP'),('../../src/paint_polygons.c','PPOLY.C'),
@@ -129,6 +130,9 @@ class ArcadeAITests(unittest.TestCase):
             steps = (
                 'config -set "cpu cycles=100000"','t:','cd BIN',
                 # Codigo far para el arnes y datos near iguales al entrenador real.
+                'TCC.EXE -mm -DTEST_CONTROL_ONLY -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\CONTROL.LOG',
+                'cd ..','C:\\AITEST.EXE','copy A:\\logs\\AITEST.LOG A:\\logs\\AICTRL.LOG',
+                'cd BIN',
                 'TCC.EXE -mm -DTEST_TABLE_ONLY -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                 'cd ..','C:\\AITEST.EXE','copy A:\\logs\\AITEST.LOG A:\\logs\\AITABLE.LOG',
                 'cd BIN',
@@ -145,7 +149,8 @@ class ArcadeAITests(unittest.TestCase):
             report = root/'logs/AITEST.LOG'
             self.assertTrue(report.is_file(),build)
             self.assertTrue((root/'logs/AITABLE.LOG').exists(),build)
-            result = (root/'logs/AITABLE.LOG').read_text()+report.read_text()
+            self.assertTrue((root/'logs/AICTRL.LOG').exists(),(root/'logs/CONTROL.LOG').read_text())
+            result = (root/'logs/AICTRL.LOG').read_text()+(root/'logs/AITABLE.LOG').read_text()+report.read_text()
             self.assertNotIn('FAIL',result,result+'\n'+build)
             self.assertIn('failures=0',result)
             self.assertEqual((root/'logs/ai/NAVIA.Q').stat().st_size,20200)

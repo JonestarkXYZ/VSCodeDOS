@@ -50,17 +50,18 @@ F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
 F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, entrada con camara orbital, HUD, vida verde, audio y configuracion IA
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
-F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador visual DOS, curriculum y red corta C*.Q/version 8
-F	70	projects/Arcade_IA/src/NAVNET.H	Red Q16 softsign NAVNN06/v8 y lectores v4/6 con su alcance original
-F	72	projects/Arcade_IA/src/NAVPAR.H	Coordinador corto NAVCOOR5/NAVEXP04, ACK y recuperacion sin mezclar sensores
-F	69	projects/Arcade_IA/src/NAVPOL.H	Ocho rayos de colision y politica compartida tabular/neural
+F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
+F	120	projects/Arcade_IA/src/NAVKEY.H	21 entradas, cinco teclas y Q factorizado; L/v11 y K/v10 aislados
+F	70	projects/Arcade_IA/src/NAVNET.H	Arquitectura/persistencia L/v11, K/v10 y redes antiguas v4/6/8
+F	72	projects/Arcade_IA/src/NAVPAR.H	NAVCOOR6/NAVEXP05 continuo, transacciones y recibos; lectores anteriores aislados
+F	69	projects/Arcade_IA/src/NAVPOL.H	Sensores y control compartidos; cinco teclas nuevas y acciones antiguas aisladas
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
 F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
 F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN softsign y formatos NAVNN07/05/03 versionados por sensores
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
 F	86	projects/Arcade_IA/tools/ai/train.py	Curriculum vacio/amarillos/rojos/blindados y validacion aislada en native9
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
-F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla compilaciones y sesiones NAVIA; supervisa un ARCADE propio por ventana
+F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
 F	105	projects/DOS/Audio/SOUND.C	Demo de tres efectos precargados con contador y reproduccion DMA asincrona
 F	106	projects/DOS/Audio/sounds.json	Recetas de disparo, explosion y aviso a 22050 Hz
@@ -78,17 +79,21 @@ F	66	tests/fixtures/AITEST.CPP	Prueba DOS de sensores, recompensas, Q-learning y
 F	62	tests/fixtures/ARCTEST.CPP	Regresion DOS de fisica, menus, pausa/configuracion, puntajes y audio de municion
 F	79	tests/fixtures/FASTEVAL.CPP	Evaluacion sin BGI de partidas completas con redes y referencias
 F	80	tests/fixtures/FASTTEST.CPP	Contraste DOS de sensores, salidas y transiciones preparadas
+F	121	tests/fixtures/KEYTEST.CPP	Verifica cinco teclas, sensores, feedback, gradiente, lotes parciales y framebuffer BGI
 F	112	tests/fixtures/MIXTEST.C	Mezcla real de cuatro voces, bytes DMA, loop, prioridad y recuperacion
 F	73	tests/fixtures/PARTEST.CPP	Regresion DOS de importacion unica, lotes parciales y recuperacion de transacciones
 F	51	tests/fixtures/POLYTEST.C	Regresion DOS de pixels, paginas, geometria y luz direccional
+F	123	tests/fixtures/SECTEST.CPP	Geometria 360 grados, paredes aprendidas, curacion real, observador y protocolo L
 F	33	tests/fixtures/SELKEY.C	Prueba DOS de flechas y repintado del selector
 F	108	tests/fixtures/SOUNDTEST.C	Arnes DOS de IRQ, duracion, pagina DMA, cancelacion y restauracion
 F	63	tests/test_arcade.py	Compila y prueba el juego real en un montaje DOS temporal
 F	67	tests/test_arcade_ai.py	Compila y verifica NAVIA en un montaje DOS temporal
-F	74	tests/test_arcade_parallel.py	Prueba lotes asincronos, transacciones y hasta cinco actores con un aprendiz DOS real
+F	74	tests/test_arcade_parallel.py	Prueba transacciones, formularios, respaldo, actores automaticos y auditoria DOS real
 F	109	tests/test_audio.py	Recetas, cache, arranque con build/RUN.BAT y reproduccion DMA real en DOSBox
 F	55	tests/test_mouse_wheel.py	Regresion de acumulacion, foco, teclado dirigido y activacion del puente
+F	122	tests/test_navia_keys.py	Ejecuta contrato V10 con Turbo C/DOSBox y conserva captura de cinco salidas
 F	81	tests/test_navia_native.py	Rangos y gradiente numerico; curriculum, compatibilidad y paridad Python/DOS
+F	124	tests/test_navia_sensors.py	Ejecuta regresiones L/v11 con Turbo C y DOSBox en montaje aislado
 F	116	tests/test_project_map.py	Regresion del extractor, alcance, IDs, enlaces, huellas y referencias internas
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
@@ -330,6 +335,7 @@ E	65	c	61
 E	65	c	69
 E	65	c	70
 E	65	c	72
+E	65	c	120
 E	65	i	50
 E	65	i	61
 E	65	i	69
@@ -363,9 +369,14 @@ E	68	r	60
 E	68	r	65
 E	68	r	119
 E	69	c	70
+E	69	c	120
 E	69	i	70
 E	69	i	78
+E	70	c	120
+E	70	i	120
 E	71	c	61
+E	71	c	65
+E	71	c	68
 E	71	r	118
 E	72	c	65
 E	72	c	69
@@ -485,3 +496,18 @@ E	115	d	27
 E	115	d	37
 E	115	d	116
 E	115	d	117
+E	121	c	61
+E	121	c	65
+E	121	c	69
+E	121	c	70
+E	121	c	72
+E	121	c	120
+E	121	i	65
+E	122	r	121
+E	123	c	61
+E	123	c	65
+E	123	c	69
+E	123	c	72
+E	123	c	120
+E	123	i	65
+E	124	r	123

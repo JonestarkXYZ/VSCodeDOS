@@ -117,6 +117,8 @@ static int ammunition;
 static float emptyAmmoSeconds;
 static unsigned long shotsFired;
 static unsigned long ammoDepletions; /* Eventos, no pasos transcurridos en cero. */
+/* Contadores de eventos reales: el entrenador separa dano y curacion. */
+static unsigned long shipHits, lifeGains;
 static float fireWait, invulnerable, playSeconds, scoreFlash;
 static char initials[4], loadError[100], scoreMessage[80];
 
@@ -234,21 +236,42 @@ struct LivePacket {
     Body body[BODY_COUNT];
     float floorZ[GRID_COUNT];
 };
-static LivePacket livePacket, liveIncoming;
+static LivePacket livePacket;
+/* Dejar heap near disponible para BGI y formularios del entrenador. */
+static LivePacket far liveIncoming;
+struct LiveLife { char magic[8]; unsigned long serial; Body pickup; unsigned long checksum; };
 
-static unsigned long liveChecksum(LivePacket *packet) {
+static unsigned long liveChecksum(LivePacket far *packet) {
     unsigned long hash = 2166136261UL, saved = packet->checksum;
     unsigned int i;
-    unsigned char *bytes = (unsigned char *)packet;
+    unsigned char far *bytes = (unsigned char far *)packet;
     packet->checksum = 0UL;
     for (i = 0; i < sizeof(*packet); ++i) { hash ^= bytes[i]; hash *= 16777619UL; }
     packet->checksum = saved; return hash;
 }
 
-static int writeLiveFrame(unsigned long episode, int action, int paused, float reward, float epsilon) {
+/* Lectura por bloques pequenos: stdio de Turbo C recibe punteros near. */
+static int readLiveBase(FILE *file) {
+    unsigned char block[128]; unsigned int offset = 0, size;
+    while (offset < sizeof(liveIncoming)) {
+        size = sizeof(liveIncoming)-offset; if (size > sizeof(block)) size = sizeof(block);
+        if (fread(block,size,1,file) != 1) return 0;
+        _fmemcpy((unsigned char far *)&liveIncoming+offset,block,size); offset += size;
+    }
+    return 1;
+}
+
+static unsigned long liveLifeChecksum(LiveLife *extra) {
+    unsigned long hash = 2166136261UL; unsigned int i;
+    const unsigned char *bytes = (const unsigned char *)extra;
+    for (i = 0; i < sizeof(*extra)-sizeof(unsigned long); ++i) { hash ^= bytes[i]; hash *= 16777619UL; }
+    return hash;
+}
+
+static int writeLiveFrame(unsigned long episode, int action, int paused, float reward, float epsilon, int sectors = 0) {
     FILE *file;
-    int ok;
-    memcpy(livePacket.magic,"NAVLIVE1",8); ++livePacket.serial;
+    int ok; LiveLife extra;
+    memcpy(livePacket.magic,sectors ? "NAVLIVE2" : "NAVLIVE1",8); ++livePacket.serial;
     livePacket.episode = episode; livePacket.action = action; livePacket.paused = paused;
     livePacket.reward = reward; livePacket.epsilon = epsilon; livePacket.depletions = ammoDepletions;
     livePacket.points = score; livePacket.rocks = kills; livePacket.avoided = dodges;
@@ -257,18 +280,28 @@ static int writeLiveFrame(unsigned long episode, int action, int paused, float r
     livePacket.checksum = liveChecksum(&livePacket);
     file = fopen(liveFramePaths[livePacket.serial%2UL],"wb"); if (!file) return 0;
     ok = fwrite(&livePacket,sizeof(livePacket),1,file) == 1;
+    if (ok && sectors) {
+        /* Extension ligada al mismo serial; NAVLIVE1 conserva su ABI exacto. */
+        memcpy(extra.magic,"NAVLIFE1",8); extra.serial = livePacket.serial;
+        extra.pickup = lifePickup; extra.checksum = liveLifeChecksum(&extra);
+        ok = fwrite(&extra,sizeof(extra),1,file) == 1;
+    }
     if (fclose(file) != 0) ok = 0;
     return ok;
 }
 
 static int readLiveFrame() {
     FILE *file;
-    int slot, ok, changed = 0, i;
+    int slot, ok, changed = 0, i, enhanced; LiveLife extra;
     for (slot = 0; slot < 2; ++slot) {
         file = fopen(liveFramePaths[slot],"rb"); if (!file) continue;
-        ok = fread(&liveIncoming,sizeof(liveIncoming),1,file) == 1;
+        ok = readLiveBase(file); enhanced = !_fmemcmp(liveIncoming.magic,"NAVLIVE2",8);
+        if (ok && enhanced) ok = fread(&extra,sizeof(extra),1,file) == 1 &&
+            !memcmp(extra.magic,"NAVLIFE1",8) && extra.serial == liveIncoming.serial &&
+            extra.checksum == liveLifeChecksum(&extra) && extra.pickup.mesh == lifePickup.mesh &&
+            extra.pickup.firstFace == lifePickup.firstFace;
         ok = ok && fgetc(file) == EOF && !ferror(file); fclose(file);
-        if (!ok || memcmp(liveIncoming.magic,"NAVLIVE1",8) ||
+        if (!ok || (!enhanced && _fmemcmp(liveIncoming.magic,"NAVLIVE1",8)) ||
             liveIncoming.serial <= livePacket.serial ||
             liveIncoming.checksum != liveChecksum(&liveIncoming)) continue;
         /* Conservar los indices de las reservas construidas por este proceso. */
@@ -276,7 +309,8 @@ static int readLiveFrame() {
             if (liveIncoming.body[i].mesh != bodies[i].mesh ||
                 liveIncoming.body[i].firstFace != bodies[i].firstFace) ok = 0;
         if (!ok) continue;
-        livePacket = liveIncoming; changed = 1;
+        _fmemcpy(&livePacket,&liveIncoming,sizeof(livePacket)); changed = 1;
+        if (enhanced) lifePickup = extra.pickup; else lifePickup.active = 0;
         memcpy(bodies,livePacket.body,sizeof(bodies)); memcpy(gridZ,livePacket.floorZ,sizeof(gridZ));
         score = livePacket.points; kills = livePacket.rocks; dodges = livePacket.avoided;
         ammunition = livePacket.ammo; lives = livePacket.life; playSeconds = livePacket.seconds;
@@ -399,6 +433,10 @@ static float clamp(float value, float low, float high) {
 
 #include "NAVPOL.H"
 
+/* L/v11 comparte las tres vidas del juego; formatos antiguos de NAVIA
+   mantienen su regla historica sin modificar los pesos que la aprendieron. */
+static int shipLifeCapacity() { return aiSectorSensors ? 3 : ARCADE_START_LIVES; }
+
 /* Control de partida: la tabla se consulta en RAM, sin actualizarla ni guardarla. */
 static int arcadeAiControl, arcadeAiReady, arcadeAiRemaining;
 static int arcadeMouseReady, arcadeMousePrevious;
@@ -409,7 +447,7 @@ static int reloadArcadeAI() {
 #ifndef NAVIA_LEGACY
     /* NAVIA 5 se despliega aparte: un modelo ausente nunca carga otro formato. */
     nfReady = 0;
-    if (fastSelected()) {
+    if (!aiKeyMode && fastSelected()) {
         arcadeAiReady = loadFastModel(); arcadeAiRemaining = 0;
         if (arcadeAiReady) sprintf(arcadeAiNotice,"IA NATIVA V%lu: %lu PARTIDAS",nfHeader.version,nfHeader.episodes);
         else { arcadeAiControl = 0; strcpy(arcadeAiNotice,"NAVIA 5 invalido o ausente"); }
@@ -669,9 +707,9 @@ static void startGame() {
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip();
     for (i = 0; i < ROCK_COUNT; ++i) resetRock(FIRST_ROCK+i, 210.0f+i*65.0f);
-    lives = ARCADE_START_LIVES; kills = 0; score = 0L; playSeconds = 0.0f;
+    lives = shipLifeCapacity(); kills = 0; score = 0L; playSeconds = 0.0f;
     dodges = 0L; ammunition = AMMO_CAPACITY; emptyAmmoSeconds = 0.0f;
-    shotsFired = ammoDepletions = 0UL;
+    shotsFired = ammoDepletions = shipHits = lifeGains = 0UL;
     arcadeAiRemaining = 0;
 #ifndef NAVIA_LEGACY
     nfLast = 0; /* La accion previa no atraviesa el reinicio de partida. */
@@ -864,7 +902,7 @@ static void updateGame(float dt) {
         if (sweptHit(ship,rock,ship->radius+rock->radius) >= 0.0f) {
             rock->touchedShip = 1; /* Tampoco premiar contactos durante invulnerabilidad. */
             if (invulnerable <= 0.0f) {
-                rock->active = 0; rock->respawn = 1.0f; --lives; invulnerable = 1.4f;
+                rock->active = 0; rock->respawn = 1.0f; --lives; ++shipHits; invulnerable = 1.4f;
                 hitFlash = 0.25f; arcadeAudioEffect(ARCADE_HIT_SOUND);
                 if (lives == 0) {
                     if (arcadeInteractive) {
@@ -890,19 +928,19 @@ static void updateGame(float dt) {
         }
     }
     /* Una unica vida rara, precargada, sin alterar las reservas de obstaculos. */
-    if (arcadeInteractive && meshes[3].faceCount && state == PLAYING) {
+    if ((arcadeInteractive || aiSectorSensors) && meshes[3].faceCount && state == PLAYING) {
         if (lifePickup.active) {
             lifePickup.previous = lifePickup.position;
             lifePickup.position.z -= speed*dt; lifePickup.yaw += 1.2f*dt;
             if (sweptHit(ship,&lifePickup,ship->radius+lifePickup.radius) >= 0.0f) {
-                if (lives < ARCADE_START_LIVES) ++lives;
+                if (lives < shipLifeCapacity()) { ++lives; ++lifeGains; }
                 lifePickup.active = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
             } else if (lifePickup.position.z < -220.0f) lifePickup.active = 0;
         } else {
             lifeWait -= dt;
             if (lifeWait <= 0.0f) {
                 lifeWait = 35.0f+rand()%26;
-                if (lives < ARCADE_START_LIVES) {
+                if (lives < shipLifeCapacity()) {
                     lifePickup.position.x = (float)(rand()%181-90);
                     lifePickup.position.y = 8.0f; lifePickup.position.z = 700.0f;
                     lifePickup.previous = lifePickup.position;
@@ -1270,7 +1308,7 @@ static void drawHUD() {
     char text[32];
     int i;
     setfillstyle(SOLID_FILL,BLACK); bar(0,0,639,29); bar(0,324,639,349);
-    for(i=0;i<ARCADE_START_LIVES;++i) drawHeartSprite(10+i*24,6,i<lives);
+    for(i=0;i<shipLifeCapacity();++i) drawHeartSprite(10+i*24,6,i<lives);
     sprintf(text,"%07ld",score); settextstyle(DEFAULT_FONT,HORIZ_DIR,2);
     setcolor(scoreFlash>0.0f ? YELLOW : WHITE); outtextxy(628-textwidth(text),7,text);
     settextstyle(DEFAULT_FONT,HORIZ_DIR,1);
@@ -1367,7 +1405,8 @@ static void drawAISettings() {
     drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
     drawArcadeButton(1,"CARGAR MODELO"); drawArcadeButton(2,"VOLVER");
     sprintf(text,"%.58s",arcadeAiNotice); centered(243,text,LIGHTGRAY,1);
-    sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
+    if (aiSectorSensors) strcpy(text,"SENSORES: 180 | 8 SECTORES | VIDAS");
+    else sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
     centered(260,text,CYAN,1);
     sprintf(text,"ESTADO: %s",arcadeAiReady ? "MODELO DISPONIBLE" : "SIN MODELO VALIDO");
     centered(277,text,arcadeAiReady ? LIGHTGREEN : LIGHTRED,1);
@@ -1413,7 +1452,7 @@ static void drawPolicySensors() {
         while (length > 5.0f && !projectWorld(bodies[0].position.x+dx*length,5.0f,
                bodies[0].position.z+dz*length,&b,&depth)) length *= 0.8f;
         if (projectWorld(bodies[0].position.x,5.0f,bodies[0].position.z,&a,&depth) && length > 5.0f) {
-            setcolor(rayBin(rayDistance[i]) ? LIGHTRED : GREEN); line(a.x,a.y,b.x,b.y);
+            setcolor(rayKind[i] == AI_LIFE_KIND ? LIGHTGREEN : (rayBin(rayDistance[i]) ? LIGHTRED : GREEN)); line(a.x,a.y,b.x,b.y);
         }
     }
 }

@@ -19,8 +19,8 @@
     {
       "id": "navia_aprendizaje",
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
-      "entrada": "Solo --legacy: raycasts, limites, acciones y recompensas del juego",
-      "regla": "Hasta 16 ventanas: aprendiz unico con transacciones y actores asincronos. Ocho rayos radiales de 180 unidades incorporan radio de la nave; 16 entradas y 27648 estados distinguen tipos, bordes y 0/1/2+ balas. Red 1..3 capas x 4..16, softsign en todas las capas, parametros [-1,1], salidas iniciales cero, Double DQN transformado Qn=h(Q/8), replay 128, lr .0005 y objetivo cada 1000 ajustes. NAVNN06/version 8/C*.Q conserva S*.Q, B*.Q y NAVIA02; NET.CFG selecciona version; NAVCOOR5/NAVEXP04 distinguen sensores cortos. -0.25 al agotar; coste de disparo sin objetivo y potencial de peligro. V datos/red/valores; Ctrl+V observador 2x; MAX panel 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
+      "entrada": "NAVIA DOS predeterminado: rayos, limites, teclas y recompensas del juego",
+      "regla": "Hasta 16 ventanas, aprendiz unico con transacciones y actores asincronos. Normal: K/version 10, 21 entradas continuas y cinco teclas independientes; contrato navia_teclas. Red 1..3 capas x 4..16 y parametros [-1,1], objetivo cada 1000 ajustes. train-v8 conserva expresamente C/version 8, 16 entradas/27648 estados/diez acciones, replay 128, lr .0005 y penalizacion inmediata al vaciar; versiones S/B/tabulares siguen aisladas. NET.CFG selecciona lectores; no convierte pesos ni experiencias. V alterna datos/red/valores, Ctrl+V abre observador 2x, MAX dibuja a 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
       "salidas": [
         "projects/Arcade_IA/logs/ai/NAVIA.Q",
         "projects/Arcade_IA/logs/ai/NAVIA.BAK",
@@ -39,14 +39,14 @@
       "id": "rango_neuronal",
       "origen": "projects/Arcade_IA/src/NAVNET.H",
       "entrada": "Suma completa de pesos por activaciones mas sesgo",
-      "regla": "Softsign h(s)=s/(1+abs(s)) en cada capa; entradas, activaciones, pesos y sesgos [-1,1]. Retropropagacion usa (1-abs(a))^2. Qn=h(Q/8); objetivo h(r/8+gamma*h_inversa(Qn_siguiente)). DOS NAVNN06/version 8/C*.Q; Python NAVNN07/version 9/native9/NAVIA9.Q. Formatos antiguos se leen para evaluar sin reinterpretar ni sobrescribir pesos. Diez acciones discretas conservadas; coordenadas/metricas mantienen unidades",
+      "regla": "Softsign h(s)=s/(1+abs(s)) despues de cada suma; entradas, activaciones, pesos y sesgos [-1,1]. Retropropagacion usa (1-abs(a))^2. Qn=h(Q/8); objetivo h(r/8+gamma*h_inversa(Qn_siguiente)). DOS actual NAVNN09/version 11/L*.Q; K/version 10 se conserva:  21 entradas, cinco teclas y valor interno factorizado. C/v8 conserva sus 16 entradas y diez acciones; Python NAVNN07/version 9 conserva 32 entradas y diez acciones. Los formatos no se reinterpretan. Coordenadas, tiempos y metricas mantienen unidades",
       "evidencia": "nnNormalize, nnRestore, nnDerivative, softsign, inverse_softsign, neuralTarget y pruebas de gradiente/rango"
     },
     {
       "id": "navia_curriculum_visual",
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
       "entrada": "Modelo Q y contador learning.decisions",
-      "regla": "BGI predeterminado al ejecutar CPP; VSBOX_MEDIUM_MODEL activa -mm. Cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio dura 2 s, sin spawns ni premios por esperar y disparos con coste. resetRock aplica el hook solo al incluir NAVIA. CUR guarda base y semilla con checksum; CUT temporal y CUB copia, sin cambiar formato Q. Actores siguen el contador publicado al refrescar; evaluar no activa curriculum",
+      "regla": "BGI predeterminado; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
       "salidas": [
         "projects/Arcade_IA/logs/ai/{modelo}.CUR",
         "projects/Arcade_IA/logs/ai/{modelo}.CUT",
@@ -58,7 +58,7 @@
       "id": "arcade_partidas",
       "origen": "projects/Arcade_IA/src/ARCADE.CPP",
       "entrada": "Flechas, Espacio, P, Esc, Enter y tres letras",
-      "regla": "Cuatro mallas precargadas, 402 caras (378 sin pickup); 27 cuerpos ABI y una vida reservada aparte, 15 tramos, camara CAMERA_PITCH_DEG y rejilla sin horizonte horizontal fijo. Rojas/amarillas destructibles, gris absorbe; amarillo repone o recarga tras 10 s en cero. Vida verde cada 35..60 s si faltan vidas, contacto hasta tres, solo interactivo. HUD: corazones arriba izquierda, puntos derecha, balas llenas/vacias abajo izquierda y red BOT derecha. Sin boton/Tab/R ni info tecnica en vuelo. Impacto HIT/destello; muerte DEATH y explosion .85 s, DYING espera 2.5 s con fisica congelada; PERSONA pide iniciales y BOT se guarda una vez/reintenta con Enter ante error. Rocas se retiran a -220 en partida/perfil corto; perfiles antiguos conservan -75; caras recortadas al plano cercano. BOT usa sensores internos; solo observador dibuja rayos. INT09 se restaura y LivePacket conserva 2114 bytes",
+      "regla": "Cuatro mallas precargadas, 402 caras (378 sin pickup); 27 cuerpos ABI y una vida reservada aparte, 15 tramos, camara CAMERA_PITCH_DEG y rejilla sin horizonte horizontal fijo. Rojas/amarillas destructibles, gris absorbe; amarillo repone o recarga tras 10 s en cero. Vida verde cada 35..60 s si faltan vidas, contacto hasta tres, en juego y L/v11. HUD: corazones arriba izquierda, puntos derecha, balas llenas/vacias abajo izquierda y red BOT derecha. Sin boton/Tab/R ni info tecnica en vuelo. Impacto HIT/destello; muerte DEATH y explosion .85 s, DYING espera 2.5 s con fisica congelada; PERSONA pide iniciales y BOT se guarda una vez/reintenta con Enter ante error. Rocas se retiran a -220 en partida/perfil corto; perfiles antiguos conservan -75; caras recortadas al plano cercano. BOT usa sensores internos; solo observador dibuja rayos. INT09 se restaura y LivePacket conserva 2114 bytes",
       "salidas": [
         "projects/Arcade_IA/logs/ARCADE.DAT"
       ],
@@ -89,7 +89,7 @@
       "id": "arcade_observador",
       "origen": "projects/Arcade_IA/tools/windows/live_arcade.py",
       "entrada": "LIVE.REQ escrito por Ctrl+V en NAVIA",
-      "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos de 2114 bytes con checksum/serial conservan cuerpos, amenaza previa, suelo y marcadores. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
+      "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos conservan cuerpos, amenaza previa, suelo y marcadores: NAVLIVE1 mantiene 2114 bytes; NAVLIVE2 anade LiveLife con serial/checksum y la vida real. liveIncoming far libera heap BGI. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
       "salidas": [
         "projects/Arcade_IA/logs/ai/WNN/LIVE.ON",
         "projects/Arcade_IA/logs/ai/WNN/LIVEHOST.LOG"
@@ -100,7 +100,7 @@
       "id": "navia_sesiones",
       "origen": "projects/Arcade_IA/src/NAVPAR.H",
       "entrada": "NAVIA_SLOT/NAVIA_TOKEN del supervisor y transiciones (s,a,r,s',fin)",
-      "regla": "Una sesion W01..W16 por ventana. Actores agrupan 100 decisiones: un READY y otro en memoria; ACK confirma/refresca pesos. NEXT preserva el buffer si desaparece el aprendiz. NAVCOOR5/NAVEXP04 separan sensores de 180; coordinadores antiguos se rechazan en neuronal; NAVEXP01/02 se recuperan solo en tabular. Solo NAVIA.LCK escribe modelo. APPLY.TXN enlaza checksums con lote/sesion sin duplicar commits. HOST.LCK registra supervisor/DOSBox. Compilacion serializada, EXE privado, VSCode 16 instancias y CLI trabajos independientes",
+      "regla": "Una sesion W01..W16 por ventana. Actores agrupan 100 decisiones: READY y otro buffer en memoria; ACK confirma/refresca pesos. V11 NAVCOOR7/NAVEXP06 y V10 NAVCOOR6/NAVEXP05, aislados, llevan entrada/futuro continuos, mascara y TD; permite lotes a mitad de episodio con cero resultados, buffer 128 menor de 64 KiB. C/v8 conserva NAVCOOR5/NAVEXP04 y no se mezcla. NEXT preserva el segundo buffer al perder aprendiz. Solo NAVIA.LCK escribe modelo; APPLY.TXN enlaza checksums con lote/sesion sin duplicar commits. IMPORT y DONE auditan cantidades e identidad. HOST.LCK identifica supervisor/DOSBox. Ausencias cortas de COORD durante rename se reintentan. Compilacion serializada y EXE privado",
       "salidas": [
         "projects/Arcade_IA/logs/ai/WNN/HOST.LCK",
         "projects/Arcade_IA/logs/ai/WNN/READY.DAT",
@@ -114,6 +114,46 @@
         "projects/Arcade_IA/logs/ai/jobs"
       ],
       "evidencia": "ParallelSession, compilation_guard, run_navia_build, parallelTick, parallelImport y parallelRecoverTransaction"
+    },
+    {
+      "id": "navia_sesiones_gui",
+      "origen": "projects/Arcade_IA/src/NAVIA.CPP",
+      "entrada": "Inicio BGI normal y Ctrl+Shift+N/Ctrl+N/F2 en el aprendiz Windows",
+      "regla": "Elegir L guardada/cero y muestras/capas/ancho; SETUP.CFG persiste preferencias. Cero respalda Q/BAK/BAD/LOG/CUR/CUB en Rxxxxxxx exclusivo y rechaza colas/actores/transaccion pendientes. CtrlShiftN/CtrlN acepta ASCII 14 sin depender del Shift actual; F2 alternativo. Avisa a actores y pide 1..15 experiencias x 1..1000000 episodios. SPAWN.REQ/ON retienen al aprendiz mientras Windows reserva todas las W. --experience exige NAVIA_PARENT y nunca toma NAVIA.LCK. Actores cierran tras ACK final y DONE. El host contrasta identidad, muestras, decisiones, secuencia, ACK y ausencia de colas; conserva GROUP*.json y SUMMARY.DAT. El aprendiz relee el modelo final y resume medias propias/remotas en BGI/SUMMARY.LOG; faltantes se rotulan incompletos. train/train-ui arrancan V11 mixto directo; train-v10/train-v8 recuperan K/C anteriores explicitamente. Buffers far reservan heap cercano para BGI",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/SETUP.CFG",
+        "projects/Arcade_IA/logs/ai/Rxxxxxxx",
+        "projects/Arcade_IA/logs/ai/WNN/SPAWN.REQ",
+        "projects/Arcade_IA/logs/ai/WNN/SPAWN.ON",
+        "projects/Arcade_IA/logs/ai/WNN/IMPORT.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/DONE.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/GROUPnnn.json",
+        "projects/Arcade_IA/logs/ai/WNN/SUMMARY.DAT",
+        "projects/Arcade_IA/logs/ai/WNN/SUMMARY.LOG"
+      ],
+      "evidencia": "chooseAIStart, archiveAIModel, configureExperiences, parallelRequestWorkers, ExperienceManager, audit_experience y summarizeAISession"
+    },
+    {
+      "id": "navia_sectores",
+      "origen": "projects/Arcade_IA/src/NAVPOL.H",
+      "entrada": "L/version 11: ocho sectores, esferas de colision, paredes, municion y vidas",
+      "regla": "NAVNN09/L*.Q conserva K/NAVNN08 sin reinterpretar. Ocho sectores de 45 grados cubren el circulo; distancia conservadora a esfera conjunta mas 8 unidades, alcance 180. 21 entradas: cercania/tipo por sector, cuatro paredes y municion. Tipo libre -1, amarillo -.5, rojo 0, gris .5, vida 1. Cinco teclas con Q factorizado. Entrena con mezcla y tres vidas desde el inicio; no activa curriculum. Pared bloqueada -.10/s solo direccion neta, dano real -2, curacion efectiva +1 y muerte -5 adicional; salud completa no premia. NAVCOOR7/NAVEXP06/NAVTXN02 separan actores y transacciones. NAVLIVE2 extiende la base de 2114 bytes con vida ligada por serial/checksum. K/C anteriores se conservan explicitamente",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q",
+        "projects/Arcade_IA/logs/ai/NET.CFG"
+      ],
+      "evidencia": "castSector, keyObserve, keyFeedback, sectorEventsReward, updateGame, LiveLife y SECTEST.CPP"
+    },
+    {
+      "id": "navia_teclas",
+      "origen": "projects/Arcade_IA/src/NAVKEY.H",
+      "entrada": "K/v10 anterior: ocho rayos de 180, paredes, municion y cinco pulsaciones binarias",
+      "regla": "K/NAVNN08/version 10: 21 entradas y cinco salidas W/A/S/D/Espacio, umbral >0; hasta 32 mascaras. Cada rayo tiene cercania +1 contacto/-1 libre y tipo libre -1, amarillo -1/3, rojo +1/3, gris +1. Cuatro paredes +1 al tocar/-1 opuesta; balas 0/1/2/3 = -1/-1/3/+1/3/+1. Q=(V+media(signo*A))/2, valor interno no es tecla. Double DQN con gradiente conjunto; lr .002, replay 64, objetivo cada 1000 ajustes. Softsign/parametros [-1,1]. Al vaciar balas: dos segundos simulados para recuperar tres; recarga parcial no cancela; -0.25 una vez hasta recarga completa. Insistir contra pared cuesta -.02/s. Actor transmite ambos vectores completos. ARCADE carga K seleccionada antes de perfil nativo anterior. Sin exploracion cada signo pulsa independientemente; epsilon puede probar mascaras aleatorias y el panel muestra las teclas ejecutadas",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/K{hidden}{width:02d}.Q",
+        "projects/Arcade_IA/logs/ai/NET.CFG"
+      ],
+      "evidencia": "keyObserve, keyForward, keyQ, keyFit, keyFeedback, applyAction y KEYTEST.CPP"
     },
     {
       "id": "python_local",

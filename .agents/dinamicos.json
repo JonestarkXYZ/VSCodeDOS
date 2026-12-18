@@ -1,6 +1,16 @@
 {
   "operaciones": [
     {
+      "origen": "projects/Arcade_IA/src/NAVIA.CPP",
+      "contrato": "navia_teclas",
+      "destino": "Inicio normal y train/train-ui usan L/version 11 con 21 entradas y cinco teclas; NET.CFG selecciona la misma politica en ARCADE"
+    },
+    {
+      "origen": "projects/Arcade_IA/tools/windows/live_arcade.py",
+      "contrato": "navia_sesiones_gui",
+      "destino": "SPAWN.REQ reserva sesiones por token, lanza --experience y contrasta DONE/IMPORT/ACK antes de publicar SUMMARY.DAT y GROUP*.json"
+    },
+    {
       "origen": "tools/build.py",
       "contrato": "navia_nativo",
       "destino": "VSBOX_NATIVE_TRAINING y --native explicito delegan a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"

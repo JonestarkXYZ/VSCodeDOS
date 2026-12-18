@@ -54,14 +54,19 @@ Los parametros invalidos se rechazan antes de sustituir un modelo guardado.
 ## Uso vigente: sensores cortos (18/12/2026)
 
 Abrir `projects/Arcade_IA/src/NAVIA.CPP` y Ctrl+Shift+B. Un nuevo entrenamiento
-visual usa C*.Q/version 8 (NAVNN06) y su CUR propio; S*.Q/version 4
+visual actual usa L*.Q/version 11 (NAVNN09), 21 entradas y cinco teclas
+independientes. Sus sectores cubren 360 grados y distinguen vidas; entrena
+desde el principio con mezcla, tres vidas y eventos reales de dano/curacion,
+segun [IA_ARCADE.md](IA_ARCADE.md). K*.Q/version 10 conserva rayos y codificacion
+anteriores, con continuacion explicita `--train-v10 N`. Los C*.Q/version 8
+(NAVNN06) descritos en esta seccion son anteriores y conservan su CUR; S*.Q/version 4
 y B*.Q/version 6 siguen disponibles para
 lectura/evaluacion. El panel de configuracion indica el rango [-1,+1].
 El modo Python usa por defecto logs/ai/native9 (NAVNN07/version 9, NAVIA9.Q). Seleccionar una carpeta antigua
 con LAST version 5/7 para entrenar informa incompatibilidad y conserva el archivo;
 los lectores siguen pudiendo evaluarlo sin cambiar su calculo original.
 
-Las salidas siguen siendo diez valores Q normalizados, no probabilidades ni
+Para C/v8 y el motor Python, las salidas siguen siendo diez valores Q normalizados, no probabilidades ni
 cinco teclas independientes. Las metricas fisicas, indices y contadores mantienen
 sus unidades; por ejemplo una recompensa acumulada o una coordenada puede
 superar 1. La recompensa por transicion y el objetivo del panel neural se

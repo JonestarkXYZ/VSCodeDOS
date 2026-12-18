@@ -10,6 +10,72 @@ static void checkResult(int condition, int line) {
 }
 #define CHECK(c) checkResult(!!(c),__LINE__)
 
+/* Teclado BIOS del DOS invitado: recorre los formularios reales sin hooks host. */
+static void queueTestKey(int key) {
+    union REGS input, output;
+    memset(&input,0,sizeof(input)); input.h.ah = 5;
+    /* getch distingue ASCII de teclas extendidas por el scan code BIOS. */
+    input.x.cx = key >= 256 ? (key-256)<<8 : key | 0x1000;
+    int86(0x16,&input,&output);
+}
+
+static void checkSessionSetup() {
+    ParallelRequest request; char path[80]; unsigned long checksum;
+    int shift;
+    fprintf(report,"setup: inicio\n"); fflush(report);
+    remove("A:\\logs\\ai\\W02\\READY.DAT");
+    aiActor = aiParallelError = aiStop = 0; aiSessionSlot = 1; aiSessionToken = 101UL;
+    newNetworkLearning(1,4); learning.episodes = 7UL; learning.decisions = 99UL;
+    CHECK(acquireTraining() && loadCurriculum(0) && saveLearning()); checksum = learning.checksum;
+    fprintf(report,"setup: modelo guardado\n"); fflush(report);
+    aiStartFresh = 1; CHECK(saveAISetup(88UL));
+    aiStartFresh = 0; strcpy(aiCountText,"1"); loadAISetup();
+    CHECK(aiStartFresh == 1 && !strcmp(aiCountText,"88") && !strcmp(aiHiddenText,"1") && !strcmp(aiWidthText,"4"));
+    CHECK(archiveAIModel());
+    fprintf(report,"setup: archivo respaldado\n"); fflush(report);
+    CHECK(readNetwork("A:\\logs\\ai\\R0000065\\C104.Q") && learning.checksum == checksum && learning.episodes == 7UL);
+    CHECK(!archiveAIModel()); /* No pisar el respaldo al repetir una identidad. */
+    newNetworkLearning(1,4); CHECK(loadCurriculum(0) && saveLearning() && learning.episodes == 0UL);
+    CHECK(aiCurriculum.base == 0UL && aiCurriculum.seed == 0UL);
+    parallelCoordinator = 1; CHECK(parallelPublishCoordinator());
+    aiSessionSlot = 2; aiSessionToken = 202UL; aiExpectedCoordinator = 999UL;
+    CHECK(!parallelJoin() && !aiActor);
+    aiExpectedCoordinator = 101UL; CHECK(parallelJoin() && aiActor); parallelLeave();
+    aiExpectedCoordinator = 0UL; aiSessionSlot = 1; aiSessionToken = 101UL; aiActor = 0;
+    CHECK(openAIGraphics()); aiVisual = 1;
+    fprintf(report,"formularios: BGI abierto\n"); fflush(report);
+    queueTestKey('2'); queueTestKey(13); CHECK(chooseAIStart() && aiStartFresh);
+    fprintf(report,"formularios: cero elegido\n"); fflush(report);
+    queueTestKey('1'); queueTestKey(13); CHECK(chooseAIStart() && !aiStartFresh);
+    queueTestKey(27); CHECK(!chooseAIStart());
+    /* Reproducir una pulsacion corta: el evento sigue en la cola, pero Shift
+       ya no esta pulsado cuando pollAIKeys lo consume. */
+    shift = peekb(0x40,0x17); pokeb(0x40,0x17,shift & ~3);
+    queueTestKey(14);
+    queueTestKey(8); queueTestKey('2'); queueTestKey(9);
+    queueTestKey(8); queueTestKey(8); queueTestKey(8); queueTestKey('3'); queueTestKey(13);
+    pollAIKeys(); pokeb(0x40,0x17,shift);
+    fprintf(report,"formularios: peticion creada\n"); fflush(report);
+    CHECK(parallelLaunching()); parallelPath(path,1,"SPAWN.REQ");
+    CHECK(parallelRead(path,&request,sizeof(request)) && !memcmp(request.magic,"NAVREQ01",8) &&
+        request.session == 101UL && request.workers == 2UL && request.samples == 3UL &&
+        request.hidden == 1UL && request.width == 4UL && request.checksum == parallelStructChecksum(&request,sizeof(request)));
+    CHECK(!parallelRequestWorkers(1UL,2UL)); CHECK(remove(path) == 0);
+    /* F2 llega como tecla extendida y debe editar/publicar los mismos campos. */
+    queueTestKey(256+60); queueTestKey(8); queueTestKey('3'); queueTestKey(9);
+    queueTestKey(8); queueTestKey(8); queueTestKey(8); queueTestKey('4'); queueTestKey(13);
+    pollAIKeys();
+    CHECK(parallelRead(path,&request,sizeof(request)) && request.serial == 2UL &&
+        request.workers == 3UL && request.samples == 4UL);
+    CHECK(remove(path) == 0);
+    queueTestKey(256+60); queueTestKey(27); pollAIKeys(); CHECK(!parallelLaunching() && !aiStop);
+    /* Un actor recibe el aviso sin publicar solicitudes ni detenerse. */
+    aiActor = 1; queueTestKey(14); queueTestKey(13); pollAIKeys();
+    CHECK(!parallelLaunching() && !aiStop); aiActor = 0;
+    closegraph(); aiVisual = 0; CHECK(remove(lockPath) == 0);
+    fprintf(report,"inicio=GUARDADA/CERO preferencias=OK respaldo=OK atajo=CTRL_SHIFT_N/F2 Shift_liberado=OK formulario=OK\n");
+}
+
 static int publishTest(unsigned long sequence, int interrupted) {
     EpisodeResult result;
     int ok;
@@ -55,6 +121,7 @@ int main() {
     ParallelCoordinator coordinator;
     mkdir("A:\\logs\\ai"); mkdir("A:\\logs\\ai\\W01"); mkdir("A:\\logs\\ai\\W02");
     report = fopen("A:\\logs\\PARTEST.LOG","w"); if (!report) return 1;
+    setbuf(report,NULL); /* No consumir otro buffer near mientras BGI esta activo. */
     aiSessionSlot = 1; aiSessionToken = 101UL;
     file = fopen("A:\\logs\\ai\\W01\\HOST.LCK","w");
     if (file) { fputs("host de prueba",file); fclose(file); }
@@ -157,5 +224,6 @@ int main() {
     CHECK(parallelLoadBatch(2)==-1 && fileExists("A:\\logs\\ai\\W02\\READY.DAT"));
     CHECK(remove(lockPath)==0);
     fprintf(report,"sensores_cortos=180 coordinador_viejo=RECHAZADO lote_viejo=PRESERVADO\n");
+    checkSessionSetup();
     fprintf(report,"failures=%d\n",failures); fclose(report); return failures ? 1 : 0;
 }

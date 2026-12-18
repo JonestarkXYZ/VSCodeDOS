@@ -26,6 +26,16 @@ struct LearningHeader {
 static float far qValues[AI_STATES][AI_ACTIONS];
 static LearningHeader learning;
 static int aiNeural;
+/* V10: cinco decisiones binarias independientes; los formatos viejos conservan diez acciones. */
+#define KEY_INPUTS 21
+#define KEY_OUTPUTS 5
+static int aiKeyMode;
+/* L/v11 usa sectores y pickups; K/v10 conserva sus rayos originales. */
+static int aiSectorSensors;
+#define AI_LIFE_KIND 3
+static float keyInput[KEY_INPUTS];
+static void keyObserve(float *input);
+static int keyAction(float epsilon);
 static float rayDistance[AI_RAYS];
 static int rayKind[AI_RAYS]; /* I/C/D, laterales y espalda: mismo orden en ambas apps. */
 static unsigned long aiRng = 123456789UL;
@@ -41,14 +51,51 @@ static void rayDirection(int ray, float *dx, float *dz) {
     static const float directionZ[3] = {0.976644f,1.0f,0.976644f};
     static const float radialX[AI_RAYS] = {-0.422618f,0.0f,0.422618f,-0.866025f,0.866025f,-0.866025f,0.866025f,0.0f};
     static const float radialZ[AI_RAYS] = {0.906308f,1.0f,0.906308f,0.5f,0.5f,-0.5f,-0.5f,-1.0f};
+    static const float sectorX[AI_RAYS] = {-0.707107f,0.0f,0.707107f,-1.0f,1.0f,-0.707107f,0.707107f,0.0f};
+    static const float sectorZ[AI_RAYS] = {0.707107f,1.0f,0.707107f,0.0f,0.0f,-0.707107f,-0.707107f,-1.0f};
+    if (aiSectorSensors) { *dx = sectorX[ray]; *dz = sectorZ[ray]; return; }
     *dx = aiNeural ? radialX[ray] : directionX[ray];
     *dz = aiNeural ? radialZ[ray] : directionZ[ray];
+}
+
+/* Sector de +/-22.5 grados: no quedan huecos entre sensores. La esfera
+   combina ambas hitboxes y ocho unidades de anticipacion. La distancia
+   conservadora usa la superficie, tambien cuando el centro queda fuera
+   del sector y solo parte de la esfera lo intersecta. */
+static float castSector(int ray) {
+    Body *ship = &bodies[0], *object;
+    float nearest = 180.0f, dx, dz, x, y, z, radius, planar, length;
+    float along, side, perpendicular, projection, entry;
+    int i;
+    rayDirection(ray,&dx,&dz); rayKind[ray] = -1;
+    for (i = FIRST_ROCK; i <= BODY_COUNT; ++i) {
+        object = i == BODY_COUNT ? &lifePickup : &bodies[i];
+        if (!object->active) continue;
+        x = object->position.x-ship->position.x;
+        y = object->position.y-ship->position.y;
+        z = object->position.z-ship->position.z;
+        radius = object->radius+ship->radius+8.0f;
+        if (y*y > radius*radius) continue;
+        planar = (float)sqrt(clamp(radius*radius-y*y,0.0f,1000000.0f));
+        length = (float)sqrt(x*x+z*z); entry = length-planar;
+        if (entry >= nearest) continue;
+        along = x*dx+z*dz; side = (float)fabs(x*dz-z*dx);
+        if (length > planar && (along <= 0.0f || side > along*0.414214f)) {
+            projection = along*0.923880f+side*0.382683f;
+            perpendicular = side*0.923880f-along*0.382683f;
+            if (projection < 0.0f || perpendicular > planar+0.0001f) continue;
+        }
+        nearest = entry > 0.0f ? entry : 0.0f;
+        rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind;
+    }
+    return nearest;
 }
 
 static float castRay(int ray) {
     float nearest = AI_RAY_RANGE, x, y, z, along, distance2, half, entry, radius, dx, dz;
     Body *ship = &bodies[0], *rock;
     int i;
+    if (aiSectorSensors) return castSector(ray);
     rayDirection(ray,&dx,&dz);
     rayKind[ray] = -1;
     for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
@@ -77,6 +124,7 @@ static int observeState() {
     int xEdge = bodies[0].position.x < -88.0f ? 1 : (bodies[0].position.x > 88.0f ? 2 : 0);
     int zEdge = bodies[0].position.z < SHIP_Z_MIN+15.0f ? 1 :
                 (bodies[0].position.z > SHIP_Z_MAX-15.0f ? 2 : 0);
+    if (aiKeyMode) { keyObserve(keyInput); return 0; }
     for (i = 0; i < (aiNeural ? AI_RAYS : 3); ++i) rayDistance[i] = castRay(i);
     if (aiNeural) {
         /* Ocho amenazas, tipo central, bordes X/Z y 0/1/2+ balas: cabe en int DOS.
@@ -98,6 +146,7 @@ static int observationCount() { return aiNeural ? AI_NEURAL_STATES : AI_STATES; 
 static int greedyAction(int observation) {
     int i, best = 0, ties = 1;
     float values[AI_ACTIONS], value;
+    if (aiKeyMode) return keyAction(0.0f);
     policyValues(observation,values); value = values[0];
     for (i = 1; i < AI_ACTIONS; ++i) {
         if (values[i] > value+0.000001f) {
@@ -111,6 +160,7 @@ static int greedyAction(int observation) {
 }
 
 static int chooseAction(int observation, float epsilon) {
+    if (aiKeyMode) return keyAction(epsilon);
     if ((aiRandom() >> 8) % 10000UL < (unsigned long)(epsilon*10000.0f))
         return (int)((aiRandom() >> 8) % AI_ACTIONS);
     return greedyAction(observation);
@@ -119,6 +169,15 @@ static int chooseAction(int observation, float epsilon) {
 static void applyAction(int action) {
     int movement = action/2;
     memset(held,0,sizeof(held));
+    if (aiKeyMode) {
+        /* Se conservan las teclas logicas que consume la fisica existente. */
+        held[17] = held[72] = (action & 1) != 0;
+        held[30] = held[75] = (action & 2) != 0;
+        held[31] = held[80] = (action & 4) != 0;
+        held[32] = held[77] = (action & 8) != 0;
+        held[57] = (action & 16) != 0;
+        return;
+    }
     held[57] = (unsigned char)(action%2);
     if (movement == 1) held[75] = 1;
     if (movement == 2) held[77] = 1;
@@ -143,9 +202,12 @@ static unsigned long hashBytes(unsigned long hash, const void *data, unsigned in
 #endif
 
 static void policyValues(int observation, float *values) {
-    if (aiNeural) {
+    if (aiKeyMode) {
+        int i; keyForward(nnWeights,keyInput,keyActivation);
+        for (i = 0; i < AI_ACTIONS; ++i) values[i] = i < KEY_OUTPUTS ? keyActivation[nnHidden+1][i] : 0.0f;
+    } else if (aiNeural) {
         networkForward(nnWeights,observation,nnActivation);
-        memcpy(values,nnActivation[nnHidden+1],AI_ACTIONS*sizeof(float));
+        _fmemcpy(values,nnActivation[nnHidden+1],AI_ACTIONS*sizeof(float));
     } else _fmemcpy(values,qValues[observation],AI_ACTIONS*sizeof(float));
 }
 
@@ -160,6 +222,7 @@ static unsigned long tableChecksum(LearningHeader header) {
 }
 
 static void newLearning() {
+    aiKeyMode = aiSectorSensors = 0;
     aiShortSensors = 0; /* La tabla NAVIA02 conserva su contrato historico. */
     aiNeural = 0;
     _fmemset(qValues,0,sizeof(qValues)); memset(&learning,0,sizeof(learning));
@@ -187,6 +250,7 @@ static int readCheckpoint(const char *path) {
     for (i = 0; i < AI_STATES; ++i) for (j = 0; j < AI_ACTIONS; ++j)
         if (!(qValues[i][j] >= -1000.0f && qValues[i][j] <= 1000.0f)) return 0;
     learning = header; aiRng = header.rng;
+    aiKeyMode = aiSectorSensors = 0;
     aiShortSensors = 0;
     aiNeural = 0;
     return 1;

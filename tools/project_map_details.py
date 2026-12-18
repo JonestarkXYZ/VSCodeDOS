@@ -18,6 +18,22 @@ QUALIFIERS = {"static", "const", "volatile", "extern", "unsigned", "signed", "lo
               "short", "register", "typedef", "far", "near", "interrupt", "inline"}
 ALIASES = {"PPOLY.H": "src/paint_polygons.h", "PPOLY.C": "src/paint_polygons.c",
            "SBDMA.H": "src/sb_dma.h"}
+# Migraciones verificadas: conservar identidades al ampliar parametros o punteros far.
+# Conservar sus IDs anteriores sin ocultar la firma actual en el submapa.
+SIGNATURE_MIGRATIONS = {
+    ("projects/Arcade_IA/src/ARCADE.CPP", "funcion", "liveChecksum",
+     "LivePacket far * packet"): "LivePacket * packet",
+    ("projects/Arcade_IA/src/ARCADE.CPP", "funcion", "writeLiveFrame",
+     "unsigned long episode , int action , int paused , float reward , float epsilon , int sectors "):
+        "unsigned long episode , int action , int paused , float reward , float epsilon",
+    ("projects/Arcade_IA/src/NAVKEY.H", "funcion", "newKeyLearning",
+     "int hidden , int width , int sectors "): "int hidden , int width",
+    ("projects/Arcade_IA/src/NAVNET.H", "funcion", "networkInputs",
+     "int observation , float far * input"): "int observation , float * input",
+    ("projects/Arcade_IA/src/NAVNET.H", "funcion", "networkForward",
+     "const float far * weights , int observation , float ( far * activation ) [ NN_MAX_WIDTH ]"):
+        "const float far * weights , int observation , float activation [ NN_MAX_LAYERS ] [ NN_MAX_WIDTH ]",
+}
 
 
 def identity(file_id, kind, name, signature=""):
@@ -101,7 +117,8 @@ class Unit:
 
     def add(self, kind, name, line, end=None, responsibility="", signature="", **extra):
         """Guardar nombres/ubicaciones, nunca bloques de codigo ni valores."""
-        symbol_id = identity(self.file_id, kind, name, signature)
+        identity_signature = SIGNATURE_MIGRATIONS.get((self.path,kind,name,signature),signature)
+        symbol_id = identity(self.file_id, kind, name, identity_signature)
         # Declaraciones repetidas en ramas de preprocesador comparten identidad.
         existing = next((row for row in self.symbols if row["id"] == symbol_id), None)
         if existing:
@@ -114,6 +131,8 @@ class Unit:
                "sha256_archivo": self.sha, **extra}
         if signature:
             row["firma"] = signature
+        if identity_signature != signature:
+            row["firma_identidad_anterior"] = identity_signature
         self.symbols.append(row)
         return row
 
@@ -574,7 +593,11 @@ def behaviors(units, contracts):
     groups = {"arcade_intro": ["tests/test_arcade.py"], "arcade_partidas": ["tests/test_arcade.py"], "arcade_menus": ["tests/test_arcade.py"],
               "arcade_musica": ["tests/test_arcade.py"], "arcade_observador": ["tests/test_arcade_ai.py"],
               "audio_dma": ["tests/test_audio.py"], "navia_aprendizaje": ["tests/test_arcade_ai.py"],
-              "navia_curriculum_visual": ["tests/test_arcade_ai.py"],
+              "navia_curriculum_visual": ["tests/test_arcade_ai.py", "tests/test_navia_keys.py"],
+              "navia_sesiones": ["tests/test_arcade_parallel.py"],
+              "navia_sesiones_gui": ["tests/test_arcade_parallel.py"],
+              "navia_teclas": ["tests/test_navia_keys.py", "tests/test_arcade_parallel.py"],
+              "navia_sectores": ["tests/test_navia_sensors.py", "tests/test_arcade_parallel.py"],
               "rango_neuronal": ["tests/test_navia_native.py"], "navia_nativo": ["tests/test_navia_native.py"],
               "fuente_activo": ["tests/test_tools.py"], "compilacion_dos": ["tests/test_tools.py"],
               "modo_pantalla": ["tests/test_tools.py"], "perfil_video": ["tests/test_tools.py"], "toolchain_local": ["tests/test_tools.py"],

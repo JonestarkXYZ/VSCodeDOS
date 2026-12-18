@@ -335,7 +335,7 @@ class NativeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='vsbox-native-test-') as tmp:
             folder=Path(tmp); (folder/'logs/ai').mkdir(parents=True)
             (folder/'config').mkdir(); (folder/'models').mkdir()
-            for name in ('ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVFAST.H'):
+            for name in ('ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVFAST.H','NAVKEY.H'):
                 shutil.copy2(ROOT/'src'/name,folder/name)
             for source,name in [('../../src/paint_polygons.c','PPOLY.C'),('../../src/paint_polygons.h','PPOLY.H'),
                                 ('../../tests/fixtures/FASTTEST.CPP','FASTTEST.CPP')]: shutil.copy2(ROOT/source,folder/name)

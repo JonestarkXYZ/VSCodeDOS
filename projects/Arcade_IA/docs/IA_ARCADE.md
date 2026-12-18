@@ -1,5 +1,92 @@
 # IA limitada para NEON RAID
 
+## Plan de sensores, paredes y vidas (2026-12-18)
+
+El usuario eligio asteroides mezclados desde la primera partida. Los ocho
+rayos finos actuales dejan huecos angulares; el cast incluye radios pero
+no observa la vida. NAVIA tiene una vida, desactiva pickups y no premia curar.
+El coste de pared V10 existe (-0.02/s), con exploracion aleatoria aun activa.
+
+Crear L/version 11 sin reinterpretar K/version 10: ocho sectores de 45 grados
+con cobertura circular y distancia a la esfera de colision mas margen de
+seguridad de 8 unidades; alcance de 180 desde esa superficie. Mantener 21
+entradas y cinco teclas. Tipos por sector: libre=-1, amarillo=-0.5, rojo=0,
+indestructible=0.5, vida=1. Conservar rayos/formatos anteriores para K/C/B/S.
+
+L entrena desde el principio con mezcla y tres vidas, y carga el pickup real.
+Penalizar dano real -2 y muerte -5; recuperar una vida real da +1, sin premio
+al tocarla con salud completa. Dano+curacion no permite acumular recompensa.
+Insistir hacia el limite cuesta -0.10 por segundo simulado; teclas opuestas
+que se cancelan o moverse hacia dentro no cuentan. Separar NAVCOOR7/NAVEXP06
+de los lotes anteriores y transportar tambien la vida al observador sin
+cambiar los 2114 bytes base de NAVLIVE1. Mantener menus/audio/intro/HUD.
+
+Verificar geometria en todo el circulo, casos laterales pegados al limite,
+choques barridos, paredes a todas las velocidades, recogida y dano reales,
+aislamiento de versiones, actores y regresiones DOSBox. Estas pruebas no
+demuestran que una politica entrenada juegue bien: requiere evaluacion sin
+exploracion en semillas reservadas y comparacion con politica aleatoria.
+
+Validacion realizada: 91 pruebas completas con DOSBox habilitado (157.971 s).
+La regresion SECTEST adicional comprobo el formulario BGI L (2 ventanas x
+3 muestras), los tres paneles y configuracion IA; captura de datos en
+`logs/captures/navia-sectors-v11/SECTOR.BMP`. El caso geometrico barre 360
+rumbos, rechaza objetos fuera de alcance/altura y verifica tipos separados,
+contacto y el antiguo hueco lateral. Pruebas causales verifican dano/curacion,
+muerte -7 con impacto final y preferencia Q de salir frente a insistir en pared.
+Una experiencia L real cerro y fue reunida sin mezclar K. Se conservan los
+modelos existentes; para aplicar los cambios hay que iniciar una L nueva.
+Los ejes dibujados por el observador son el centro de cada sector, no toda
+su anchura de 45 grados. Esto valida funcionamiento, no calidad de juego.
+
+## Correccion del atajo de experiencias (2026-12-18)
+
+Diagnostico: se comprobaba Shift al consumir Ctrl+N desde la cola BIOS.
+Si el usuario ya habia soltado Shift, el formulario no se abria. Corregir
+aceptando ASCII 14 sin consultar modificadores actuales: DOS entrega ese
+codigo tanto para Ctrl+Shift+N como para Ctrl+N. Anadir F2 como alternativa
+visible y avisar si la ventana es un actor o no esta entrenando. Probar
+el recorrido por pollAIKeys con Shift ya liberado, ambos campos y F2 en
+DOSBox, conservando lanzamiento, recibos y aprendizaje existentes.
+La prueba detecto tambien falta de heap near al guardar desde el modal BGI.
+Mover las activaciones de la red antigua a memoria far, como los otros
+buffers neuronales, y adaptar su copia; conservar calculos y formatos.
+
+Validacion: 89 pruebas correctas con DOSBox habilitado (151.365 s),
+compilaciones NAVIA/ARCADE correctas y mapa verificado. El caso de regresion
+recorre la cola BIOS con Shift libre, edita ambos campos, comprueba cantidades
+y cancelacion mediante F2, y verifica que un actor no publique solicitudes.
+Esto no verifica la entrega de la combinacion desde un teclado fisico Windows.
+
+## Plan de sesiones y experiencias (2026-12-18)
+
+Ampliacion solicitada durante la implementacion: cinco salidas independientes
+W/A/S/D/Espacio; distancia y tipo por rayo, municion continua, penalizacion
+aplazada dos segundos sin recarga completa y coste leve de insistir contra
+paredes. Versionar modelos y experiencias para no reinterpretar las acciones
+combinadas ni sus observaciones discretas. Conservar la inferencia antigua
+para modelos anteriores; el entrenamiento nuevo usara el contrato revisado.
+
+Antes de cambiar codigo: conservar BGI, curriculum, sensores C/version 8,
+transacciones y ACK existentes. El inicio normal elegira continuar una red
+guardada o empezar de cero; despues pedira muestras (episodios), capas y ancho.
+Persistir la configuracion y respaldar modelo, copias, curriculum y metricas
+antes de reiniciar. Cancelar no modifica aprendizaje.
+
+Ctrl+Shift+N en el coordinador abrira un formulario DOS de cantidad de
+experiencias y muestras por experiencia. El supervisor Windows reservara
+todas las sesiones antes de lanzar NAVIA --experience, fijadas a la identidad
+del coordinador. Los actores no podran convertirse en aprendices; cerraran
+despues de confirmar el ultimo lote. Mantener el aprendiz mientras existan
+solicitudes, lanzamientos o colas pendientes.
+
+Contrastar por actor identidad, episodios, decisiones, ultima secuencia y ACK
+contra un recibo del aprendiz. Guardar auditoria JSON y resumen legible en la
+sesion principal; distinguir lo verificado, incompleto y fallido. El resumen
+incluira rendimiento de las partidas propias y remotas, sin atribuir calidad
+al mero numero de episodios. Verificar con montajes temporales DOSBox reales,
+fallos de lanzamiento, colas pendientes y pruebas de regresion existentes.
+
 Al ejecutar `projects/Arcade_IA/src/NAVIA.CPP` se abre el entrenador visual
 DOS con formulario y paneles. V alterna datos/red/valores; Ctrl+V abre el
 observador de la nave. El modo Python sin BGI se solicita expresamente con
@@ -7,9 +94,124 @@ observador de la nave. El modo Python sin BGI se solicita expresamente con
 [ENTRENAMIENTO_NAVIA.md](ENTRENAMIENTO_NAVIA.md). Los dos motores conservan
 formatos de red diferentes; no se reinterpretan sus pesos.
 
-## Tandas iniciales en el entrenador visual
+## Inicio y experiencias desde NAVIA
 
-Cada modelo recorre una vez 4096 decisiones por tanda: vacio, solo amarillos,
+El entrenamiento DOS actual usa **NAVNN09/version 11, L*.Q**. Sus cinco
+salidas son W, A, S, D y Espacio: cada valor mayor que cero pulsa su tecla;
+cero o negativo la suelta. Pueden activarse varias a la vez. W/S y A/D
+opuestas se cancelan fisicamente, conservando ambas decisiones de la red.
+Durante el entrenamiento epsilon puede probar una mascara aleatoria: el
+panel indica EXPLORACION y resalta las teclas ejecutadas; los valores siguen
+mostrando las salidas reales de la red. Sin exploracion se aplica el umbral cero.
+Los modelos C/B/S y las tablas anteriores mantienen sus lectores y formatos;
+no se convierten sus diez acciones a estas cinco teclas. Es necesario crear
+una red L nueva la primera vez; K/v10 mantiene sus pesos y lectores. El motor Python `--native` sigue siendo un
+entrenador distinto y conserva sus formatos anteriores.
+
+Las 21 entradas permanecen en [-1,+1]: ocho parejas (cercania, tipo), cuatro
+paredes y municion. Cada pareja pertenece a un sector de 45 grados, de 180
+unidades desde la superficie de ambas esferas mas margen de 8. Los ocho
+sectores cubren todo el contorno. Cercania es +1 en esa superficie conservadora
+y -1 al alcance maximo/libre. Tipo: libre=-1, amarillo=-0.5, rojo=0,
+indestructible=0.5, vida=1. K/v10 conserva su codificacion anterior.
+Las paredes indican +1 al tocar
+ese limite y -1 en el opuesto. Municion: 0=-1, 1=-1/3, 2=+1/3, 3=+1.
+
+Al llegar a cero balas comienza una ventana de dos segundos simulados.
+Recuperar las tres balas cancela el plazo; una recarga parcial no lo cancela.
+Si vence, aplica -0.25 una sola vez hasta recuperar las tres. Insistir con
+una direccion neta hacia una pared alcanzada cuesta -0.10 por segundo
+simulado; moverse hacia dentro o cancelar teclas opuestas no recibe ese coste.
+L usa mezcla desde el primer episodio y tres vidas. Dano real cuesta -2,
+morir -5 adicionales y recuperar una vida da +1; salud completa no da premio.
+Los pickups mantienen su frecuencia real de 35..60 s. K/v10 conserva el
+coste anterior -0.02/s y sus tandas; `--train-v10 N` permite recuperarlo.
+
+La red aprende Q factorizado con cinco ventajas por tecla y un valor de
+estado interno: Q=(V+media(signo(tecla)*A))/2. Este valor interno no pulsa
+ninguna tecla y permite representar costes comunes a todas las acciones.
+Double DQN selecciona cada tecla por su signo y valora con pesos objetivo;
+el TD actualiza conjuntamente las cinco contribuciones y V. Activaciones,
+pesos, sesgos y Q se acotan a [-1,+1], con softsign despues de cada suma.
+El replay V10/V11 guarda 64 vectores completos; no usa estados binarios por rayo.
+En ARCADE, NET.CFG/version 11 selecciona esta misma politica, incluso si
+quedo una seleccion nativa anterior en config/NAVIA.CFG.
+
+El inicio normal ofrece **Usar IA guardada** (continuar entrenandola) o
+**Entrenar desde cero**. Despues pide muestras adicionales (episodios), capas
+ocultas y neuronas por capa. En guardada, capas/ancho seleccionan un L*.Q
+existente; en cero configuran una nueva red de sensores cortos. Cero conserva
+Q, BAK, BAD, LOG, CUR y CUB anteriores en un directorio exclusivo Rxxxxxxx.
+Si hay experiencias o una transaccion pendientes, rechaza el reinicio.
+`logs/ai/SETUP.CFG` recuerda la eleccion y el formulario. ESC cancela sin
+guardar preferencias ni reiniciar modelos. `0` muestras mantiene al aprendiz
+entrenando hasta ESC; las experiencias siempre requieren una cantidad positiva.
+
+Con el lanzador Windows habitual de VSCode, **Ctrl+Shift+N**, **Ctrl+N** o **F2**
+en la ventana **COORDINADOR / APRENDE**, mientras entrena (incluso en pausa),
+abre el formulario de experiencias: cantidad de ventanas (1..15, sujeta a
+sesiones libres) y muestras por ventana (1..1000000). TAB/flechas cambian el
+campo, retroceso/digitos editan, ENTER crea y ESC cancela. El grupo usa la red
+completa activa, con su arquitectura y aprendizaje actual; los actores
+refrescan los pesos centrales al confirmar cada lote. No se promedian archivos
+Q independientes. Solo puede existir un grupo automatico activo por aprendiz.
+En un actor se muestra un aviso para usar el coordinador. El resumen final
+ya no es una sesion de entrenamiento y solo permite cerrar con ENTER/ESC.
+
+Windows reserva todas las sesiones antes de abrirlas y ejecuta el mismo EXE
+con `--experience N` y `NAVIA_PARENT` fijado al token del aprendiz. Este modo
+no puede asumir el puesto de coordinador si este desaparece. Cada ventana
+muestra BGI, permite inspeccion/pausa/observador y se cierra automaticamente
+tras enviar y confirmar el ultimo lote. Las partidas interrumpidas aportan
+decisiones, pero no cuentan como muestras completas. ESC en el aprendiz pide
+parar a todos; este sigue reuniendo lo publicado antes de guardar.
+
+El aprendiz espera tanto a actores/colas como a `SPAWN.REQ`/`SPAWN.ON` durante
+el arranque. `IMPORT.DAT` registra por actor las muestras y decisiones
+comprometidas; `DONE.DAT` declara lo producido tras el ACK final. El host exige
+igualdad de identidad, ultima secuencia, muestras y decisiones, ACK coincidente
+y ninguna cola pendiente. Fallos de arranque, cierre por X, interrupciones,
+recibos truncados y diferencias quedan sin verificar. Un codigo de salida cero
+de DOSBox no acredita el aprendizaje.
+
+La sesion principal conserva `logs/ai/WNN/GROUP001.json` (y grupos sucesivos),
+`SUMMARY.DAT` (resumen con checksum para DOS) y `SUMMARY.LOG` (texto legible).
+Al terminar relee y valida el modelo guardado y muestra muestras propias/remotas,
+historico, experiencias verificadas/solicitadas y medias de rocas, puntos y
+recompensa, junto con muertes/disparos/segundos simulados. Si falta una auditoria
+o no coinciden las cantidades, muestra **INCOMPLETO / REVISAR INFORME**.
+Esto verifica incorporacion de datos; no prueba que la politica juegue mejor.
+
+El protocolo transaccional previo y la recuperacion de colas se conservan.
+NAVCOOR7/NAVEXP06 identifican V11; NAVCOOR6/NAVEXP05 conservan V10.
+Ambos transportan los dos vectores de 21 floats
+por decision, mascara de teclas, recompensa y terminal. Se envian lotes de
+100 decisiones incluso a mitad de partida; los finales de episodio viajan
+por separado dentro del lote. Esto limita el buffer a menos de 64 KiB DOS.
+No admite mezclar colas de versiones diferentes aunque tengan el mismo layout.
+NAVTXN02 identifica transacciones L. El observador NAVLIVE2 anade un pickup
+con serial/checksum propios despues de los 2114 bytes base, conservando NAVLIVE1.
+Tras una caida del aprendiz se preservan lotes pendientes, pero la auditoria de
+la sesion interrumpida puede quedar incompleta: no reconstruye recibos de otra
+sesion como si el grupo original hubiese terminado normalmente.
+`--train N` y `--train-ui N` mantienen el arranque directo y entrenan V11;
+el asistente guardada/cero corresponde al inicio sin argumentos.
+`--train-v8 N` permite recuperar expresamente un aprendizaje C/version 8
+anterior y sus transacciones. No es el entrenamiento normal nuevo.
+
+Validacion del 2026-12-18: 89 pruebas del proyecto con VSBOX_TEST_DOSBOX=1
+superadas. KEYTEST verifica 32 mascaras, sensores por rayo, limites numericos,
+plazo/recarga y paredes, gradientes por diferencias finitas, replay, cambio de
+tanda y lote parcial de 100+3 decisiones con un episodio y dos ACK. Los dos
+actores gestionados de cuatro muestras aportaron ocho al aprendiz y cerraron
+automaticamente. Captura real BGI en logs/captures/navia-keys-v10/KEYUI.BMP.
+NAVIA y ARCADE compilados mediante el lanzador habitual, RESULT.DAT=OK;
+mapa/submapas publicados y comprobados. Estas pruebas funcionales no acreditan
+calidad de una politica entrenada ni aprendizaje prolongado.
+
+## Tandas anteriores: K/v10 y C/v8
+
+L/v11 ya no usa estas tandas. Los modelos anteriores recorren una vez 4096 decisiones por tanda: vacio, solo amarillos,
 solo rojos y solo indestructibles; despues sigue con mezcla aleatoria.
 Las reapariciones respetan el tipo. En vacio las partidas duran 2 segundos:
 conserva posicion y municion reales, no aparecen obstaculos y agotar/disparar
