@@ -9,7 +9,8 @@ F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
 F	104	docs/AUDIO_DOSBOX.md	Plan, uso, contrato y limites del audio PCM precalculado y DMA SB16
 F	39	docs/ENTORNOS_PYTHON.md	Plan, requisitos y limites del Python local y EXE
 F	103	docs/EXTENSIONES_SALIDAS.md	Contrato LOG/DAT, migracion de salidas y excepciones TXT de entrada y SDL
-F	113	docs/NAVIA_VISUAL_Y_PRUEBAS.md	Archivo propio; relaciones pendientes de revisar
+F	115	docs/MAPA_INTERNO.md	Plan, formatos y limites de los indices internos y de comportamiento
+F	113	docs/NAVIA_VISUAL_Y_PRUEBAS.md	Restauracion del entrenamiento visual, curriculum y consolidacion de pruebas
 F	36	docs/PUBLICACION.md	Auditoría y publicación sin historial previo
 F	91	docs/REVISION_TEST.md	Consolidacion realizada: pruebas en tests, ejemplos conservados y obsoletos retirados
 F	52	docs/VISOR_MONA.md	Plan, uso y limites del visor OBJ con mouse
@@ -33,7 +34,7 @@ F	14	projects/3D/README.TXT	Visor OBJ vigente, tabla trigonometrica e inventario
 F	54	projects/3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, giro y zoom
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	88	projects/Arcade_IA/README.md	Estructura, recursos, comandos y dependencias compartidas del juego
-F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas de fondo y efectos de combate, seleccion, confirmacion y movimiento leve
+F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas y efectos de combate, municion agotada, seleccion y movimiento
 F	75	projects/Arcade_IA/config/navia.ini	Pasos, lotes, curriculum inicial, memoria, evaluacion y promocion de NAVIA
 F	76	projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md	Uso vigente, entradas continuas, curriculum y limites de validacion
 F	64	projects/Arcade_IA/docs/IA_ARCADE.md	Diseno, recompensas, comandos y limites del aprendizaje de NAVIA
@@ -45,7 +46,7 @@ F	90	projects/Arcade_IA/logs/.gitkeep	Conserva el directorio local de datos del 
 F	59	projects/Arcade_IA/models/bala.obj	Proyectil octaedrico de 6 vertices y 8 triangulos OBJ
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D manual/IA, audio DMA de cuatro voces, reservas y puntajes
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, menus y pausa, configuracion, puntuaciones y audio de cuatro voces
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia NAVNN05/version 7 acotada; conserva lector NAVNN03/version 5
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador visual DOS por defecto, curriculum y red normalizada B*.Q/version 6
 F	70	projects/Arcade_IA/src/NAVNET.H	Red Q softsign de 16 entradas, parametros [-1,1], NAVNN04 y lector NAVNN02
@@ -72,7 +73,7 @@ F	49	src/paint_polygons.c	Pintado BGI persistente, descarte horario y tonos de l
 F	50	src/paint_polygons.h	API de escenas XY e iluminacion gris; alias PPOLY.H
 F	107	src/sb_dma.h	Driver SB16 simple y mezclador de cuatro voces, DMA auto-init, loop y watchdog
 F	66	tests/fixtures/AITEST.CPP	Prueba DOS de sensores, recompensas, Q-learning y persistencia
-F	62	tests/fixtures/ARCTEST.CPP	Regresion DOS: fisica, entrada, dibujo, musica, interfaz y movimiento con audio
+F	62	tests/fixtures/ARCTEST.CPP	Regresion DOS de fisica, menus, pausa/configuracion, puntajes y audio de municion
 F	79	tests/fixtures/FASTEVAL.CPP	Evaluacion sin BGI de partidas completas con redes y referencias
 F	80	tests/fixtures/FASTTEST.CPP	Contraste DOS de sensores, salidas y transiciones preparadas
 F	112	tests/fixtures/MIXTEST.C	Mezcla real de cuatro voces, bytes DMA, loop, prioridad y recuperacion
@@ -86,6 +87,7 @@ F	74	tests/test_arcade_parallel.py	Prueba lotes asincronos, transacciones y hast
 F	109	tests/test_audio.py	Recetas, cache, arranque con build/RUN.BAT y reproduccion DMA real en DOSBox
 F	55	tests/test_mouse_wheel.py	Regresion de acumulacion, foco, teclado dirigido y activacion del puente
 F	81	tests/test_navia_native.py	Rangos y gradiente numerico; curriculum, compatibilidad y paridad Python/DOS
+F	116	tests/test_project_map.py	Regresion del extractor, alcance, IDs, enlaces, huellas y referencias internas
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
 F	18	tools/BGI_MULTIPAGE_README.TXT	Referencia histórica de doble página BGI
 F	19	tools/DOSDATE.C	Escribe fecha y hora DOS para el log
@@ -99,6 +101,7 @@ F	25	tools/linux/build.py	Entrada por sistema para build
 F	44	tools/linux/run_python.sh	Descarga Python local y crea o reutiliza venv Linux
 F	26	tools/linux/setup_turboc3.py	Entrada por sistema para setup_turboc3
 F	27	tools/project_map.py	Publicación y verificación del mapa
+F	117	tools/project_map_details.py	Extraccion AST/lexica de simbolos, estructura de datos y llamadas verificables
 F	37	tools/release.py	Audita y exporta fuentes sin toolchain ni Git
 F	28	tools/reset_project.py	Vista previa o limpieza de no versionados
 F	29	tools/setup_turboc3.py	Instalador compartido desde ZIP o carpeta
@@ -195,6 +198,7 @@ E	23	r	107
 E	24	w	15
 E	25	c	23
 E	26	c	29
+E	27	c	117
 E	27	r	3
 E	27	r	16
 E	27	r	20
@@ -237,10 +241,12 @@ E	46	d	49
 E	46	d	50
 E	46	d	51
 E	47	c	49
+E	47	c	50
 E	47	i	50
 E	48	i	23
 E	48	r	38
 E	49	i	50
+E	51	c	50
 E	51	i	50
 E	51	t	49
 E	52	d	47
@@ -251,6 +257,7 @@ E	52	d	56
 E	52	d	57
 E	52	d	94
 E	54	c	49
+E	54	c	50
 E	54	i	50
 E	54	r	57
 E	55	t	23
@@ -272,8 +279,12 @@ E	58	d	104
 E	58	d	107
 E	58	d	111
 E	61	c	49
+E	61	c	50
 E	61	c	65
+E	61	c	69
+E	61	c	70
 E	61	c	78
+E	61	c	107
 E	61	i	50
 E	61	i	69
 E	61	i	107
@@ -281,6 +292,7 @@ E	61	r	57
 E	61	r	59
 E	61	r	60
 E	61	r	111
+E	62	i	50
 E	62	t	61
 E	62	t	69
 E	63	c	110
@@ -305,10 +317,19 @@ E	64	d	68
 E	64	d	69
 E	64	d	70
 E	64	d	71
+E	65	c	61
+E	65	c	69
+E	65	c	70
+E	65	c	72
 E	65	i	50
 E	65	i	61
 E	65	i	69
 E	65	i	72
+E	66	c	61
+E	66	c	65
+E	66	c	69
+E	66	c	70
+E	66	i	65
 E	66	t	65
 E	66	t	70
 E	67	i	23
@@ -331,12 +352,16 @@ E	68	r	57
 E	68	r	59
 E	68	r	60
 E	68	r	65
+E	69	c	70
 E	69	i	70
 E	69	i	78
 E	71	c	61
 E	72	c	65
 E	72	c	69
 E	72	c	70
+E	73	c	65
+E	73	c	69
+E	73	c	72
 E	73	i	65
 E	73	t	72
 E	74	c	68
@@ -359,8 +384,20 @@ E	76	d	81
 E	76	d	83
 E	76	d	87
 E	77	d	76
+E	79	c	61
+E	79	c	69
+E	79	c	70
+E	79	c	78
 E	79	i	61
+E	80	c	61
+E	80	c	69
+E	80	c	78
 E	80	i	61
+E	81	c	83
+E	81	c	84
+E	81	i	82
+E	81	i	83
+E	81	i	84
 E	81	r	80
 E	81	t	23
 E	81	t	78
@@ -368,6 +405,8 @@ E	81	t	83
 E	81	t	84
 E	81	t	86
 E	83	r	60
+E	86	c	83
+E	86	c	84
 E	86	i	83
 E	86	i	84
 E	86	r	75
@@ -404,8 +443,11 @@ E	104	d	108
 E	104	d	109
 E	104	d	111
 E	104	d	112
+E	105	c	107
 E	105	i	107
 E	105	r	106
+E	108	c	107
+E	108	i	107
 E	108	t	107
 E	109	r	112
 E	109	t	20
@@ -414,6 +456,8 @@ E	109	t	106
 E	109	t	107
 E	109	t	108
 E	109	t	110
+E	112	c	107
+E	112	i	107
 E	112	t	107
 E	113	d	23
 E	113	d	65
@@ -424,3 +468,8 @@ E	114	d	65
 E	114	d	70
 E	114	d	78
 E	114	d	84
+E	115	d	17
+E	115	d	27
+E	115	d	37
+E	115	d	116
+E	115	d	117

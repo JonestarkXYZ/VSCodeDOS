@@ -163,7 +163,37 @@ int main() {
     CHECK(!held[77] && !held[57]);
     state = PLAYING; inputEvent(25); CHECK(state == PAUSED);
     inputEvent(25); CHECK(state == PLAYING);
-    inputEvent(1); CHECK(state == ENTER_NAME);
+    inputEvent(1); CHECK(state == PAUSED && menuChoice == 0);
+    /* Esc ya no termina: pausa y configuracion conservan la partida y recarga. */
+    ammunition = 0; emptyAmmoSeconds = 4.0f;
+    seconds = playSeconds; floor = gridZ[0]; before = shotsFired;
+    inputEvent(80); inputEvent(28);
+    CHECK(state == CONFIGURATION && settingsReturn == PAUSED);
+    updateGame(2.0f);
+    CHECK(playSeconds == seconds && gridZ[0] == floor && shotsFired == before);
+    CHECK(ammunition == 0 && emptyAmmoSeconds == 4.0f);
+    inputEvent(80); inputEvent(28); CHECK(arcadeAiControl && state == CONFIGURATION);
+    inputEvent(28); CHECK(!arcadeAiControl);
+    inputEvent(1); CHECK(state == PAUSED && menuChoice == 1);
+    inputEvent(1); CHECK(state == PLAYING && emptyAmmoSeconds == 4.0f);
+    /* Las cuatro opciones iniciales se recorren y las pantallas regresan al origen. */
+    enterMenu(); inputEvent(72); CHECK(menuChoice == 3);
+    inputEvent(80); CHECK(menuChoice == 0);
+    inputEvent(80); inputEvent(28); CHECK(state == CONFIGURATION && settingsReturn == MENU);
+    inputEvent(1); CHECK(state == MENU && menuChoice == 1);
+    inputEvent(80); inputEvent(28); CHECK(state == HIGH_SCORES);
+    handleArcadeControlClick(320,270,0);
+    CHECK(handleArcadeControlClick(320,270,1) && state == MENU && menuChoice == 2);
+    CHECK(!handleArcadeControlClick(320,270,1) && state == MENU);
+    /* Clic sostenido no vuelve a activar el boton en la pantalla siguiente. */
+    handleArcadeControlClick(320,130,0);
+    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING);
+    inputEvent(1); CHECK(state == PAUSED);
+    CHECK(!handleArcadeControlClick(320,130,1) && state == PAUSED);
+    handleArcadeControlClick(320,130,0);
+    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING);
+    inputEvent(1); inputEvent(80); inputEvent(80); inputEvent(28);
+    CHECK(state == ENTER_NAME && initialsLength == 0);
     /* Las iniciales se reciben en orden, aun dentro de una sola lectura. */
     processScan(44); processScan(44|0x80); processScan(16); processScan(16|0x80);
     processScan(30); processScan(30|0x80); readInput(); handleUI();
@@ -217,8 +247,18 @@ int main() {
         CHECK(kills == 1L && sb_mix_voices() >= 3);
         rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f);
         CHECK(lives == 2 && sb_mix_voices() == 4);
+        /* EMPTY suena al gastar la ultima bala, nunca en intentos sin municion. */
+        quietGame(); clearAudioEffects(); ammunition = 1;
+        CHECK(fireBullet() && ammunition == 0 && hasAudioSample(ARCADE_EMPTY_SOUND));
+        audioBlocks = sb_serial;
+        for (i = 0; i < 10; ++i) CHECK(!fireBullet());
+        CHECK(sb_serial == audioBlocks && ammoDepletions == 1UL && shotsFired == 1UL);
+        /* Con las tres voces ocupadas el aviso critico sustituye un efecto viejo. */
+        clearAudioEffects(); arcadeAudioEffect(2); arcadeAudioEffect(2); arcadeAudioEffect(2);
+        ammunition = 1; CHECK(fireBullet() && hasAudioSample(ARCADE_EMPTY_SOUND));
         /* M silencia eventos y loop; no altera la simulacion ni las iniciales. */
         inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
+        ammunition = 1;
         CHECK(fireBullet()); CHECK(sb_mix_voices() == 0);
         inputEvent(50); CHECK(!arcadeAudioMuted && sb_mix_voices() == 1);
         finishGame(); inputEvent(50); CHECK(!strcmp(initials,"M") && !arcadeAudioMuted);
@@ -245,8 +285,15 @@ int main() {
         clearAudioEffects(); enterMenu(); inputEvent(80);
         CHECK(menuChoice == 1 && hasAudioSample(ARCADE_NAV_SOUND));
         audioBlocks = sb_serial; readInput(); handleUI(); CHECK(sb_serial == audioBlocks);
-        inputEvent(80); inputEvent(28);
+        inputEvent(72); inputEvent(28);
         CHECK(state == PLAYING && hasAudioSample(ARCADE_CONFIRM_SOUND));
+        /* Configuracion usa audio real y vuelve a una partida congelada. */
+        inputEvent(1); inputEvent(80); inputEvent(28);
+        CHECK(state == CONFIGURATION && arcadeMusicIndex == ARCADE_GAME_TRACK);
+        inputEvent(28); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
+        inputEvent(28); CHECK(!arcadeAudioMuted && sb_voices[0].sample == &arcadeSounds[ARCADE_GAME_TRACK]);
+        inputEvent(80); inputEvent(80); inputEvent(28); CHECK(state == PAUSED);
+        inputEvent(1); CHECK(state == PLAYING);
         clearAudioEffects(); arcadeAiReady = 1; arcadeAiControl = 0;
         handleArcadeControlClick(400,42,0);
         CHECK(handleArcadeControlClick(400,42,1) && hasAudioSample(ARCADE_CONFIRM_SOUND));
@@ -269,6 +316,16 @@ int main() {
         state = PLAYING; inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
         quietGame(); held[77] = 1; updateGame(0.02f);
         enterMenu(); inputEvent(80); CHECK(sb_mix_voices() == 0);
+        /* Rasterizar cada pantalla con las mismas paginas, botones y recursos. */
+        enterMenu(); renderFrame();
+        inputEvent(28); renderFrame(); inputEvent(1); renderFrame();
+        inputEvent(80); inputEvent(28); renderFrame();
+        CHECK(state == CONFIGURATION);
+        inputEvent(1); inputEvent(1); CHECK(state == PLAYING);
+        enterMenu(); inputEvent(80); inputEvent(80); inputEvent(28); renderFrame();
+        CHECK(state == HIGH_SCORES);
+        inputEvent(1); inputEvent(80); inputEvent(28); CHECK(state == EXIT_GAME);
+        fprintf(report,"menus=4 pausa=3 configuracion=OK puntuaciones=OK agotamiento_una_vez=OK\n");
         fprintf(report,"audio_interfaz=OK movimiento_250ms=OK prioridad_combate=OK mute=OK\n");
         closeArcadeAudio(); CHECK(!arcadeAudioReady && !sb_ring.allocation);
         setactivepage(0); setvisualpage(0); closegraph();

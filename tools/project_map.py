@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -21,13 +23,18 @@ EXCLUDED = {".git", ".agents", "TURBOC3", "Turbo.C.3.2", "test", "__pycache__",
 ROOT_OUTPUTS = {"LOG.LOG", "OUTPUT.LOG", "stdout.log", "stderr.log",
                 "LOG.TXT", "OUTPUT.TXT", "stdout.txt", "stderr.txt"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
-             "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
+             "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json",
+             "simbolos.jsonl", "comportamientos.jsonl"}
 DESCRIPTIONS = {
+    "docs/MAPA_INTERNO.md": "Plan, formatos y limites de los indices internos y de comportamiento",
+    "docs/NAVIA_VISUAL_Y_PRUEBAS.md": "Restauracion del entrenamiento visual, curriculum y consolidacion de pruebas",
+    "tools/project_map_details.py": "Extraccion AST/lexica de simbolos, estructura de datos y llamadas verificables",
+    "tests/test_project_map.py": "Regresion del extractor, alcance, IDs, enlaces, huellas y referencias internas",
     "docs/AUDIO_DOSBOX.md": "Plan, uso, contrato y limites del audio PCM precalculado y DMA SB16",
     "projects/DOS/Audio/SOUND.C": "Demo de tres efectos precargados con contador y reproduccion DMA asincrona",
     "projects/DOS/Audio/sounds.json": "Recetas de disparo, explosion y aviso a 22050 Hz",
     "src/sb_dma.h": "Driver SB16 simple y mezclador de cuatro voces, DMA auto-init, loop y watchdog",
-    "projects/Arcade_IA/audio/sounds.json": "Dos pistas de fondo y efectos de combate, seleccion, confirmacion y movimiento leve",
+    "projects/Arcade_IA/audio/sounds.json": "Dos pistas y efectos de combate, municion agotada, seleccion y movimiento",
     "tests/fixtures/MIXTEST.C": "Mezcla real de cuatro voces, bytes DMA, loop, prioridad y recuperacion",
     "tools/audio_compile.py": "Sintesis JSON a WAV mono 8 bits con validacion y cache por huellas",
     "tests/test_audio.py": "Recetas, cache, arranque con build/RUN.BAT y reproduccion DMA real en DOSBox",
@@ -62,11 +69,11 @@ DESCRIPTIONS = {
     "tests/fixtures/AITEST.CPP": "Prueba DOS de sensores, recompensas, Q-learning y persistencia",
     "tests/test_arcade_ai.py": "Compila y verifica NAVIA en un montaje DOS temporal",
     "projects/Arcade_IA/docs/IA_ARCADE.md": "Diseno, recompensas, comandos y limites del aprendizaje de NAVIA",
-    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D manual/IA, audio DMA de cuatro voces, reservas y puntajes",
+    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D, menus y pausa, configuracion, puntuaciones y audio de cuatro voces",
     "projects/Arcade_IA/models/bala.obj": "Proyectil octaedrico de 6 vertices y 8 triangulos OBJ",
     "projects/Arcade_IA/models/roca.obj": "Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ",
     "projects/Arcade_IA/docs/JUEGO_ARCADE.md": "Plan, controles, persistencia y validacion del arcade 3D",
-    "tests/fixtures/ARCTEST.CPP": "Regresion DOS: fisica, entrada, dibujo, musica, interfaz y movimiento con audio",
+    "tests/fixtures/ARCTEST.CPP": "Regresion DOS de fisica, menus, pausa/configuracion, puntajes y audio de municion",
     "tests/test_arcade.py": "Compila y prueba el juego real en un montaje DOS temporal",
     "projects/3D/SHOW3D.CPP": "Visor OBJ con luz direccional o colores por cara, giro y zoom",
     "tools/windows/mouse_wheel.py": "Puente optativo de rueda a RePag/AvPag solo para la ventana DOSBox propia",
@@ -202,6 +209,10 @@ def collect_edges(paths, ids):
             evidence.append({"origen": edge[0], "tipo": kind, "destino": edge[2],
                              "archivo": source, "linea": line, "motivo": reason})
 
+    if "tools/project_map_details.py" in ids:
+        add("tools/project_map.py", "c", "tools/project_map_details.py", '"project_map_details.py"',
+            "Carga el extractor documental separado sin ejecutar fuentes del proyecto")
+
     for path in paths:
         if Path(path).suffix.lower() in {".md", ".txt"}:
             content = (ROOT / path).read_text(encoding="utf-8")
@@ -306,7 +317,7 @@ def collect_edges(paths, ids):
     add("tests/test_arcade.py", "i", "tools/build.py", "tools/build.py",
         "Reutiliza la localizacion del ejecutable DOSBox")
     add("tests/fixtures/ARCTEST.CPP", "t", "projects/Arcade_IA/src/ARCADE.CPP", '#include "GAME.CPP"',
-        "Incluye la copia exacta del juego y prueba simulacion, teclado, puntajes y BGI")
+        "Prueba copia exacta: simulacion, menus, pausa/configuracion, puntajes, BGI y EMPTY")
     add("projects/Arcade_IA/src/NAVIA.CPP", "i", "projects/Arcade_IA/src/ARCADE.CPP", '#include "ARCADE.CPP"',
         "Reutiliza simulacion, reservas, modelos y render con una vida y premio cada diez rocas")
     add("projects/Arcade_IA/src/NAVIA.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
@@ -462,28 +473,42 @@ def build_bundle(date, old_revision=None):
             ids[path] = next_id
             next_id += 1
     edges, evidence = collect_edges(paths, ids)
+    details = runpy.run_path(str(Path(__file__).with_name("project_map_details.py")))
+    units, extra_edges, extra_evidence = details["extract"](
+        ROOT, paths, ids, {path: description(path) for path in paths})
+    # Una evidencia revisada a mano tiene prioridad sobre otra extraida para el mismo enlace.
+    evidence_by_edge = {(row["origen"], row["tipo"], row["destino"]): row for row in evidence}
+    for row in extra_evidence:
+        evidence_by_edge.setdefault((row["origen"], row["tipo"], row["destino"]), row)
+    edges = sorted(set(edges) | set(extra_edges))
+    evidence = [evidence_by_edge[key] for key in edges]
     revision = old_revision or subprocess.check_output(
         ["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
     rows = ["# F id ruta descripcion / E origen tipo destino; cuatro columnas TSV"]
     rows.extend(f"F\t{ids[path]}\t{path}\t{description(path)}" for path in paths)
     rows.extend(f"E\t{source}\t{kind}\t{target}" for source, kind, target in edges)
     records = [{"id": ids[path], "ruta": path, "revision_git_base": revision,
-                "sha256": hashlib.sha256((ROOT / path).read_bytes()).hexdigest()}
+                "sha256": units[path].sha, **units[path].metadata}
                for path in paths]
     project = {
-        "nombre": "VSBOX", "raiz": "..", "actualizado_utc": date,
+        "nombre": "VSBOX", "raiz": "..", "actualizado_utc": date, "version_formato": "2.0",
         "revision_git_base": revision, "estado": "árbol de trabajo; incluye cambios locales",
         "entradas": ["README.md", ".vscode/tasks.json", "tools/windows/run_python.ps1", "tools/linux/run_python.sh", "tools/windows/build.py",
                      "tools/linux/build.py", "tools/windows/setup_turboc3.py",
                      "tools/linux/setup_turboc3.py", "src/main.c", "tools/reset_project.py",
                      "tools/release.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/linux/train_arcade_ai.py"],
-        "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial"},
+        "cobertura": {"inventario": "completa dentro del alcance", "conexiones": "parcial",
+                      "estructura_archivos": "todos los archivos del inventario",
+                      "simbolos": "parcial; segun extractor y limites por archivo",
+                      "comportamientos": "parcial; contratos y casos de prueba declarados"},
         "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
         "exclusiones": sorted(EXCLUDED) + [ "environments/windows y environments/linux excepto .gitkeep", "config/FULLSCR.CFG", "projects/Arcade_IA/config/NAVIA.CFG", "logs de raiz y projects/Arcade_IA excepto .gitkeep", "projects/DOS/create_date/DATETIME.DAT (dato generado)", "LOG/DAT generados", "salidas raíz", "ZIP/EXE/OBJ/bytecode excepto mallas OBJ de models", "vsbox-install-*", "enlaces simbólicos"],
         "limites": ["Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
                     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
                     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
-                    "Nuevos archivos sin descripción específica requieren revisar sus relaciones"],
+                    "Nuevos archivos sin descripción específica requieren revisar sus relaciones",
+                    "C/C++ y scripts: extraccion lexica sin compilar, preprocesar ni resolver llamadas indirectas",
+                    "Pruebas referenciadas no se ejecutan ni se consideran aprobadas al publicar el mapa"],
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
@@ -505,8 +530,11 @@ def build_bundle(date, old_revision=None):
         {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas, Espacio, P, Esc, Enter y tres letras",
          "regla": "Carga mallas/reservas una vez; 27 instancias, 378 caras, 15 tramos, camara 28 grados. Rojas/verdes destructibles; grises absorben balas. Tres balas; verde repone o recarga tras 10 segundos en cero. Esquiva exige amenaza previa sin contacto. Boton/Tab alterna manual/IA; R carga el modelo seleccionado sin sustituir una red ausente por tabla antigua. BOT usa sensores internos; solo el observador dibuja sus rayos. INT 09h se restaura; puntajes se escriben fuera de PLAYING",
          "salidas": ["projects/Arcade_IA/logs/ARCADE.DAT"], "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"},
+        {"id": "arcade_menus", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas/Enter, Esc/P y clic izquierdo",
+         "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. Esc/P durante vuelo abre PAUSED: REANUDAR, CONFIGURACION, SALIR. Esc/P en pausa reanuda; SALIR lleva a ENTER_NAME y al guardado existente. Configuracion cambia audio y control manual/BOT solo en sesion; Volver/Esc conserva partida y regresa al origen sin avanzar tiempo ni recarga. Puntuaciones muestra los cinco mejores y vuelve a MENU. Botones comparten geometria para dibujo/clic; clic sostenido no repite",
+         "evidencia": "arcadeButtonCount, arcadeButtonTop, activateArcadeButton, handleUI, handleArcadeControlClick y renderFrame"},
         {"id": "arcade_musica", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Estado MENU, PLAYING, PAUSED, ENTER_NAME o SAVED y tecla M",
-         "regla": "Precarga MENUMUS, GAMEMUS, SHOT, BOOM, NAV, CONFIRM y MOVE una vez. enterMenu y finishGame seleccionan MENUMUS; startGame selecciona GAMEMUS y pausa conserva esa pista. arcadeSelectMusic sustituye solo la voz 0 sin reiniciar DMA ni leer disco. M silencia todas las voces y al reactivar usa la pista del estado actual, incluso tras transiciones en silencio. NAV por cambio de opcion y CONFIRM por activacion; MOVE leve solo ante desplazamiento real y cada 250 ms. Interfaz y movimiento tienen prioridad 0, disparos 1 y explosiones 2. Solo al cerrar espera 160 ms para completar confirmacion EXIT",
+         "regla": "Precarga MENUMUS, GAMEMUS, SHOT, BOOM, NAV, CONFIRM, MOVE y EMPTY una vez. enterMenu y finishGame seleccionan MENUMUS; startGame selecciona GAMEMUS y pausa conserva esa pista. arcadeSelectMusic sustituye solo la voz 0 sin reiniciar DMA ni leer disco. M silencia todas las voces y al reactivar usa la pista del estado actual, incluso tras transiciones en silencio. NAV por cambio de opcion y CONFIRM por activacion; MOVE leve solo ante desplazamiento real y cada 250 ms. Interfaz y movimiento tienen prioridad 0, disparos 1 y explosiones/EMPTY 2. EMPTY suena una vez al consumir la ultima bala, sin repetirse al intentar disparar en cero. Solo al cerrar espera 160 ms para completar confirmacion EXIT",
          "evidencia": "initArcadeAudio, arcadeSelectMusic, toggleArcadeAudio, enterMenu, startGame y finishGame"},
         {"id": "arcade_observador", "origen": "projects/Arcade_IA/tools/windows/live_arcade.py", "entrada": "LIVE.REQ escrito por Ctrl+V en NAVIA",
          "regla": "Supervisa solo su DOSBox; copia el renderer ARCADE --live. LIVE.ON confirma presencia. Dos cuadros alternos de 2114 bytes con checksum/serial conservan cuerpos, amenaza previa, suelo y marcadores. El observador solo lee/dibuja; cerrar retira LIVE.ON y libera 2x. Solicitudes anteriores al supervisor se ignoran",
@@ -553,7 +581,13 @@ def build_bundle(date, old_revision=None):
         {"id": "publicacion", "origen": "tools/release.py", "entrada": "Fuentes locales permitidos y version en README",
          "regla": "Excluir instalación, salidas y datos privados; auditar texto; exportar sin .git ni historial",
          "salidas": ["dist/VSBOX-version/", "dist/VSBOX-version.zip", "dist/VSBOX-version-manifest.json"],
-         "evidencia": "audit, history_exclusions y export_sources"}]}
+         "evidencia": "audit, history_exclusions y export_sources"},
+        {"id": "mapa_documental", "origen": "tools/project_map.py", "entrada": "Inventario propio actual, IDs previos y fuentes UTF-8",
+         "regla": "Publicar diez metadatos sin ejecutar los fuentes. Mantener IDs de archivos y su limite historico; derivar IDs internos sin lineas/cuerpos. AST Python y extraccion lexica/estructural por formato; referencias ambiguas quedan sin enlazar. Huellas, ubicaciones, enlaces y casos de prueba deben ser consistentes. --check reconstruye y compara sin publicar; cambios de fuente invalidan el mapa. Validacion documental no acredita pruebas del programa",
+         "salidas": [".agents/readme.md", ".agents/proyecto.json", ".agents/red.tsv", ".agents/archivos.jsonl",
+                     ".agents/evidencias.jsonl", ".agents/contratos.json", ".agents/dinamicos.json",
+                     ".agents/simbolos.jsonl", ".agents/comportamientos.jsonl", ".agents/revision.json"],
+         "evidencia": "build_bundle, main, extract y validate_details"}]}
     dynamics = {"operaciones": [
         {"origen": "tools/build.py", "contrato": "navia_nativo", "destino": "VSBOX_NATIVE_TRAINING y --native explicito delegan a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"},
         {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
@@ -565,7 +599,7 @@ def build_bundle(date, old_revision=None):
         {"origen": "tools/release.py", "contrato": "publicacion", "destino": "Copia, ZIP y manifiesto de fuentes; ningún remoto ni publicación en red"},
         {"origen": "tools/RUN.BAT", "contrato": "compilacion_dos", "destino": "TCC compila ACTIVE, DOSDATE, enlaza GRAPHICS.LIB y escribe ejecutable/log/marca"},
         {"origen": "src/main.c", "destino": "Ejemplo elegido explícitamente: BGI local, models/model1.txt a model5.txt y espera de tecla final; no es un destino obligatorio del lanzador"},
-        {"origen": "tools/project_map.py", "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"}],
+        {"origen": "tools/project_map.py", "destino": "Lee el inventario propio y publica diez metadatos, incluidos simbolos y comportamientos; --check solo lee"}],
         "flujo_ejecucion": [
             {"orden": 1, "archivos": [".vscode/tasks.json"], "accion": "Ctrl+Shift+B pasa el archivo activo guardado mediante ${file} a la entrada del sistema", "referencia": "Tarea de build predeterminada"},
             {"orden": 2, "archivos": ["tools/windows/run_python.ps1", "tools/linux/run_python.sh", "environments/python-version", "tools/windows/build.py", "tools/linux/build.py", "tools/build.py"], "accion": "PowerShell/Bash prepara o reutiliza Python local y venv por sistema; ejecuta build.py con ese interprete; runpy delega en el main compartido", "referencia": "Comprobacion de sys.base_prefix, uv python install, uv venv y runpy.run_path"},
@@ -585,10 +619,21 @@ def build_bundle(date, old_revision=None):
             {"opcion": "--dosbox / DOSBOX", "efecto": "Elegir ejecutable antes de PATH y rutas habituales de Windows"},
             {"opcion": "config/settings.ini", "efecto": "Desactivar selector, ajustar plazo y ruta DOSBox; config/FULLSCR.CFG conserva el modo local"},
             {"opcion": "tools/build-windows.bat / tools/build-linux.sh", "efecto": "Entradas anteriores delegan en las nuevas por sistema"}]}
-    validation = {"estado": "válido", "actualizado_utc": date, "archivos": len(paths), "conexiones": len(edges),
+    symbols = sorted((row for unit in units.values() for row in unit.symbols),
+                     key=lambda row: (row["archivo_id"], row["ubicacion"]["linea"], row["tipo"], row["nombre"]))
+    behavior_rows = sorted(details["behaviors"](units, contracts), key=lambda row: row["id"])
+    details["validate_details"](records, symbols, behavior_rows, ids)
+    validation = {"estado": "válido", "version_formato": "2.0", "actualizado_utc": date,
+                  "archivos": len(paths), "conexiones": len(edges), "simbolos": len(symbols),
+                  "comportamientos": len(behavior_rows),
+                  "extractores": dict(sorted(Counter(unit.extractor for unit in units.values()).items())),
+                  "tipos_simbolo": dict(sorted(Counter(row["tipo"] for row in symbols).items())),
+                  "conexiones_entre_simbolos": sum(len(row["conexiones"]) for row in symbols),
                   "evidencias": len(evidence), "sha256": "bytes reales del árbol de trabajo",
                   "comprobaciones": ["rutas existentes", "IDs y rutas únicos", "extremos válidos",
-                                      "conexiones sin duplicados", "evidencia textual y línea", "huellas e inventario", "solo metadatos vigentes"],
+                                      "conexiones sin duplicados", "evidencia textual y línea", "huellas e inventario",
+                                      "simbolos: IDs, ubicaciones y huellas", "contratos y casos referenciados existentes",
+                                      "solo metadatos vigentes"],
                   "pruebas_runtime": "No se ejecutan durante publicación/verificación del mapa"}
     readme = """# Mapa vigente de VSBOX
 
@@ -603,6 +648,36 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 `archivos.jsonl` registra IDs, revisión base y SHA-256 de bytes actuales.
 `contratos.json` y `dinamicos.json` separan entradas variables de archivos concretos.
 `revision.json` valida el mapa y no acredita pruebas de ejecución.
+
+## Indices internos (formato 2.0)
+
+`simbolos.jsonl` es el submapa central por `archivo_id`: funciones, metodos,
+clases, parametros/variables locales Python, estructuras/campos, enums,
+macros, declaraciones C reconocidas, claves JSON/INI, titulos Markdown,
+etiquetas/variables de scripts y bloques de mallas. Cada archivo tiene un
+registro raiz, incluso si esta vacio. Incluye nombre, responsabilidad breve,
+ubicacion, firma cuando corresponde, efectos sintacticos, conexiones y huella.
+Los IDs no dependen de lineas ni cuerpos; renombrar o cambiar una firma puede
+requerir migrar explicitamente su identidad.
+
+`comportamientos.jsonl` relaciona contratos vigentes con pruebas existentes y
+tambien inventaria los casos `test_*` declarados. Las asociaciones son
+parciales: no acreditan todas las clausulas ni indican que una prueba paso.
+`archivos.jsonl` incluye bytes, lineas, formato, extractor, resumen estructural
+y limites de cada archivo. No se copian inicializadores ni valores escalares.
+
+Python usa AST. C/C++ y scripts usan analisis lexico: no expanden macros,
+eligen ramas del preprocesador ni resuelven todos los overloads, receptores o
+punteros. Solo enlazan llamadas con un destino inequívoco en el alcance
+analizado; las demas quedan como `llamadas_no_resueltas`. Los efectos son
+indicios sintacticos, no garantias de ejecucion. La ausencia de enlace no
+demuestra independencia. Revisar el codigo si una huella no coincide.
+
+Consultar primero el ID de archivo en red.tsv y despues filtrar los JSONL por
+`archivo_id`. Seguir conexiones por ID de simbolo y comportamientos por ID.
+Las herramientas estan en tools/project_map.py y tools/project_map_details.py;
+sus pruebas en tests/test_project_map.py. El plan y los limites estan en
+docs/MAPA_INTERNO.md. Los diez archivos de esta carpeta son solo datos vigentes.
 
 ## Flujo actual de ejecución
 
@@ -651,7 +726,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para
   partida/pausa. Ambas precargadas; M recupera la pista del estado actual.
   NAV/CONFIRM dan respuesta a seleccion/activacion y MOVE leve solo al
-  desplazarse, cada 250 ms y con prioridad menor al combate.
+  desplazarse, cada 250 ms y con prioridad menor al combate. EMPTY avisa una
+  vez al gastar la ultima bala. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
+  Esc/P abre pausa con Reanudar/Configuracion/Salir. Salir pide las iniciales.
+  Configuracion cambia audio y Manual/BOT, vuelve al origen y congela la partida.
   Entrenamiento y --live sin audio.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
@@ -725,11 +803,14 @@ README. config/settings.ini se publica; config/FULLSCR.CFG y logs son locales.
 Mantener IDs existentes y no reciclar IDs retirados. Para renombrar, actualizar
 primero la ruta del nodo conservando ID; publicar después. Añadir relaciones
 solo tras verificarlas en código y actualizar `tools/project_map.py`.
-Desde la raíz: `py -3 -B tools/project_map.py --publish` y luego `--check`.
-En Linux usar `python3 -B`. El publicador prepara datos en un temporal externo a
+Desde la raíz, usar el Python local de Windows:
+`environments/windows/venv/Scripts/python.exe -B tools/project_map.py --publish`
+y despues el mismo comando con `--check`. En Linux usar el interprete de
+`environments/linux/venv/bin/python` con los mismos argumentos.
+El publicador prepara datos en un temporal externo a
 esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpieza.
 
-Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
+Aquí solo hay los diez documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
 Las pruebas Python y sus fixtures se concentran en tests/ en la raiz.
@@ -753,6 +834,8 @@ inventario para evitar huellas autorreferentes; su conjunto se valida aparte.
             "archivos.jsonl": "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records),
             "evidencias.jsonl": "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in evidence),
             "contratos.json": json_text(contracts), "dinamicos.json": json_text(dynamics),
+            "simbolos.jsonl": "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in symbols),
+            "comportamientos.jsonl": "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in behavior_rows),
             "revision.json": json_text(validation)}
 
 
@@ -787,7 +870,7 @@ def main():
                     shutil.copyfile(stage / filename, MAP / filename)
         print("Mapa verificado." if args.check else "Mapa publicado. Ejecuta --check para verificarlo.")
         return 0
-    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, KeyError, SyntaxError, subprocess.CalledProcessError) as exc:
         print(f"Error: {exc}")
         return 1
 

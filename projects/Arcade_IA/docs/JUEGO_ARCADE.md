@@ -1,5 +1,27 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo: menus y aviso de municion (18/12/2026)
+
+1. Conservar el renderer, las reglas y el formato de puntuaciones. Ampliar
+   el menu inicial a INICIO, CONFIGURACION, PUNTUACIONES y EXIT; reutilizar la
+   clasificacion de cinco pilotos en una pantalla propia. Flechas/Enter y clic
+   deben activar los mismos botones, sin repetir por mantener pulsado.
+2. Esc y P abren PAUSA: REANUDAR, CONFIGURACION y SALIR. Salir de la partida
+   entra en las tres iniciales y el guardado existente; EXIT del menu inicial
+   cierra el programa. Esc/P desde pausa reanudan. Configuracion permite audio
+   SI/NO y MANUAL/BOT con los controles existentes, y regresa al origen sin
+   reiniciar la partida. Los ajustes son de sesion; no crear otro archivo.
+3. Precargar EMPTY como octavo sonido; emitirlo una sola vez cuando un disparo
+   real deja el cargador en cero. Conservar recarga, mute, mezcla de cuatro
+   voces y entrenamiento/observador sin audio. Probar transiciones, congelacion
+   de tiempo/recarga, teclado, clic, puntuaciones, audio y dibujo en DOSBox real,
+   ademas del arranque mediante el lanzador habitual.
+
+Estado anterior comprobado: la prueba DOS del juego pasa antes del cambio.
+El flujo anterior Esc -> iniciales se sustituye por Esc -> pausa -> Salir ->
+iniciales. Las capturas no sustituyen la comprobacion manual de controles y
+calidad percibida del sonido.
+
 ## Plan previo de audio simultaneo
 
 1. Ampliar `src/sb_dma.h` con cuatro voces: una pista en loop y tres efectos,
@@ -33,7 +55,7 @@ roja/verde o recibir un impacto genera explosion. Una roca gris absorbe el
 disparo sin explosion. Las explosiones tienen prioridad sobre disparos si se
 llenan las voces; la musica conserva siempre su voz.
 
-**NAV** suena al cambiar PLAY/EXIT con las flechas. **CONFIRM** suena al
+**NAV** suena al cambiar de opcion con las flechas. **CONFIRM** suena al
 aceptar una opcion, alternar manual/BOT (Tab o clic), pausar/reanudar, terminar
 la partida o guardar un puntaje. Un boton del raton sostenido no repite el
 sonido. Al cerrar se dejan 160 ms para que salga la confirmacion de EXIT.
@@ -42,6 +64,11 @@ sonido. Al cerrar se dejan 160 ms para que salga la confirmacion de EXIT.
 cuando cambia la posicion de la nave, como maximo una vez cada 250 ms; no
 suena al mantener una flecha contra un limite ni en pausa. Interfaz y movimiento
 tienen prioridad 0, disparos 1 y explosiones 2: no interrumpen efectos de combate.
+
+**EMPTY** es un aviso descendente de 160 ms al consumir la ultima bala, una
+sola vez por agotamiento. Los intentos de disparo sin balas no lo repiten.
+Tiene prioridad 2, como una explosion, para poder sustituir un efecto viejo
+incluso con las tres voces ocupadas. M tambien silencia este aviso.
 
 **M** silencia o reactiva la pista del estado actual, incluso si el estado
 cambio estando silenciado. La pista de vuelo continua en pausa; la letra M conserva
@@ -77,13 +104,13 @@ no garantiza puntaje o supervivencia; ver `projects/Arcade_IA/docs/IA_ARCADE.md`
 5. Leer pulsacion y liberacion de teclas mediante INT 09h; permitir flechas y
    disparo simultaneos. Restaurar el vector al salir. Flechas izquierda/derecha
    desplazan e inclinan la nave; arriba/abajo avanzan y retroceden dentro de
-   limites. Altura sobre el suelo fija; Espacio dispara, P pausa, Esc termina.
+   limites. Altura sobre el suelo fija; Espacio dispara, P/Esc abren pausa.
 6. Simular a pasos fijos con tiempo transcurrido, colisiones barridas, tres
    vidas e invulnerabilidad temporal. Las rocas destruidas se ocultan y
    reaparecen mas adelante usando la misma instancia; cada una da cien puntos.
-7. Mostrar carga, menu PLAY/EXIT, marcador, pausa y fin con tres iniciales.
+7. Mostrar carga, menu inicial, marcador, pausa y fin con tres iniciales.
    Anexar cada partida a `projects/Arcade_IA/logs/ARCADE.DAT`, con puntaje, duracion y fecha/hora;
-   leer los cinco mejores registros para el menu. Informar errores de escritura.
+   leer los cinco mejores registros para PUNTUACIONES. Informar errores de escritura.
 8. Verificar con Turbo C real: carga, limites, reciclaje, disparo, impactos,
    vidas, pausa, entradas, puntajes en archivo de prueba y dibujo en DOSBox.
    Revisar capturas y actualizar el mapa, conservando los IDs existentes.
@@ -120,18 +147,31 @@ elige ventana/pantalla completa antes de compilar. No requiere el visor abierto.
 
 | Control | Accion |
 | --- | --- |
-| Flechas en el menu | Elegir PLAY o EXIT |
-| Enter | Confirmar seleccion |
+| Flechas en los menus | Elegir opcion; recorren la lista circularmente |
+| Enter / clic izquierdo | Activar el boton elegido / pulsado |
 | Izquierda / derecha | Desplazar e inclinar la nave |
 | Arriba / abajo | Avanzar / retroceder dentro del area de vuelo |
 | Espacio mantenido | Disparar con cadencia limitada |
-| P | Pausar o continuar; Enter tambien continua |
+| P / Esc durante el vuelo | Abrir el menu de pausa |
+| P / Esc durante pausa | Reanudar |
 | Tab / clic en el boton de control | Alternar MANUAL / IA sin reiniciar |
-| R | Recargar el ultimo modelo IA guardado |
-| Esc en vuelo/pausa | Finalizar y entrar las iniciales |
+| R en vuelo, pausa o configuracion | Recargar el ultimo modelo IA guardado |
+| SALIR en pausa | Finalizar la partida y entrar las iniciales |
 | A-Z, Backspace | Escribir o corregir las tres iniciales |
 | Enter al finalizar | Guardar; otro Enter vuelve al menu |
 | Esc en el menu | Salir |
+
+El inicio ofrece **INICIO**, **CONFIGURACION**, **PUNTUACIONES** y **EXIT**.
+PUNTUACIONES conserva la clasificacion de cinco pilotos; Volver o Esc regresa
+al menu. La pausa ofrece **REANUDAR**, **CONFIGURACION** y **SALIR**; solo esta
+ultima opcion termina la partida para registrar las iniciales. Tras guardar,
+Enter regresa al menu como antes. EXIT en el menu cierra el programa.
+
+Configuracion ofrece **AUDIO SI/NO**, **CONTROL MANUAL/BOT** y **VOLVER**.
+Volver o Esc retorna a la pantalla que la abrio; desde una partida vuelve a
+PAUSA sin avanzar tiempo, recarga, cuerpos o puntuacion. Conserva la musica
+de vuelo. Los ajustes duran la sesion y BOT requiere un modelo valido; si no
+lo hay, muestra la causa y mantiene el control manual.
 
 La nave mantiene altura fija. X esta limitado a [-108,108] y Z a [-20,100],
 evitando salir por los bordes o subir indefinidamente. Tres colisiones terminan
@@ -224,6 +264,17 @@ mantiene en `projects/Arcade_IA/logs/` como dato local y no entra al mapa de arc
 Las fechas corresponden al reloj DOS del entorno donde se ejecuta.
 
 ## Verificacion realizada
+
+Menus y aviso de municion (2026-12-18): ARCTEST verifica las cuatro opciones,
+pausa con Esc/P, configuracion desde ambos origenes, recarga y tiempo
+congelados, reanudacion, clic sin repeticion, salida a iniciales y guardado
+sin duplicados. Comprueba EMPTY una sola vez, silencio y sustitucion de
+efectos con las tres voces ocupadas. Se rasterizan las pantallas nuevas con
+el renderer del juego, conservando las 378 caras y las reglas existentes.
+El lanzador habitual con selector llega al menu con audio. Las vistas BGI
+se guardaron en `logs/diagnostics/20261218-000918-arcade-menus/` y la captura
+de la ventana real en `logs/diagnostics/arcade-menus-live.png`. No acredita
+calidad auditiva percibida ni manejo con el teclado fisico.
 
 Rocas y municion (2026-12-14): la suite completa paso 34 pruebas con DOSBox.
 El arnes verifica gris indestructible, verde que repone tres balas, bloqueo

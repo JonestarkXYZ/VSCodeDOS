@@ -1,8 +1,9 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-17T18:12:40+00:00",
-  "revision_git_base": "6339562dcc7031f831943f16e153739bc5ae522a",
+  "actualizado_utc": "2026-12-18T05:28:33+00:00",
+  "version_formato": "2.0",
+  "revision_git_base": "bac77811987f5bf154a68309c1029e90adb80418",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -21,7 +22,10 @@
   ],
   "cobertura": {
     "inventario": "completa dentro del alcance",
-    "conexiones": "parcial"
+    "conexiones": "parcial",
+    "estructura_archivos": "todos los archivos del inventario",
+    "simbolos": "parcial; segun extractor y limites por archivo",
+    "comportamientos": "parcial; contratos y casos de prueba declarados"
   },
   "alcance": "Archivos propios actuales: código, configuración, modelos, pruebas y documentación",
   "exclusiones": [
@@ -49,7 +53,9 @@
     "Metadatos de .agents se verifican aparte y se excluyen del inventario para evitar autorreferencia",
     "TURBOC3 y logs históricos excluidos; permanecen como datos locales sin publicar",
     "No demuestra todas las llamadas internas ni comportamiento gráfico o compatibilidad Linux real",
-    "Nuevos archivos sin descripción específica requieren revisar sus relaciones"
+    "Nuevos archivos sin descripción específica requieren revisar sus relaciones",
+    "C/C++ y scripts: extraccion lexica sin compilar, preprocesar ni resolver llamadas indirectas",
+    "Pruebas referenciadas no se ejecutan ni se consideran aprobadas al publicar el mapa"
   ],
-  "siguiente_id": 115
+  "siguiente_id": 118
 }

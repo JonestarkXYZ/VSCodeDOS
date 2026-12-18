@@ -44,7 +44,7 @@
 #define AMMO_RESTORE_SECONDS 10.0f
 #define PI 3.14159265f
 /* Inclinacion sobre X compartida con NAVIA: mas grados miran mas al suelo. */
-#define CAMERA_PITCH_DEG 28.0f
+#define CAMERA_PITCH_DEG 30.0f
 /* Variantes como NAVIA pueden cambiar reglas sin duplicar la simulacion. */
 #ifndef ARCADE_START_LIVES
 #define ARCADE_START_LIVES 3
@@ -61,7 +61,9 @@ static const char bulletPath[] = "A:\\models\\bala.obj";
 static const char rockPath[] = "A:\\models\\roca.obj";
 static const char scorePath[] = "A:\\logs\\ARCADE.DAT";
 
-enum GameState { MENU, PLAYING, PAUSED, ENTER_NAME, SAVED, EXIT_GAME };
+/* Anadir pantallas al final conserva los valores de los estados existentes. */
+enum GameState { MENU, PLAYING, PAUSED, ENTER_NAME, SAVED, EXIT_GAME,
+                 CONFIGURATION, HIGH_SCORES };
 enum RockKind { ROCK_RED, ROCK_GREEN, ROCK_ARMORED };
 struct Vec3 { float x, y, z; };
 struct MeshFace { int vertex[FACE_POINTS], count, color; };
@@ -95,6 +97,8 @@ static int projectedOk[MESH_VERTICES];
 static ScoreEntry leaders[5];
 static GameState state = MENU;
 static int lives, menuChoice, initialsLength, page = 1;
+static GameState settingsReturn = MENU;
+static int settingsReturnChoice;
 static long score, kills, dodges;
 static int ammunition;
 static float emptyAmmoSeconds;
@@ -105,7 +109,8 @@ static char initials[4], loadError[100], scoreMessage[80];
 
 #ifdef ARCADE_HAS_AUDIO
 enum { ARCADE_GAME_TRACK = 0, ARCADE_MENU_TRACK = 3, ARCADE_NAV_SOUND = 4,
-       ARCADE_CONFIRM_SOUND = 5, ARCADE_MOVE_SOUND = 6, ARCADE_SOUND_COUNT = 7 };
+       ARCADE_CONFIRM_SOUND = 5, ARCADE_MOVE_SOUND = 6, ARCADE_EMPTY_SOUND = 7,
+       ARCADE_SOUND_COUNT = 8 };
 static SBSample arcadeSounds[ARCADE_SOUND_COUNT] = {{0}};
 static int arcadeAudioReady, arcadeAudioMuted;
 static int arcadeMusicIndex = ARCADE_MENU_TRACK;
@@ -128,7 +133,7 @@ static void closeArcadeAudio() {
 
 static int initArcadeAudio() {
     static const char *names[ARCADE_SOUND_COUNT] = {
-        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE"
+        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE", "EMPTY"
     };
     char path[80];
     int i;
@@ -149,8 +154,8 @@ failed:
 }
 
 static void arcadeAudioEffect(int effect) {
-    /* Interfaz y movimiento no desplazan disparos (1) ni explosiones (2). */
-    unsigned priority = effect == 2 ? 2 : (effect == 1 ? 1 : 0);
+    /* El aviso critico comparte prioridad con BOOM y no queda tapado por SHOT. */
+    unsigned priority = effect == 2 || effect == ARCADE_EMPTY_SOUND ? 2 : (effect == 1 ? 1 : 0);
     if (arcadeAudioReady && !arcadeAudioMuted)
         sb_mix_play(&arcadeSounds[effect],0,priority);
 }
@@ -435,9 +440,30 @@ static void arcadeAIControlTick() {
     applyAction(action); --arcadeAiRemaining;
 }
 
+/* La geometria es compartida entre dibujo, teclado y deteccion de clics. */
+static int arcadeButtonCount() {
+    if (state == MENU) return 4;
+    if (state == PAUSED || state == CONFIGURATION) return 3;
+    return state == HIGH_SCORES ? 1 : 0;
+}
+
+static int arcadeButtonTop(int index) {
+    return state == HIGH_SCORES ? 260 : 120+40*index;
+}
+
+static void activateArcadeButton();
+
 static int handleArcadeControlClick(int x, int y, int buttons) {
+    int i, top;
     int clicked = (buttons & 1) && !(arcadeMousePrevious & 1);
     arcadeMousePrevious = buttons;
+    if (!clicked) return 0;
+    for (i = 0; i < arcadeButtonCount(); ++i) {
+        top = arcadeButtonTop(i);
+        if (x >= 200 && x <= 440 && y >= top && y <= top+28) {
+            menuChoice = i; activateArcadeButton(); return 1;
+        }
+    }
     if ((state == PLAYING || state == PAUSED) && clicked &&
         x >= CONTROL_LEFT && x <= CONTROL_RIGHT && y >= CONTROL_TOP && y <= CONTROL_BOTTOM)
         return toggleArcadeControl();
@@ -651,8 +677,12 @@ static int fireBullet() {
         bullet->radius = 2.5f; bullet->active = 1;
         ++shotsFired;
         --ammunition;
-        if (ammunition == 0) { emptyAmmoSeconds = 0.0f; ++ammoDepletions; }
         arcadeAudioEffect(1);
+        if (ammunition == 0) {
+            emptyAmmoSeconds = 0.0f; ++ammoDepletions;
+            /* Solo la transicion a cero: mantener Espacio no repite el aviso. */
+            arcadeAudioEffect(ARCADE_EMPTY_SOUND);
+        }
         return 1;
     }
     return 0; /* Reserva ocupada: esperar una bala libre, sin crear otra. */
@@ -953,32 +983,64 @@ static char scanLetter(int scan) {
     return 0;
 }
 
+static void returnFromSettings() {
+    state = settingsReturn; menuChoice = settingsReturnChoice;
+}
+
+static void activateArcadeButton() {
+    /* Alternar control ya emite su confirmacion si existe un modelo valido. */
+    if (state == CONFIGURATION && menuChoice == 1) {
+        toggleArcadeControl(); return;
+    }
+    arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
+    if ((state == MENU || state == PAUSED) && menuChoice == 1) {
+        settingsReturn = state; settingsReturnChoice = menuChoice;
+        state = CONFIGURATION; menuChoice = 0;
+    } else if (state == MENU) {
+        if (menuChoice == 0) startGame();
+        else if (menuChoice == 2) { state = HIGH_SCORES; menuChoice = 0; }
+        else if (menuChoice == 3) state = EXIT_GAME;
+    } else if (state == PAUSED) {
+        if (menuChoice == 0) state = PLAYING;
+        else if (menuChoice == 2) finishGame();
+    } else if (state == CONFIGURATION) {
+#ifdef ARCADE_HAS_AUDIO
+        if (menuChoice == 0) toggleArcadeAudio();
+#endif
+        if (menuChoice == 2) returnFromSettings();
+    } else if (state == HIGH_SCORES) { state = MENU; menuChoice = 2; }
+}
+
 /* Procesar eventos en su orden de llegada para conservar el orden de las letras. */
 static void handleUI() {
-    int i;
+    int i, count = arcadeButtonCount(), direction;
     char letter;
 #ifdef ARCADE_HAS_AUDIO
     /* M conserva su funcion de letra en el registro de iniciales. */
-    if ((state == MENU || state == PLAYING || state == PAUSED) && pressed[50])
+    if (state != ENTER_NAME && state != SAVED && state != EXIT_GAME && pressed[50])
         toggleArcadeAudio();
 #endif
-    if (state == MENU) {
-        if (pressed[72] || pressed[80] || pressed[75] || pressed[77]) {
-            menuChoice = 1-menuChoice; arcadeAudioEffect(ARCADE_NAV_SOUND);
+    if (count) {
+        direction = (pressed[80] || pressed[77])-(pressed[72] || pressed[75]);
+        if (direction && count > 1) {
+            menuChoice = (menuChoice+direction+count)%count;
+            arcadeAudioEffect(ARCADE_NAV_SOUND);
         }
-        if (pressed[1]) state = EXIT_GAME;
-        else if (pressed[28]) {
+        if (pressed[1] || (state == PAUSED && pressed[25])) {
             arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
-            if (menuChoice) state = EXIT_GAME; else startGame();
+            if (state == MENU) state = EXIT_GAME;
+            else if (state == PAUSED) state = PLAYING;
+            else if (state == CONFIGURATION) returnFromSettings();
+            else { state = MENU; menuChoice = 2; }
+        } else if (pressed[28]) activateArcadeButton();
+        if (state == PAUSED) {
+            if (pressed[15]) toggleArcadeControl();
         }
+        if ((state == PAUSED || state == CONFIGURATION) && pressed[19]) reloadArcadeAI();
     } else if (state == PLAYING) {
-        if (pressed[1]) { arcadeAudioEffect(ARCADE_CONFIRM_SOUND); finishGame(); }
-        else if (pressed[25]) { state = PAUSED; arcadeAudioEffect(ARCADE_CONFIRM_SOUND); }
-        if (pressed[15]) toggleArcadeControl();
-        if (pressed[19]) reloadArcadeAI();
-    } else if (state == PAUSED) {
-        if (pressed[1]) { arcadeAudioEffect(ARCADE_CONFIRM_SOUND); finishGame(); }
-        else if (pressed[25] || pressed[28]) { state = PLAYING; arcadeAudioEffect(ARCADE_CONFIRM_SOUND); }
+        if (pressed[1] || pressed[25]) {
+            state = PAUSED; menuChoice = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
+        }
         if (pressed[15]) toggleArcadeControl();
         if (pressed[19]) reloadArcadeAI();
     } else if (state == ENTER_NAME) {
@@ -1041,35 +1103,74 @@ static void drawHUD() {
     }
     setcolor(LIGHTGRAY);
 #ifdef ARCADE_HAS_AUDIO
-    outtextxy(8,337,"Flechas/Espacio TAB:control R:modelo P:pausa M:audio ESC:fin");
+    outtextxy(8,337,"Flechas/Espacio TAB:control R:modelo P/ESC:pausa M:audio");
     setcolor(arcadeAudioReady ? LIGHTGRAY : LIGHTRED);
     outtextxy(560,337,!arcadeAudioReady ? "SIN AUDIO" : (arcadeAudioMuted ? "M:OFF" : "M:ON"));
 #else
-    outtextxy(8,337,"Flechas/Espacio:manual TAB:control R:modelo P:pausa ESC:fin");
+    outtextxy(8,337,"Flechas/Espacio:manual TAB:control R:modelo P/ESC:pausa");
 #endif
 }
 
+static void drawArcadeButton(int index, const char *label) {
+    int top = arcadeButtonTop(index);
+    setfillstyle(SOLID_FILL,menuChoice == index ? BLUE : BLACK);
+    bar(201,top+1,439,top+27);
+    setcolor(menuChoice == index ? LIGHTCYAN : DARKGRAY);
+    rectangle(200,top,440,top+28);
+    centered(top+10,label,WHITE,1);
+}
+
 static void drawMenu() {
-    int i;
-    char text[80];
     centered(50,"NEON RAID",LIGHTCYAN,3);
     panel(130,93,510,300);
-    centered(104,"LOW POLY / SECTOR 01",LIGHTGRAY,1);
-    setfillstyle(SOLID_FILL,menuChoice == 0 ? BLUE : BLACK); bar(161,127,299,156);
-    setfillstyle(SOLID_FILL,menuChoice == 1 ? BLUE : BLACK); bar(341,127,479,156);
-    setcolor(menuChoice == 0 ? LIGHTCYAN : DARKGRAY); rectangle(160,126,300,157);
-    setcolor(menuChoice == 1 ? LIGHTCYAN : DARKGRAY); rectangle(340,126,480,157);
-    setcolor(WHITE); outtextxy(213,137,"PLAY"); outtextxy(393,137,"EXIT");
-    centered(174,"MEJORES PILOTOS",YELLOW,1);
-    for (i = 0; i < 5; ++i) {
-        sprintf(text,"%d.  %s       %07ld",i+1,leaders[i].name,leaders[i].points);
-        centered(192+i*16,text,i == 0 ? WHITE : LIGHTGRAY,1);
-    }
-    centered(281,"FLECHAS: ELEGIR   ENTER: ACEPTAR",CYAN,1);
+    centered(104,"MENU PRINCIPAL",LIGHTGRAY,1);
+    drawArcadeButton(0,"INICIO"); drawArcadeButton(1,"CONFIGURACION");
+    drawArcadeButton(2,"PUNTUACIONES"); drawArcadeButton(3,"EXIT");
+    centered(284,"FLECHAS / ENTER O CLIC",CYAN,1);
     centered(318,scoreMessage[0] ? scoreMessage : "ESPACIO: FUEGO  /  3 VIDAS",LIGHTGRAY,1);
 #ifdef ARCADE_HAS_AUDIO
     centered(338,arcadeAudioNotice,arcadeAudioReady ? LIGHTGRAY : LIGHTRED,1);
 #endif
+}
+
+static void drawPause() {
+    panel(130,81,510,289);
+    centered(94,"PAUSA",YELLOW,2);
+    drawArcadeButton(0,"REANUDAR"); drawArcadeButton(1,"CONFIGURACION");
+    drawArcadeButton(2,"SALIR");
+    centered(248,"SALIR: REGISTRAR PUNTUACION",LIGHTGRAY,1);
+    centered(269,"ESC / P: REANUDAR",CYAN,1);
+}
+
+static void drawSettings() {
+    char text[64];
+    panel(80,81,560,307);
+    centered(94,"CONFIGURACION",YELLOW,2);
+#ifdef ARCADE_HAS_AUDIO
+    drawArcadeButton(0,!arcadeAudioReady ? "AUDIO: NO DISPONIBLE" :
+        (arcadeAudioMuted ? "AUDIO: NO" : "AUDIO: SI"));
+#else
+    drawArcadeButton(0,"AUDIO: NO DISPONIBLE");
+#endif
+    drawArcadeButton(1,arcadeAiControl ? "CONTROL: BOT" : "CONTROL: MANUAL");
+    drawArcadeButton(2,"VOLVER");
+    sprintf(text,"%.55s",arcadeAiNotice); centered(246,text,LIGHTGRAY,1);
+    centered(267,"AJUSTES SOLO PARA ESTA SESION",LIGHTGRAY,1);
+    centered(289,"ESC: VOLVER",CYAN,1);
+}
+
+static void drawHighScores() {
+    int i;
+    char text[80];
+    centered(50,"NEON RAID",LIGHTCYAN,3);
+    panel(130,93,510,300);
+    centered(105,"MEJORES PUNTUACIONES",YELLOW,1);
+    for (i = 0; i < 5; ++i) {
+        sprintf(text,"%d.  %s       %07ld",i+1,leaders[i].name,leaders[i].points);
+        centered(136+i*24,text,i == 0 ? WHITE : LIGHTGRAY,1);
+    }
+    drawArcadeButton(0,"VOLVER");
+    centered(318,"ENTER / ESC O CLIC: VOLVER",CYAN,1);
 }
 
 static void drawGameOver() {
@@ -1106,16 +1207,16 @@ static void renderFrame() {
     setactivepage(page); cleardevice();
     drawFloor(); drawBodies();
     if (state == MENU) drawMenu();
+    else if (state == HIGH_SCORES) drawHighScores();
+    else if (state == CONFIGURATION && settingsReturn == MENU) drawSettings();
     else {
         drawHUD();
-        if (state == PAUSED) {
-            panel(160,130,480,219);
-            centered(148,"PAUSA",YELLOW,2);
-            centered(186,"P / ENTER: SEGUIR   ESC: FIN",WHITE,1);
-        } else if (state == ENTER_NAME || state == SAVED) drawGameOver();
+        if (state == PAUSED) drawPause();
+        else if (state == CONFIGURATION) drawSettings();
+        else if (state == ENTER_NAME || state == SAVED) drawGameOver();
     }
     /* Cursor propio, sin rastros entre las dos paginas BGI. */
-    if (arcadeMouseReady && (state == PLAYING || state == PAUSED)) {
+    if (arcadeMouseReady && (state == PLAYING || arcadeButtonCount())) {
         union REGS in, out;
         memset(&in,0,sizeof(in)); in.x.ax = 3; int86(0x33,&in,&out);
         setcolor(WHITE); line(out.x.cx-3,out.x.dx,out.x.cx+3,out.x.dx);

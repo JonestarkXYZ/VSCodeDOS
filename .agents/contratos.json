@@ -65,10 +65,17 @@
       "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"
     },
     {
+      "id": "arcade_menus",
+      "origen": "projects/Arcade_IA/src/ARCADE.CPP",
+      "entrada": "Flechas/Enter, Esc/P y clic izquierdo",
+      "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. Esc/P durante vuelo abre PAUSED: REANUDAR, CONFIGURACION, SALIR. Esc/P en pausa reanuda; SALIR lleva a ENTER_NAME y al guardado existente. Configuracion cambia audio y control manual/BOT solo en sesion; Volver/Esc conserva partida y regresa al origen sin avanzar tiempo ni recarga. Puntuaciones muestra los cinco mejores y vuelve a MENU. Botones comparten geometria para dibujo/clic; clic sostenido no repite",
+      "evidencia": "arcadeButtonCount, arcadeButtonTop, activateArcadeButton, handleUI, handleArcadeControlClick y renderFrame"
+    },
+    {
       "id": "arcade_musica",
       "origen": "projects/Arcade_IA/src/ARCADE.CPP",
       "entrada": "Estado MENU, PLAYING, PAUSED, ENTER_NAME o SAVED y tecla M",
-      "regla": "Precarga MENUMUS, GAMEMUS, SHOT, BOOM, NAV, CONFIRM y MOVE una vez. enterMenu y finishGame seleccionan MENUMUS; startGame selecciona GAMEMUS y pausa conserva esa pista. arcadeSelectMusic sustituye solo la voz 0 sin reiniciar DMA ni leer disco. M silencia todas las voces y al reactivar usa la pista del estado actual, incluso tras transiciones en silencio. NAV por cambio de opcion y CONFIRM por activacion; MOVE leve solo ante desplazamiento real y cada 250 ms. Interfaz y movimiento tienen prioridad 0, disparos 1 y explosiones 2. Solo al cerrar espera 160 ms para completar confirmacion EXIT",
+      "regla": "Precarga MENUMUS, GAMEMUS, SHOT, BOOM, NAV, CONFIRM, MOVE y EMPTY una vez. enterMenu y finishGame seleccionan MENUMUS; startGame selecciona GAMEMUS y pausa conserva esa pista. arcadeSelectMusic sustituye solo la voz 0 sin reiniciar DMA ni leer disco. M silencia todas las voces y al reactivar usa la pista del estado actual, incluso tras transiciones en silencio. NAV por cambio de opcion y CONFIRM por activacion; MOVE leve solo ante desplazamiento real y cada 250 ms. Interfaz y movimiento tienen prioridad 0, disparos 1 y explosiones/EMPTY 2. EMPTY suena una vez al consumir la ultima bala, sin repetirse al intentar disparar en cero. Solo al cerrar espera 160 ms para completar confirmacion EXIT",
       "evidencia": "initArcadeAudio, arcadeSelectMusic, toggleArcadeAudio, enterMenu, startGame y finishGame"
     },
     {
@@ -207,6 +214,25 @@
         "dist/VSBOX-version-manifest.json"
       ],
       "evidencia": "audit, history_exclusions y export_sources"
+    },
+    {
+      "id": "mapa_documental",
+      "origen": "tools/project_map.py",
+      "entrada": "Inventario propio actual, IDs previos y fuentes UTF-8",
+      "regla": "Publicar diez metadatos sin ejecutar los fuentes. Mantener IDs de archivos y su limite historico; derivar IDs internos sin lineas/cuerpos. AST Python y extraccion lexica/estructural por formato; referencias ambiguas quedan sin enlazar. Huellas, ubicaciones, enlaces y casos de prueba deben ser consistentes. --check reconstruye y compara sin publicar; cambios de fuente invalidan el mapa. Validacion documental no acredita pruebas del programa",
+      "salidas": [
+        ".agents/readme.md",
+        ".agents/proyecto.json",
+        ".agents/red.tsv",
+        ".agents/archivos.jsonl",
+        ".agents/evidencias.jsonl",
+        ".agents/contratos.json",
+        ".agents/dinamicos.json",
+        ".agents/simbolos.jsonl",
+        ".agents/comportamientos.jsonl",
+        ".agents/revision.json"
+      ],
+      "evidencia": "build_bundle, main, extract y validate_details"
     }
   ]
 }

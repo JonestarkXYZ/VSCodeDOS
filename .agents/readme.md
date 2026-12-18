@@ -12,6 +12,36 @@ no demuestra independencia. `evidencias.jsonl` explica ubicación y motivo.
 `contratos.json` y `dinamicos.json` separan entradas variables de archivos concretos.
 `revision.json` valida el mapa y no acredita pruebas de ejecución.
 
+## Indices internos (formato 2.0)
+
+`simbolos.jsonl` es el submapa central por `archivo_id`: funciones, metodos,
+clases, parametros/variables locales Python, estructuras/campos, enums,
+macros, declaraciones C reconocidas, claves JSON/INI, titulos Markdown,
+etiquetas/variables de scripts y bloques de mallas. Cada archivo tiene un
+registro raiz, incluso si esta vacio. Incluye nombre, responsabilidad breve,
+ubicacion, firma cuando corresponde, efectos sintacticos, conexiones y huella.
+Los IDs no dependen de lineas ni cuerpos; renombrar o cambiar una firma puede
+requerir migrar explicitamente su identidad.
+
+`comportamientos.jsonl` relaciona contratos vigentes con pruebas existentes y
+tambien inventaria los casos `test_*` declarados. Las asociaciones son
+parciales: no acreditan todas las clausulas ni indican que una prueba paso.
+`archivos.jsonl` incluye bytes, lineas, formato, extractor, resumen estructural
+y limites de cada archivo. No se copian inicializadores ni valores escalares.
+
+Python usa AST. C/C++ y scripts usan analisis lexico: no expanden macros,
+eligen ramas del preprocesador ni resuelven todos los overloads, receptores o
+punteros. Solo enlazan llamadas con un destino inequívoco en el alcance
+analizado; las demas quedan como `llamadas_no_resueltas`. Los efectos son
+indicios sintacticos, no garantias de ejecucion. La ausencia de enlace no
+demuestra independencia. Revisar el codigo si una huella no coincide.
+
+Consultar primero el ID de archivo en red.tsv y despues filtrar los JSONL por
+`archivo_id`. Seguir conexiones por ID de simbolo y comportamientos por ID.
+Las herramientas estan en tools/project_map.py y tools/project_map_details.py;
+sus pruebas en tests/test_project_map.py. El plan y los limites estan en
+docs/MAPA_INTERNO.md. Los diez archivos de esta carpeta son solo datos vigentes.
+
 ## Flujo actual de ejecución
 
 ```mermaid
@@ -59,7 +89,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para
   partida/pausa. Ambas precargadas; M recupera la pista del estado actual.
   NAV/CONFIRM dan respuesta a seleccion/activacion y MOVE leve solo al
-  desplazarse, cada 250 ms y con prioridad menor al combate.
+  desplazarse, cada 250 ms y con prioridad menor al combate. EMPTY avisa una
+  vez al gastar la ultima bala. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
+  Esc/P abre pausa con Reanudar/Configuracion/Salir. Salir pide las iniciales.
+  Configuracion cambia audio y Manual/BOT, vuelve al origen y congela la partida.
   Entrenamiento y --live sin audio.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
@@ -133,11 +166,14 @@ README. config/settings.ini se publica; config/FULLSCR.CFG y logs son locales.
 Mantener IDs existentes y no reciclar IDs retirados. Para renombrar, actualizar
 primero la ruta del nodo conservando ID; publicar después. Añadir relaciones
 solo tras verificarlas en código y actualizar `tools/project_map.py`.
-Desde la raíz: `py -3 -B tools/project_map.py --publish` y luego `--check`.
-En Linux usar `python3 -B`. El publicador prepara datos en un temporal externo a
+Desde la raíz, usar el Python local de Windows:
+`environments/windows/venv/Scripts/python.exe -B tools/project_map.py --publish`
+y despues el mismo comando con `--check`. En Linux usar el interprete de
+`environments/linux/venv/bin/python` con los mismos argumentos.
+El publicador prepara datos en un temporal externo a
 esta carpeta y el verificador comprueba inventario, huellas, evidencias y limpieza.
 
-Aquí solo hay los ocho documentos/datos del mapa actual. No añadir código,
+Aquí solo hay los diez documentos/datos del mapa actual. No añadir código,
 cachés, pruebas, planes, copias históricas, respaldos ni resultados temporales.
 El alcance excluye dependencias, Git, instalación Turbo C, logs y resultados.
 Las pruebas Python y sus fixtures se concentran en tests/ en la raiz.

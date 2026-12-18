@@ -51,7 +51,7 @@
     },
     {
       "origen": "tools/project_map.py",
-      "destino": "Lee el inventario propio y escribe los ocho metadatos de .agents; --check solo lee"
+      "destino": "Lee el inventario propio y publica diez metadatos, incluidos simbolos y comportamientos; --check solo lee"
     }
   ],
   "flujo_ejecucion": [

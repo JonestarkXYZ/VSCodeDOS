@@ -20,7 +20,8 @@ ALLOWED_DIRS = {"src", "models", "projects", "tools", "tests", "docs", "licenses
 ENVIRONMENT_FILES = {"environments/README.md", "environments/python-version",
                      "environments/windows/.gitkeep", "environments/linux/.gitkeep"}
 MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
-             "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json"}
+             "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json",
+             "simbolos.jsonl", "comportamientos.jsonl"}
 BLOCKED_DIRS = {".git", "turboc3", "turbo.c.3.2", "__pycache__", ".venv", "venv",
                 "node_modules", "dist", "test"}
 BLOCKED_SUFFIXES = {".exe", ".obj", ".dll", ".lib", ".bgi", ".raw", ".zip", ".7z",
