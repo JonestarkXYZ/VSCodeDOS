@@ -232,12 +232,10 @@ def build_command(executable: str, source: Path, staged: Path,
                 f'mount c "{PROJECT_ROOT}"', f'mount d "{source.parent}"',
                 "c:", "cd TURBOC3\\BIN",
                 "set VSBOX_CFLAGS=" + ("-mm" if uses_medium_model(staged) else ""),
+                # Un solo -c: DOSBox clasico trunca arranques con demasiadas ordenes.
+                "set VSBOX_SB16=" + ("1" if uses_sound(staged) and not compile_only else ""),
                 f"RUN.BAT TURBOC3\\BUILD ACTIVE {staged.suffix}" +
                 mode + module]
-    if uses_sound(staged) and not compile_only:
-        # Perfil privado de esta sesion: SB16, puerto 220h, IRQ7, DMA1 de 8 bits.
-        commands[1:1] = [f'config -set "sblaster {setting}"' for setting in
-                         ("sbtype=sb16", "sbbase=220", "irq=7", "dma=1")]
     # A: mantiene modelos y estado dentro del juego sin usar nombres DOS largos.
     if ARCADE_ROOT.is_dir():
         commands.insert(1, f'mount a "{ARCADE_ROOT}"')

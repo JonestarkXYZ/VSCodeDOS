@@ -129,7 +129,7 @@
       "id": "audio_dma",
       "origen": "tools/build.py",
       "entrada": "include SBDMA.H y VSBOX_SOUND_BANK opcional",
-      "regla": "Prepara src/sb_dma.h como SBDMA.H; receta JSON relativa al fuente dentro del proyecto; tools/audio_compile.py genera PCM mono unsigned 8 bits a 22050 Hz con cache. Solo al ejecutar estos fuentes configura SB16 220h IRQ7 DMA1 en la sesion. Modo simple de un canal y watchdog de 5 s; SBDMA_MIXER activa cuatro voces (loop + tres efectos), DMA auto-init con dos mitades de 512 muestras, mezcla entera en IRQ y watchdog de 1 s. Cada WAV admite 65520 bytes; sb_mix_play prioriza efectos sin robar la musica. ARCADE normal lo precarga y M silencia; NAVIA_LEGACY/ARCADE_NO_AUDIO lo excluyen y --live no inicializa. No demuestra calidad audible ni FPS",
+      "regla": "Prepara src/sb_dma.h como SBDMA.H; receta JSON relativa al fuente dentro del proyecto; tools/audio_compile.py genera PCM mono unsigned 8 bits a 22050 Hz con cache. Solo al ejecutar estos fuentes build pasa VSBOX_SB16=1 y RUN.BAT configura SB16 220h IRQ7 DMA1; nueve ordenes -c evitan truncar el arranque en DOSBox clasico. Modo simple de un canal y watchdog de 5 s; SBDMA_MIXER activa cuatro voces (loop + tres efectos), DMA auto-init con dos mitades de 512 muestras, mezcla entera en IRQ y watchdog de 1 s. Cada WAV admite 65520 bytes; sb_mix_play prioriza efectos sin robar la musica. ARCADE normal lo precarga y M silencia; NAVIA_LEGACY/ARCADE_NO_AUDIO lo excluyen y --live no inicializa. No demuestra calidad audible ni FPS",
       "salidas": [
         "TURBOC3/BUILD/SBDMA.H",
         "TURBOC3/BUILD/AUDIO/*.WAV",

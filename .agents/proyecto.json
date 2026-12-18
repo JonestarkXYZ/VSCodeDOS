@@ -1,8 +1,8 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-17T17:31:45+00:00",
-  "revision_git_base": "ec95b48bc3035aa8c7be5d265d0d1873e6203d67",
+  "actualizado_utc": "2026-12-17T18:12:40+00:00",
+  "revision_git_base": "6339562dcc7031f831943f16e153739bc5ae522a",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",

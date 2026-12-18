@@ -51,7 +51,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - Incluir SBDMA.H prepara src/sb_dma.h; VSBOX_SOUND_BANK declara una receta
   relativa al fuente. tools/audio_compile.py genera PCM mono 8 bits a 22050 Hz
   en TURBOC3/BUILD/AUDIO antes de compilar. Solo estos programas fijan SB16,
-  220h, IRQ7 y DMA1 en su sesion. projects/DOS/Audio/SOUND.C es la demo y
+  220h, IRQ7 y DMA1 en su sesion mediante VSBOX_SB16 y RUN.BAT; el perfil
+  se aplica dentro del BAT para no agotar los argumentos -c de DOSBox clasico.
+  projects/DOS/Audio/SOUND.C es la demo y
   docs/AUDIO_DOSBOX.md documenta el modo simple y SBDMA_MIXER (loop + tres
   efectos, mezcla entera en IRQ y anillo DMA auto-init). ARCADE usa recetas
   projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para

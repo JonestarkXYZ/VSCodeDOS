@@ -13,6 +13,28 @@
 
 ## Alcance
 
+### Correccion del arranque visual (17/12/2026)
+
+Diagnostico reproducido con el lanzador real: al agregar las cuatro ordenes
+SB16 a los argumentos `-c`, DOSBox 0.74-3 trunca la secuencia y queda en la
+consola antes de llamar RUN.BAT. Compilar con CHECK no detectaba este fallo,
+porque ese modo omite la configuracion de audio.
+
+Plan: pasar una sola variable de activacion al BAT existente y configurar
+alli SB16 antes de compilar/ejecutar. Conservar el selector, los montajes,
+los ciclos y el codigo visual. Verificar el lanzador completo con un programa
+con audio en un montaje desechable y capturar el menu real de ARCADE.
+
+Resultado: `build.py` pasa `VSBOX_SB16=1`; RUN.BAT aplica las cuatro opciones.
+El arranque queda en nueve ordenes `-c`. La prueba real parte con tarjeta
+desactivada, compila y ejecuta mediante el lanzador de produccion, y comprueba
+DSP4; asi no depende de la SB16 predeterminada de DOSBox. Pasaron las seis
+pruebas de audio, la del juego y las 28 de herramientas con DOSBox habilitado.
+El flujo normal selector/compilacion/ejecucion abrio el menu BGI de ARCADE,
+capturado en `logs/diagnostics/arcade-launch-after.png`; antes del arreglo
+`arcade-launch-before.png` mostraba la consola detenida. Esta verificacion no
+acredita por si sola la calidad percibida de la musica o la respuesta manual.
+
 La demo SOUND.C conserva el modo de un efecto cada vez; una peticion mientras
 suena otro devuelve ocupado. El modo opcional SBDMA_MIXER reproduce musica en
 loop y tres efectos simultaneos; Arcade_IA utiliza este mezclador.

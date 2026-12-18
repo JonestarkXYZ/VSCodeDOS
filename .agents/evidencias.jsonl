@@ -66,16 +66,16 @@
 {"origen": 18, "tipo": "d", "destino": 47, "archivo": "tools/BGI_MULTIPAGE_README.TXT", "linea": 151, "motivo": "Referencia documental a ruta existente"}
 {"origen": 18, "tipo": "d", "destino": 93, "archivo": "tools/BGI_MULTIPAGE_README.TXT", "linea": 150, "motivo": "Referencia documental a ruta existente"}
 {"origen": 18, "tipo": "d", "destino": 94, "archivo": "tools/BGI_MULTIPAGE_README.TXT", "linea": 152, "motivo": "Referencia documental a ruta existente"}
-{"origen": 20, "tipo": "c", "destino": 19, "archivo": "tools/RUN.BAT", "linea": 26, "motivo": "Compila auxiliar propio y ejecuta su binario"}
+{"origen": 20, "tipo": "c", "destino": 19, "archivo": "tools/RUN.BAT", "linea": 35, "motivo": "Compila auxiliar propio y ejecuta su binario"}
 {"origen": 21, "tipo": "c", "destino": 25, "archivo": "tools/build-linux.sh", "linea": 4, "motivo": "Entrada anterior delega en Python"}
 {"origen": 21, "tipo": "c", "destino": 44, "archivo": "tools/build-linux.sh", "linea": 4, "motivo": "Entrada Bash usa el entorno Linux"}
 {"origen": 22, "tipo": "c", "destino": 30, "archivo": "tools/build-windows.bat", "linea": 3, "motivo": "Entrada anterior delega en Python"}
 {"origen": 22, "tipo": "c", "destino": 45, "archivo": "tools/build-windows.bat", "linea": 3, "motivo": "Entrada BAT usa el entorno Windows"}
-{"origen": 23, "tipo": "c", "destino": 20, "archivo": "tools/build.py", "linea": 235, "motivo": "Invoca mediante DOSBox la copia del BAT propio instalada en BIN"}
-{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 270, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
+{"origen": 23, "tipo": "c", "destino": 20, "archivo": "tools/build.py", "linea": 237, "motivo": "Invoca mediante DOSBox la copia del BAT propio instalada en BIN"}
+{"origen": 23, "tipo": "c", "destino": 32, "archivo": "tools/build.py", "linea": 268, "motivo": "Compila el selector si hace falta y ejecuta su EXE antes del build"}
 {"origen": 23, "tipo": "c", "destino": 56, "archivo": "tools/build.py", "linea": 162, "motivo": "Carga el puente optativo de rueda al ejecutar un fuente marcado en Windows"}
 {"origen": 23, "tipo": "c", "destino": 71, "archivo": "tools/build.py", "linea": 157, "motivo": "Arranque visual predeterminado, compilacion y supervisor del observador en Windows"}
-{"origen": 23, "tipo": "c", "destino": 86, "archivo": "tools/build.py", "linea": 321, "motivo": "Ejecuta el entrenador numerico; build.py solo con --native"}
+{"origen": 23, "tipo": "c", "destino": 86, "archivo": "tools/build.py", "linea": 319, "motivo": "Ejecuta el entrenador numerico; build.py solo con --native"}
 {"origen": 23, "tipo": "c", "destino": 110, "archivo": "tools/build.py", "linea": 46, "motivo": "Genera WAV antes de compilar un fuente con VSBOX_SOUND_BANK"}
 {"origen": 23, "tipo": "r", "destino": 20, "archivo": "tools/build.py", "linea": 206, "motivo": "Lee BAT para instalarlo con CRLF"}
 {"origen": 23, "tipo": "r", "destino": 38, "archivo": "tools/build.py", "linea": 66, "motivo": "Lee opciones compartidas del selector y la ruta DOSBox"}
@@ -285,25 +285,26 @@
 {"origen": 91, "tipo": "d", "destino": 103, "archivo": "docs/REVISION_TEST.md", "linea": 73, "motivo": "Referencia documental a ruta existente"}
 {"origen": 91, "tipo": "d", "destino": 107, "archivo": "docs/REVISION_TEST.md", "linea": 39, "motivo": "Referencia documental a ruta existente"}
 {"origen": 91, "tipo": "d", "destino": 113, "archivo": "docs/REVISION_TEST.md", "linea": 72, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 23, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 29, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 61, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 98, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 62, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 133, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 105, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 28, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 106, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 33, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 107, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 57, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 108, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 123, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 109, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 122, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 111, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 99, "motivo": "Referencia documental a ruta existente"}
-{"origen": 104, "tipo": "d", "destino": 112, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 130, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 23, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 51, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 61, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 120, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 62, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 155, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 105, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 50, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 106, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 55, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 107, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 79, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 108, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 145, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 109, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 144, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 111, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 121, "motivo": "Referencia documental a ruta existente"}
+{"origen": 104, "tipo": "d", "destino": 112, "archivo": "docs/AUDIO_DOSBOX.md", "linea": 152, "motivo": "Referencia documental a ruta existente"}
 {"origen": 105, "tipo": "i", "destino": 107, "archivo": "projects/DOS/Audio/SOUND.C", "linea": 4, "motivo": "Incluye e implementa el driver de un canal DMA"}
 {"origen": 105, "tipo": "r", "destino": 106, "archivo": "projects/DOS/Audio/SOUND.C", "linea": 2, "motivo": "Declara la receta que el lanzador genera antes de abrir DOSBox"}
 {"origen": 108, "tipo": "t", "destino": 107, "archivo": "tests/fixtures/SOUNDTEST.C", "linea": 3, "motivo": "Ejecuta driver real para comprobar IRQ, tiempo y recuperacion"}
-{"origen": 109, "tipo": "r", "destino": 112, "archivo": "tests/test_audio.py", "linea": 112, "motivo": "Compila el arnes de mezcla en C y C++ y ejecuta el segundo en DOSBox"}
-{"origen": 109, "tipo": "t", "destino": 23, "archivo": "tests/test_audio.py", "linea": 25, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
-{"origen": 109, "tipo": "t", "destino": 106, "archivo": "tests/test_audio.py", "linea": 35, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
-{"origen": 109, "tipo": "t", "destino": 107, "archivo": "tests/test_audio.py", "linea": 87, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
-{"origen": 109, "tipo": "t", "destino": 108, "archivo": "tests/test_audio.py", "linea": 158, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
-{"origen": 109, "tipo": "t", "destino": 110, "archivo": "tests/test_audio.py", "linea": 24, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
+{"origen": 109, "tipo": "r", "destino": 112, "archivo": "tests/test_audio.py", "linea": 152, "motivo": "Compila el arnes de mezcla en C y C++ y ejecuta el segundo en DOSBox"}
+{"origen": 109, "tipo": "t", "destino": 20, "archivo": "tests/test_audio.py", "linea": 115, "motivo": "Ejecuta build_command y BAT reales; verifica arranque y deteccion de SB16"}
+{"origen": 109, "tipo": "t", "destino": 23, "archivo": "tests/test_audio.py", "linea": 26, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
+{"origen": 109, "tipo": "t", "destino": 106, "archivo": "tests/test_audio.py", "linea": 36, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
+{"origen": 109, "tipo": "t", "destino": 107, "archivo": "tests/test_audio.py", "linea": 88, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
+{"origen": 109, "tipo": "t", "destino": 108, "archivo": "tests/test_audio.py", "linea": 198, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
+{"origen": 109, "tipo": "t", "destino": 110, "archivo": "tests/test_audio.py", "linea": 25, "motivo": "Comprueba contratos y usa fuentes reales en un montaje temporal"}
 {"origen": 112, "tipo": "t", "destino": 107, "archivo": "tests/fixtures/MIXTEST.C", "linea": 4, "motivo": "Comprueba bytes mezclados y continuidad auto-init con cuatro voces"}
 {"origen": 113, "tipo": "d", "destino": 23, "archivo": "docs/NAVIA_VISUAL_Y_PRUEBAS.md", "linea": 5, "motivo": "Referencia documental a ruta existente"}
 {"origen": 113, "tipo": "d", "destino": 65, "archivo": "docs/NAVIA_VISUAL_Y_PRUEBAS.md", "linea": 49, "motivo": "Referencia documental a ruta existente"}

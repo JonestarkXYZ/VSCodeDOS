@@ -30,7 +30,7 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/audio/sounds.json": "Dos pistas de fondo y efectos de combate, seleccion, confirmacion y movimiento leve",
     "tests/fixtures/MIXTEST.C": "Mezcla real de cuatro voces, bytes DMA, loop, prioridad y recuperacion",
     "tools/audio_compile.py": "Sintesis JSON a WAV mono 8 bits con validacion y cache por huellas",
-    "tests/test_audio.py": "Recetas, cache y reproduccion DMA real compilada como C y C++ en DOSBox",
+    "tests/test_audio.py": "Recetas, cache, arranque con build/RUN.BAT y reproduccion DMA real en DOSBox",
     "tests/fixtures/SOUNDTEST.C": "Arnes DOS de IRQ, duracion, pagina DMA, cancelacion y restauracion",
     "docs/EXTENSIONES_SALIDAS.md": "Contrato LOG/DAT, migracion de salidas y excepciones TXT de entrada y SDL",
     "docs/REVISION_TEST.md": "Consolidacion realizada: pruebas en tests, ejemplos conservados y obsoletos retirados",
@@ -231,6 +231,8 @@ def collect_edges(paths, ids):
         "Comprueba bytes mezclados y continuidad auto-init con cuatro voces")
     add("tests/test_audio.py", "r", "tests/fixtures/MIXTEST.C", 'ROOT / "tests/fixtures/MIXTEST.C"',
         "Compila el arnes de mezcla en C y C++ y ejecuta el segundo en DOSBox")
+    add("tests/test_audio.py", "t", "tools/RUN.BAT", '"tools/RUN.BAT"',
+        "Ejecuta build_command y BAT reales; verifica arranque y deteccion de SB16")
     add("projects/Arcade_IA/src/ARCADE.CPP", "i", "src/sb_dma.h", '#include "SBDMA.H"',
         "Incluye mezclador solo fuera de NAVIA_LEGACY y ARCADE_NO_AUDIO")
     add("projects/Arcade_IA/src/ARCADE.CPP", "r", "projects/Arcade_IA/audio/sounds.json", 'VSBOX_SOUND_BANK "../audio/sounds.json"',
@@ -522,7 +524,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["TURBOC3/BUILD/ACTIVE.C o ACTIVE.CPP", "TURBOC3/BIN/RUN.BAT"],
          "evidencia": "prepare_source y build_command"},
         {"id": "audio_dma", "origen": "tools/build.py", "entrada": "include SBDMA.H y VSBOX_SOUND_BANK opcional",
-         "regla": "Prepara src/sb_dma.h como SBDMA.H; receta JSON relativa al fuente dentro del proyecto; tools/audio_compile.py genera PCM mono unsigned 8 bits a 22050 Hz con cache. Solo al ejecutar estos fuentes configura SB16 220h IRQ7 DMA1 en la sesion. Modo simple de un canal y watchdog de 5 s; SBDMA_MIXER activa cuatro voces (loop + tres efectos), DMA auto-init con dos mitades de 512 muestras, mezcla entera en IRQ y watchdog de 1 s. Cada WAV admite 65520 bytes; sb_mix_play prioriza efectos sin robar la musica. ARCADE normal lo precarga y M silencia; NAVIA_LEGACY/ARCADE_NO_AUDIO lo excluyen y --live no inicializa. No demuestra calidad audible ni FPS",
+         "regla": "Prepara src/sb_dma.h como SBDMA.H; receta JSON relativa al fuente dentro del proyecto; tools/audio_compile.py genera PCM mono unsigned 8 bits a 22050 Hz con cache. Solo al ejecutar estos fuentes build pasa VSBOX_SB16=1 y RUN.BAT configura SB16 220h IRQ7 DMA1; nueve ordenes -c evitan truncar el arranque en DOSBox clasico. Modo simple de un canal y watchdog de 5 s; SBDMA_MIXER activa cuatro voces (loop + tres efectos), DMA auto-init con dos mitades de 512 muestras, mezcla entera en IRQ y watchdog de 1 s. Cada WAV admite 65520 bytes; sb_mix_play prioriza efectos sin robar la musica. ARCADE normal lo precarga y M silencia; NAVIA_LEGACY/ARCADE_NO_AUDIO lo excluyen y --live no inicializa. No demuestra calidad audible ni FPS",
          "salidas": ["TURBOC3/BUILD/SBDMA.H", "TURBOC3/BUILD/AUDIO/*.WAV", "TURBOC3/BUILD/AUDIO/BANK.DAT"],
          "evidencia": "uses_sound, prepare_audio, build_command, compile_bank y src/sb_dma.h"},
         {"id": "rueda_windows", "origen": "tools/build.py", "entrada": "define VSBOX_MOUSE_WHEEL_KEYS 1 en el fuente activo",
@@ -641,7 +643,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - Incluir SBDMA.H prepara src/sb_dma.h; VSBOX_SOUND_BANK declara una receta
   relativa al fuente. tools/audio_compile.py genera PCM mono 8 bits a 22050 Hz
   en TURBOC3/BUILD/AUDIO antes de compilar. Solo estos programas fijan SB16,
-  220h, IRQ7 y DMA1 en su sesion. projects/DOS/Audio/SOUND.C es la demo y
+  220h, IRQ7 y DMA1 en su sesion mediante VSBOX_SB16 y RUN.BAT; el perfil
+  se aplica dentro del BAT para no agotar los argumentos -c de DOSBox clasico.
+  projects/DOS/Audio/SOUND.C es la demo y
   docs/AUDIO_DOSBOX.md documenta el modo simple y SBDMA_MIXER (loop + tres
   efectos, mezcla entera en IRQ y anillo DMA auto-init). ARCADE usa recetas
   projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para

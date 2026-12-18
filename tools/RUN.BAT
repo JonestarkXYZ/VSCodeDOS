@@ -14,6 +14,15 @@ IF "%1"=="" GOTO USAGE
 IF "%2"=="" GOTO USAGE
 IF "%3"=="" GOTO USAGE
 
+REM Mantener el perfil de audio dentro del BAT: no agotar los -c de DOSBox.
+REM Solo el lanzador de un programa con SBDMA.H activa esta sesion privada.
+IF NOT "%VSBOX_SB16%"=="1" GOTO AUDIOREADY
+CONFIG -set "sblaster sbtype=sb16"
+CONFIG -set "sblaster sbbase=220"
+CONFIG -set "sblaster irq=7"
+CONFIG -set "sblaster dma=1"
+:AUDIOREADY
+
 REM Limpiar solo la salida del archivo actual para no borrar otros builds.
 IF EXIST C:\TURBOC3\EXECUTE\%2.EXE DEL C:\TURBOC3\EXECUTE\%2.EXE >NUL
 IF EXIST C:\TURBOC3\EXECUTE\%2.OBJ DEL C:\TURBOC3\EXECUTE\%2.OBJ >NUL

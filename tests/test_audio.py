@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 import wave
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,14 +92,53 @@ class AudioTests(unittest.TestCase):
         self.assertTrue((build / "AUDIO/SHOT.WAV").is_file())
         self.assertTrue((build / "SBDMA.H").is_file())
         sound_command = builder.build_command("dosbox", source, source, False, False)
-        self.assertIn('config -set "sblaster sbtype=sb16"', sound_command)
-        self.assertIn('config -set "sblaster dma=1"', sound_command)
+        self.assertIn('set VSBOX_SB16=1', sound_command)
+        self.assertLessEqual(sound_command.count('-c'), 10)
+        compile_command = builder.build_command("dosbox", source, source, True, False)
+        self.assertIn('set VSBOX_SB16=', compile_command)
         source.write_text('#define VSBOX_SOUND_BANK "../outside.json"\n#include "SBDMA.H"\n')
         with self.assertRaisesRegex(ValueError, "dentro del proyecto"):
             builder.prepare_audio(source, self.root, build)
         source.write_text("int main(void) { return 0; }\n")
         normal_command = builder.build_command("dosbox", source, source, False, False)
-        self.assertFalse(any("sblaster" in arg for arg in normal_command))
+        self.assertIn('set VSBOX_SB16=', normal_command)
+
+    @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
+                         "Prueba real opcional: VSBOX_TEST_DOSBOX=1")
+    def test_real_audio_launch_reaches_program_through_production_builder(self):
+        # Usar build_command y RUN.BAT reales: un BAT de prueba ocultaba el fallo
+        # de los argumentos -c. El programa comprueba DSP4 y deja una evidencia.
+        for name in ("BIN", "INCLUDE", "LIB", "BGI"):
+            shutil.copytree(ROOT / "TURBOC3" / name, self.root / "TURBOC3" / name)
+        for name in ("tools", "src", "arcade"):
+            (self.root / name).mkdir()
+        for name in ("tools/RUN.BAT", "tools/audio_compile.py", "src/sb_dma.h"):
+            shutil.copyfile(ROOT / name, self.root / name)
+        source = self.root / "LAUNCH.C"
+        source.write_text(
+            '#define SBDMA_IMPLEMENTATION\n#include "SBDMA.H"\n'
+            'int main(void) {\n'
+            '    FILE *f = fopen("C:\\\\logs\\\\LAUNCH.LOG", "w");\n'
+            '    int ready = sb_init();\n'
+            '    if (f) { fprintf(f,"SB16=%d\\n%s\\n",ready,sb_error()); fclose(f); }\n'
+            '    sb_close(); return ready ? 0 : 1;\n}\n', encoding="ascii")
+        with (patch.object(builder, "PROJECT_ROOT", self.root),
+              patch.object(builder, "ARCADE_ROOT", self.root / "arcade")):
+            staged = builder.prepare_source(source, self.root)
+            command = builder.build_command(builder.find_dosbox(), source, staged, False, False)
+            # Partir sin tarjeta impide que los valores por defecto oculten
+            # una omision del perfil de audio dentro de RUN.BAT.
+            profile = self.root / "initial.conf"
+            profile.write_text("[sblaster]\nsbtype=none\n", encoding="ascii")
+            command[1:1] = ["-conf", str(profile)]
+            with (self.root / "logs/host.log").open("wb") as output:
+                subprocess.run(command, cwd=self.root / "logs", stdout=output, stderr=output,
+                               check=True, timeout=30)
+        log = (self.root / "logs/OUTPUT.LOG").read_text(encoding="cp437")
+        report = self.root / "logs/LAUNCH.LOG"
+        self.assertTrue(report.is_file(), log)
+        self.assertEqual(report.read_text(), "SB16=1\nOK\n")
+        self.assertEqual((self.root / "TURBOC3/BUILD/RESULT.DAT").read_text().strip(), "OK")
 
     @unittest.skipUnless(os.environ.get("VSBOX_TEST_DOSBOX") == "1",
                          "Prueba real opcional: VSBOX_TEST_DOSBOX=1")

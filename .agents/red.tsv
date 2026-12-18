@@ -83,7 +83,7 @@ F	108	tests/fixtures/SOUNDTEST.C	Arnes DOS de IRQ, duracion, pagina DMA, cancela
 F	63	tests/test_arcade.py	Compila y prueba el juego real en un montaje DOS temporal
 F	67	tests/test_arcade_ai.py	Compila y verifica NAVIA en un montaje DOS temporal
 F	74	tests/test_arcade_parallel.py	Prueba lotes asincronos, transacciones y hasta cinco actores con un aprendiz DOS real
-F	109	tests/test_audio.py	Recetas, cache y reproduccion DMA real compilada como C y C++ en DOSBox
+F	109	tests/test_audio.py	Recetas, cache, arranque con build/RUN.BAT y reproduccion DMA real en DOSBox
 F	55	tests/test_mouse_wheel.py	Regresion de acumulacion, foco, teclado dirigido y activacion del puente
 F	81	tests/test_navia_native.py	Rangos y gradiente numerico; curriculum, compatibilidad y paridad Python/DOS
 F	17	tests/test_tools.py	Pruebas aisladas de instalación, build y limpieza
@@ -408,6 +408,7 @@ E	105	i	107
 E	105	r	106
 E	108	t	107
 E	109	r	112
+E	109	t	20
 E	109	t	23
 E	109	t	106
 E	109	t	107
