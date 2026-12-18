@@ -145,5 +145,17 @@ int main() {
     CHECK(parallelImport(2) == 1 && learning.checksum == checksum && learning.episodes == 9UL);
     CHECK(remove(lockPath) == 0);
     fprintf(report,"episodios=%lu decisiones=%lu duplicados=0 recuperacion=OK\n",learning.episodes,learning.decisions);
+    /* El perfil corto no admite coordinadores neuronales de 360 ni sus colas. */
+    newNetworkLearning(1,4); CHECK(acquireTraining() && parallelPublishCoordinator());
+    CHECK(parallelReadCoordinator(&coordinator) && !memcmp(coordinator.magic,"NAVCOOR5",8));
+    memcpy(coordinator.magic,"NAVCOOR4",8);
+    coordinator.checksum=parallelStructChecksum(&coordinator,sizeof(coordinator));
+    CHECK(parallelPublish(parallelCoordPath,"A:\\logs\\ai\\COORD.TMP",&coordinator,sizeof(coordinator)));
+    CHECK(!parallelJoin() && !aiActor);
+    file=fopen("A:\\logs\\ai\\W02\\READY.DAT","wb");
+    if(file) { fwrite("NAVEXP03",8,1,file); fclose(file); }
+    CHECK(parallelLoadBatch(2)==-1 && fileExists("A:\\logs\\ai\\W02\\READY.DAT"));
+    CHECK(remove(lockPath)==0);
+    fprintf(report,"sensores_cortos=180 coordinador_viejo=RECHAZADO lote_viejo=PRESERVADO\n");
     fprintf(report,"failures=%d\n",failures); fclose(report); return failures ? 1 : 0;
 }

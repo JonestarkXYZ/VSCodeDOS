@@ -63,7 +63,7 @@ struct CurriculumHeader { char magic[8]; unsigned long base, seed, checksum; };
 static CurriculumHeader aiCurriculum;
 static int aiCurriculumEnabled, aiCurriculumActive, aiCurriculumStage;
 static char aiCurriculumPath[64], aiCurriculumTemp[64], aiCurriculumBackup[64];
-static const char *aiCurriculumNames[] = {"VACIO","VERDES","ROJOS","INDESTRUCTIBLES","MIXTO"};
+static const char *aiCurriculumNames[] = {"VACIO","AMARILLOS","ROJOS","INDESTRUCTIBLES","MIXTO"};
 
 static int curriculumPhase() {
     if (learning.decisions < aiCurriculum.base) return 0; /* Copia anterior durante una rotacion. */
@@ -195,7 +195,8 @@ static int readTrainingModel(const char *path) {
     file = fopen(path,"rb"); if (!file) return 0;
     ok = fread(&header,sizeof(header),1,file) == 1; fclose(file);
     if (!ok || header.hidden != nnHidden || header.width != nnWidth) return 0;
-    return readNetwork(path);
+    /* Un archivo con nombre C no puede reanudar pesos de sensores B/S. */
+    return readNetwork(path,aiShortSensors ? 8UL : (nnBounded ? 6UL : 4UL));
 }
 
 static float neuralBootstrap;
@@ -960,7 +961,7 @@ int NAVIA_ENTRY(int argc, char *argv[]) {
         printf("NAVIA [--train N | --train-ui N | --eval N | --random N | --watch]\n"); return 1;
     }
     /* Entrenar usa la version acotada; evaluar conserva la seleccion antigua. */
-    if (!evaluation) { nnBounded = 1; networkShape(nnHidden,nnWidth); }
+    if (!evaluation) { nnBounded = 1; aiShortSensors = 1; networkShape(nnHidden,nnWidth); }
     if (interactive) {
         graphicsReady = openAIGraphics();
         if (!graphicsReady) { printf("No se pudo iniciar BGI.\n"); return 1; }

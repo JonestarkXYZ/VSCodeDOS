@@ -1,6 +1,6 @@
 #ifndef NAVFAST_H
 #define NAVFAST_H
-/* Inferencia NAVNN05 acotada y NAVNN03 antigua, sin entrenamiento ni graficos. El formato anterior sigue
+/* NAVNN07: rayos de 180; NAVNN05/03 conservan 360, sin entrenamiento ni graficos. El formato anterior sigue
    en NAVNET.H. El orden de entradas se contrasta con tools/ai/environment.py. */
 #define NF_INPUTS 32
 #define NF_MAX_PARAMS 1242
@@ -18,8 +18,8 @@ static int fastSelected() {
     FILE *file = fopen("A:\\config\\NAVIA.CFG","r");
     int version = 0;
     if (file) { fscanf(file,"%d",&version); fclose(file); }
-    nfRequested = version == 7 ? 7 : 5;
-    return version == 5 || version == 7;
+    nfRequested = version == 9 ? 9 : (version == 7 ? 7 : 5);
+    return version == 5 || version == 7 || version == 9;
 }
 
 static int loadFastModel() {
@@ -35,7 +35,8 @@ static int loadFastModel() {
     if (!file) return 0;
     if (fread(&header,sizeof(header),1,file) != 1 ||
         !((!memcmp(header.magic,"NAVNN03",8) && header.version == 5UL) ||
-          (!memcmp(header.magic,"NAVNN05",8) && header.version == 7UL)) ||
+          (!memcmp(header.magic,"NAVNN05",8) && header.version == 7UL) ||
+          (!memcmp(header.magic,"NAVNN07",8) && header.version == 9UL)) ||
         header.version != (unsigned long)nfRequested || header.inputs != 32UL || header.actions != 10UL ||
         header.hidden < 1 || header.hidden > 3 || header.width < 4 || header.width > 16 || header.margin > 1000) {
         fclose(file); return 0;
@@ -48,27 +49,28 @@ static int loadFastModel() {
     hash = hashBytes(2166136261UL,&nfHeader,sizeof(nfHeader));
     for (i = 0; i < count; ++i) {
         if (fread(&value,sizeof(value),1,file) != 1 ||
-            !(value >= (header.version == 7UL ? -1.0f : -8.0f) && value <= (header.version == 7UL ? 1.0f : 8.0f))) {
+            !(value >= (header.version != 5UL ? -1.0f : -8.0f) && value <= (header.version != 5UL ? 1.0f : 8.0f))) {
             fclose(file); return 0;
         }
         nfWeights[i] = value; hash = hashBytes(hash,&value,sizeof(value));
     }
     i = fgetc(file) == EOF && !ferror(file); fclose(file);
     if (!i || hash != header.checksum) return 0;
-    nfHeader = header; nfReady = 1; return 1;
+    nfHeader = header; aiShortSensors = header.version == 9UL; nfReady = 1; return 1;
 }
 
 static void fastInputs() {
     int i, k, target, armored;
     float dx, dy, dz, along, d2, radius, half, entry, nearest, dirX, dirZ, closest;
     int kind;
+    float range = nfHeader.version == 9UL ? 180.0f : 360.0f;
     Body *ship = &bodies[0], *rock;
     memset(nfInput,0,sizeof(nfInput));
     for (k = 0; k < 8; ++k) {
         /* Los rayos nuevos siempre son radiales, independientemente de aiNeural. */
         static const float rx[8] = {-.422618f,0.0f,.422618f,-.866025f,.866025f,-.866025f,.866025f,0.0f};
         static const float rz[8] = {.906308f,1.0f,.906308f,.5f,.5f,-.5f,-.5f,-1.0f};
-        dirX = rx[k]; dirZ = rz[k]; nearest = 360.0f; kind = -1;
+        dirX = rx[k]; dirZ = rz[k]; nearest = range; kind = -1;
         for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
             rock = &bodies[i]; if (!rock->active) continue;
             dx = rock->position.x-ship->position.x; dy = rock->position.y-ship->position.y;
@@ -80,7 +82,7 @@ static void fastInputs() {
             entry = along-half; if (entry < 0.0f) entry = 0.0f;
             if (entry < nearest) { nearest = entry; kind = rock->rockKind; }
         }
-        nfInput[k] = nearest/360.0f;
+        nfInput[k] = nearest/range;
         if (k == 1 && kind >= 0 && kind <= 2) nfInput[8+kind] = 1.0f;
     }
     nfInput[11] = ship->position.x/108.0f;
@@ -107,7 +109,7 @@ static void fastInputs() {
         }
     }
     nfInput[23+nfLast/2] = 1.0f; nfInput[28] = nfLast%2;
-    if (nfHeader.version == 7UL)
+    if (nfHeader.version != 5UL)
         for (i = 0; i < NF_INPUTS; ++i) nfInput[i] = clamp(nfInput[i],-1.0f,1.0f);
 }
 
@@ -120,7 +122,7 @@ static int fastAction() {
         for (n = 0; n < next; ++n) {
             sum = nfWeights[offset+size];
             for (i = 0; i < size; ++i) sum += nfWeights[offset+i]*nfA[i];
-            nfB[n] = nfHeader.version == 7UL ? nnNormalize(sum) :
+            nfB[n] = nfHeader.version != 5UL ? nnNormalize(sum) :
                 (layer < nfHeader.hidden && sum < 0.0f ? .01f*sum : sum);
             offset += size+1;
         }

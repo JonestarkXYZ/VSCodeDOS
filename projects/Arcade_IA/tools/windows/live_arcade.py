@@ -69,7 +69,7 @@ def run_navia_build(namespace, args, settings, dosbox):
         namespace['recover_training_lock'](root)
         command = [dosbox,'-noconsole','-machine',settings['machine']]
         if fullscreen:
-            command.append('-fullscreen')
+            command.extend(['-conf',str(workspace/'config/fullscreen.conf'),'-fullscreen'])
         for value in (f'config -set "cpu cycles={max(settings["cycles"],100000)}"',
                       f'mount a "{root}"', f'mount c "{root}"',f'mount t "{workspace / "TURBOC3"}"',
                       f'mount e "{private.parent}"','t:','E:\\NAVIA.EXE','exit'):

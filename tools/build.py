@@ -223,6 +223,8 @@ def build_command(executable: str, source: Path, staged: Path,
     if os.name == "nt":
         command.append("-noconsole")
     if fullscreen:
+        # DirectDraw escala en Windows sin depender de un contexto OpenGL.
+        if os.name == "nt": command.extend(["-conf", str(PROJECT_ROOT / "config/fullscreen.conf")])
         command.append("-fullscreen")
     extra = uses_polygons(staged)
     mode = " CHECK" if compile_only else (" RUN" if extra else "")

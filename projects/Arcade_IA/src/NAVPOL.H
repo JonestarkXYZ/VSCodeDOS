@@ -9,7 +9,9 @@
 #define AI_ACTIONS 10
 #define AI_STEPS 6
 #define AI_VERSION 2UL
-#define AI_RAY_RANGE 360.0f
+/* La version del modelo conserva la normalizacion de sus sensores originales. */
+static int aiShortSensors = 1;
+#define AI_RAY_RANGE (aiShortSensors ? 180.0f : 360.0f)
 #define AI_RAYS 8
 #define AI_NEURAL_STATES 27648
 
@@ -158,6 +160,7 @@ static unsigned long tableChecksum(LearningHeader header) {
 }
 
 static void newLearning() {
+    aiShortSensors = 0; /* La tabla NAVIA02 conserva su contrato historico. */
     aiNeural = 0;
     _fmemset(qValues,0,sizeof(qValues)); memset(&learning,0,sizeof(learning));
     strcpy(learning.magic,"NAVIA02"); learning.version = AI_VERSION;
@@ -184,6 +187,7 @@ static int readCheckpoint(const char *path) {
     for (i = 0; i < AI_STATES; ++i) for (j = 0; j < AI_ACTIONS; ++j)
         if (!(qValues[i][j] >= -1000.0f && qValues[i][j] <= 1000.0f)) return 0;
     learning = header; aiRng = header.rng;
+    aiShortSensors = 0;
     aiNeural = 0;
     return 1;
 }

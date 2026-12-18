@@ -11,7 +11,7 @@ Python indicados abajo. Usa el Python local del proyecto y NumPy 2.3.5;
 un aprendiz procesa por lotes 16 simulaciones independientes.
 
 El juego sigue siendo `projects/Arcade_IA/src/ARCADE.CPP`. Su compilacion normal conserva
-el selector de pantalla. R recarga el modelo desplegado; BOT activa su control.
+el selector de pantalla. Inicio pregunta PERSONA/IA; Configuracion > IA muestra el modelo y permite recargarlo.
 Recompilar una vez ARCADE tras actualizar estos fuentes.
 
 ## Comandos
@@ -52,12 +52,12 @@ Tambien fija `curriculum_steps` (4096 decisiones por tanda) y
 `empty_episode_seconds` (2 segundos; admite 0.6..5).
 Al reanudar se conserva arquitectura, tasa y capacidad del checkpoint. Para
 cambiarlas usar otra carpeta. Las escenas guardadas requieren el mismo numero
-de entornos; no reinterpretar pesos entre formatos. Los nuevos entrenamientos usan NAVNN05/version 7; ver RANGO_RED.md.
+de entornos; no reinterpretar pesos entre formatos. Los nuevos entrenamientos usan NAVNN07/version 9; ver RANGO_RED.md.
 
 ## Escenarios y datos de entrada
 
 Plan previo del curriculum solicitado: sustituir la mezcla inicial por cuatro
-tandas estrictas (vacio, solo verdes, solo rojas, solo blindadas), seguidas de
+tandas estrictas (vacio, solo amarillos, solo rojas, solo blindadas), seguidas de
 partidas normales con una semilla aleatoria persistida. Mantener cada condicion
 durante toda su tanda, incluidos respawns, con 4096 decisiones por fase como
 valor inicial configurable. El vacio usa episodios de dos segundos y conserva
@@ -71,7 +71,7 @@ El entrenador nativo sigue esta secuencia global para todos los entornos:
 | Fase | Condicion durante toda la tanda |
 | --- | --- |
 | 1. Vacio | Ningun asteroide activo ni reapariciones; episodios de dos segundos |
-| 2. Verdes | Solo verdes, con posiciones y tamanos aleatorios, tambien al reaparecer |
+| 2. Amarillos | Solo amarillos, con posiciones y tamanos aleatorios, tambien al reaparecer |
 | 3. Rojos | Solo rojos aleatorios durante toda la tanda |
 | 4. Indestructibles | Solo blindados aleatorios durante toda la tanda |
 | 5. Mixto | Partidas normales, sin ejercicios forzados, con semilla aleatoria guardada |
@@ -101,7 +101,7 @@ historicos para pruebas de fisica y sensores; el nuevo entrenamiento ya no
 mezcla esos ejercicios despues de las tandas iniciales.
 
 Mismas reglas que ARCADE: 20 ms por paso, seis pasos por decision, tres vidas,
-100 puntos por roca, tres balas, recarga de diez segundos, verde que recarga,
+100 puntos por roca, tres balas, recarga de diez segundos, amarillo que recarga,
 blindada que absorbe balas, invulnerabilidad y colisiones barridas. La generacion
 aleatoria de NumPy no pretende reproducir `rand()` de Turbo C; los estados
 preparados se contrastan directamente en pruebas DOS.
@@ -111,11 +111,11 @@ Las 32 entradas de `projects/Arcade_IA/src/NAVFAST.H` y Python tienen este orden
 | Indices | Datos normalizados |
 | --- | --- |
 | 0..7 | Distancia de ocho rayos, incluyendo radio de nave/roca |
-| 8..10 | Tipo central: roja, verde, blindada |
+| 8..10 | Tipo central: roja, amarilla, blindada |
 | 11..12 | Posicion X/Z de la nave |
 | 13..15 | Municion, tiempo restante de recarga, espera entre disparos |
 | 16..18 | Vidas, invulnerabilidad y velocidad de las rocas |
-| 19..22 | Objetivo destructible: desplazamiento X/Z, verde y presencia |
+| 19..22 | Objetivo destructible: desplazamiento X/Z, amarillo y presencia |
 | 23..28 | Movimiento anterior y disparo anterior |
 | 29..31 | Blindada cercana: desplazamiento X/Z y presencia |
 
@@ -165,13 +165,13 @@ Todo resultado se escribe bajo `projects/Arcade_IA/logs/ai/`:
 
 | Archivo | Uso |
 | --- | --- |
-| `native7/LAST.npz` | Ultimo aprendiz completo, replay y escenas |
-| `native7/BEST.npz`, `BEST.PREV.npz` | Mejor validado y anterior |
-| `native7/CANDIDATE.Q`, `BEST.Q` | Exportaciones compactas, no seleccionadas por si solas |
-| `native7/METRICS.jsonl`, `STATUS.json` | Historial de calidad, contadores y rendimiento |
-| `native7/stdout.log`, `stderr.log` | Salidas de consola y trabajos en segundo plano |
-| `native7/HOLDOUT-*.json` | Prueba de promocion ligada al modelo |
-| `NAVIA7.Q`, `NAVIA7.VAL` | Modelo desplegado y evidencia de holdout |
+| `native9/LAST.npz` | Ultimo aprendiz completo, replay y escenas |
+| `native9/BEST.npz`, `BEST.PREV.npz` | Mejor validado y anterior |
+| `native9/CANDIDATE.Q`, `BEST.Q` | Exportaciones compactas, no seleccionadas por si solas |
+| `native9/METRICS.jsonl`, `STATUS.json` | Historial de calidad, contadores y rendimiento |
+| `native9/stdout.log`, `stderr.log` | Salidas de consola y trabajos en segundo plano |
+| `native9/HOLDOUT-*.json` | Prueba de promocion ligada al modelo |
+| `NAVIA9.Q`, `NAVIA9.VAL` | Modelo desplegado y evidencia de holdout |
 | `archive/` | Copias previas al despliegue |
 
 `LAST.npz` incluye `extra.curriculum`: fase, decisiones de esa fase, parametros
@@ -182,24 +182,27 @@ No cambiar los parametros del curriculum dentro del mismo checkpoint; para
 otro experimento usar otra carpeta. Cambiar la regla no modifica por si solo
 el modelo desplegado ni garantiza que el siguiente candidato lo supere.
 
-`projects/Arcade_IA/config/NAVIA.CFG` contiene 7 cuando el juego debe cargar NAVNN05. El valor 5 conserva el lector antiguo NAVNN03. Es local y
+Un despliegue nuevo escribe 9 en `projects/Arcade_IA/config/NAVIA.CFG` para NAVNN07 y rayos de 180. Los valores 5/7 conservan NAVNN03/05 y rayos de 360. Es local y
 esta excluido de Git, del mapa y de las exportaciones. `projects/Arcade_IA/config/navia.ini` es
-compartido y publicable. La cabecera binaria NAVNN05/version 7 tiene 48 bytes,
+compartido y publicable. La cabecera binaria NAVNN07/version 9 tiene 48 bytes,
 dimensiones, contadores, margen en milesimas y FNV-1a; despues van los float32.
 El juego rechaza tamanos/versiones/checksums invalidos y no cae silenciosamente
 en otra red. Se escribe el marcador despues del modelo. Solo un proceso nativo
 puede entrenar o desplegar en la misma carpeta.
 
 `NET.CFG`, `S*.Q`, NAVIA5.Q y la carpeta native anterior se conservan.
-Los nuevos entrenamientos usan native7; no se convierten los pesos antiguos.
-La variante visual normalizada escribe B*.Q/version 6. Para volver al formato
+Los nuevos entrenamientos usan native9 y rechazan LAST de versiones 5/7; no se convierten los pesos antiguos.
+El snapshot incluye su version de sensores y rechaza reanudaciones mezcladas.
+Los ocho raycasts se limitan a 180, normalizados por 180. Los canales de objetivo
+lejano conservan sus unidades y alcance de 650; no son raycasts.
+La variante visual de alcance corto escribe C*.Q/version 8. Para volver al formato
 anterior, con el entrenamiento detenido, guardar otro valor en el marcador:
 
 ```powershell
 Set-Content -LiteralPath projects/Arcade_IA/config/NAVIA.CFG -Value 4 -Encoding ascii
 ```
 
-Recompilar ARCADE si procede y pulsar R. El entrenador visual DOS es el predeterminado al ejecutar el CPP. Tambien se abre
+Recompilar ARCADE si procede y usar Configuracion > IA > Cargar modelo. El entrenador visual DOS es el predeterminado al ejecutar el CPP. Tambien se abre
 con `projects/Arcade_IA/tools/windows/train_arcade_ai.py --legacy` y con `tools/build.py fuente
 --legacy` (alias compatible del modo predeterminado); sus vistas/actores estan documentados en `projects/Arcade_IA/docs/IA_ARCADE.md`.
 

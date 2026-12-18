@@ -3,6 +3,7 @@ F	1	.gitattributes	Finales de línea portables y BAT con CRLF
 F	2	.gitignore	Exclusiones de instalación y resultados locales
 F	3	.vscode/tasks.json	Tarea de compilación por sistema operativo
 F	5	README.md	Instalación, ejecución, limpieza y mapa
+F	118	config/fullscreen.conf	Perfil Windows completo privado: escritorio, DirectDraw y proporcion DOS
 F	38	config/settings.ini	Selector, plazo, ejecutable, perfil VGA y ciclos de DOSBox
 F	46	doc/OBJETOS_3D_EN_MOVIMIENTO.md	Diagnostico, captura y dibujo parcial de objetos 3D
 F	7	docs/ACTUALIZACION.md	Alcance y diagnóstico de actualización
@@ -46,17 +47,18 @@ F	90	projects/Arcade_IA/logs/.gitkeep	Conserva el directorio local de datos del 
 F	59	projects/Arcade_IA/models/bala.obj	Proyectil octaedrico de 6 vertices y 8 triangulos OBJ
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, menus y pausa, configuracion, puntuaciones y audio de cuatro voces
-F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia NAVNN05/version 7 acotada; conserva lector NAVNN03/version 5
-F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador visual DOS por defecto, curriculum y red normalizada B*.Q/version 6
-F	70	projects/Arcade_IA/src/NAVNET.H	Red Q softsign de 16 entradas, parametros [-1,1], NAVNN04 y lector NAVNN02
-F	72	projects/Arcade_IA/src/NAVPAR.H	Coordinador NAVCOOR4 para redes acotadas; lotes, confirmacion y recuperacion
+F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, entrada con camara orbital, HUD, vida verde, audio y configuracion IA
+F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
+F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador visual DOS, curriculum y red corta C*.Q/version 8
+F	70	projects/Arcade_IA/src/NAVNET.H	Red Q16 softsign NAVNN06/v8 y lectores v4/6 con su alcance original
+F	72	projects/Arcade_IA/src/NAVPAR.H	Coordinador corto NAVCOOR5/NAVEXP04, ACK y recuperacion sin mezclar sensores
 F	69	projects/Arcade_IA/src/NAVPOL.H	Ocho rayos de colision y politica compartida tabular/neural
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
-F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE con fases vacias y por color persistentes durante el episodio
-F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN transformado, softsign, parametros acotados y formatos NAVNN05/03
+F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
+F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN softsign y formatos NAVNN07/05/03 versionados por sensores
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	86	projects/Arcade_IA/tools/ai/train.py	Curriculum vacio/verdes/rojos/blindados, reanudacion, mixto aleatorio y validacion
+F	86	projects/Arcade_IA/tools/ai/train.py	Curriculum vacio/amarillos/rojos/blindados y validacion aislada en native9
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla compilaciones y sesiones NAVIA; supervisa un ARCADE propio por ventana
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
@@ -175,6 +177,7 @@ E	17	t	33
 E	17	t	37
 E	17	t	45
 E	17	t	49
+E	17	t	118
 E	18	d	47
 E	18	d	93
 E	18	d	94
@@ -195,6 +198,7 @@ E	23	r	49
 E	23	r	50
 E	23	r	65
 E	23	r	107
+E	23	r	118
 E	24	w	15
 E	25	c	23
 E	26	c	29
@@ -275,9 +279,12 @@ E	58	d	64
 E	58	d	65
 E	58	d	69
 E	58	d	70
+E	58	d	78
 E	58	d	104
 E	58	d	107
 E	58	d	111
+E	58	d	118
+E	58	d	119
 E	61	c	49
 E	61	c	50
 E	61	c	65
@@ -292,6 +299,7 @@ E	61	r	57
 E	61	r	59
 E	61	r	60
 E	61	r	111
+E	61	r	119
 E	62	i	50
 E	62	t	61
 E	62	t	69
@@ -305,6 +313,7 @@ E	63	r	69
 E	63	r	70
 E	63	r	107
 E	63	r	111
+E	63	r	119
 E	63	t	61
 E	64	d	23
 E	64	d	38
@@ -352,15 +361,18 @@ E	68	r	57
 E	68	r	59
 E	68	r	60
 E	68	r	65
+E	68	r	119
 E	69	c	70
 E	69	i	70
 E	69	i	78
 E	71	c	61
+E	71	r	118
 E	72	c	65
 E	72	c	69
 E	72	c	70
 E	73	c	65
 E	73	c	69
+E	73	c	70
 E	73	c	72
 E	73	i	65
 E	73	t	72

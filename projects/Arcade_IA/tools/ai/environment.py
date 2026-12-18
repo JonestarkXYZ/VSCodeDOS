@@ -28,7 +28,11 @@ def swept(a0, a1, b0, b1, radius):
 
 class Batch:
     """Reservas fijas: N naves, 10 rocas y 16 balas por partida independiente."""
-    def __init__(self, count=16, seed=1, max_seconds=60, root=None, independent=False):
+    def __init__(self, count=16, seed=1, max_seconds=60, root=None, independent=False, version=9):
+        # Una version desconocida no puede heredar silenciosamente otro sensor.
+        if version not in (5,7,9): raise ValueError('Version de sensores NAVIA desconocida')
+        self.version = version
+        self.ray_range = F(180 if version==9 else 360)
         self.n = count
         self.rng = np.random.default_rng(seed)
         self.rngs = [np.random.default_rng(seed+i) for i in range(count)] if independent else None
@@ -133,13 +137,13 @@ class Batch:
         radius2 = np.square(self.radius+11)[:,:,None]
         half = np.sqrt(np.maximum(radius2-distance2,0))
         valid = self.active[:,:,None] & (distance2<=radius2) & (along+half>=0)
-        entry = np.where(valid,np.maximum(along-half,0),360)
+        entry = np.where(valid,np.maximum(along-half,0),self.ray_range)
         nearest = np.argmin(entry,axis=1)
-        distances = np.minimum(entry.min(axis=1),360)
+        distances = np.minimum(entry.min(axis=1),self.ray_range)
         data = np.zeros((self.n,32),F)
-        data[:,:8] = distances/360
+        data[:,:8] = distances/self.ray_range
         center = self.kind[np.arange(self.n),nearest[:,1]]
-        for k in range(3): data[:,8+k] = (distances[:,1]<360) & (center==k)
+        for k in range(3): data[:,8+k] = (distances[:,1]<self.ray_range) & (center==k)
         data[:,11] = self.ship[:,0]/108
         data[:,12] = (self.ship[:,2]+20)/120
         data[:,13] = self.ammo/3
@@ -164,12 +168,14 @@ class Batch:
 
     def snapshot(self):
         """Incluye escenas y RNG, para reanudar tambien las partidas en curso."""
-        return dict(format=1,count=self.n,max_seconds=self.max_seconds,
+        return dict(format=1,count=self.n,max_seconds=self.max_seconds,sensor_version=self.version,
                     rng=self.rng.bit_generator.state,
                     arrays={name:value.tolist() for name,value in vars(self).items()
                             if isinstance(value,np.ndarray)})
 
     def restore(self, saved):
+        if saved.get('sensor_version',7)!=self.version:
+            raise ValueError('La escena pertenece a otra version de sensores; usa una carpeta nueva')
         if saved['format']!=1 or saved['count']!=self.n or saved['max_seconds']!=self.max_seconds:
             raise ValueError('La escena guardada requiere el mismo numero de entornos y limite temporal')
         for name,value in saved['arrays'].items():
@@ -215,7 +221,9 @@ class Batch:
         movement=actions//2
         self.ship[:,0] = np.clip(self.ship[:,0]+((movement==2).astype(F)-(movement==1))*2*running,-108,108)
         self.ship[:,2] = np.clip(self.ship[:,2]+((movement==3).astype(F)-(movement==4))*F(1.7)*running,-20,100)
-        firing = running & (actions%2==1) & (self.cooldown<=0) & (self.ammo>0) & (~self.bactive).any(axis=1)
+        attempts = running & (actions%2==1) & (self.cooldown<=0)
+        firing = attempts & (self.ammo>0) & (~self.bactive).any(axis=1)
+        if self.version==9: self.cooldown[attempts]=F(.18)
         rows=np.flatnonzero(firing); slots=np.argmax(~self.bactive[rows],axis=1)
         self.bullet[rows,slots]=self.ship[rows]; self.bullet[rows,slots,2]+=19
         self.bactive[rows,slots]=True; self.shots[rows]+=1; self.ammo[rows]-=1
@@ -259,5 +267,5 @@ class Batch:
         passed=valid & (self.rock[:,:,2]+self.radius<self.ship[:,None,2]-11)&(~self.passed)
         self.passed |= passed
         self.dodges+=(passed & self.threat & (~self.touched) & (self.lives[:,None]>0)).sum(axis=1)
-        behind=valid & (self.rock[:,:,2]<-75)
+        behind=valid & (self.rock[:,:,2]<(-220 if self.version==9 else -75))
         self.active[behind]=False; self.respawn[behind]=F(.2)

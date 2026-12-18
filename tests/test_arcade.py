@@ -37,6 +37,7 @@ class ArcadeTests(unittest.TestCase):
                 ('models/nave.obj', 'models/nave.obj'),
                 ('models/bala.obj', 'models/bala.obj'),
                 ('models/roca.obj', 'models/roca.obj'),
+                ('models/vida.obj', 'models/vida.obj'),
             ):
                 shutil.copy2(ROOT/source, root/target)
             audio = runpy.run_path(str(WORKSPACE/'tools/audio_compile.py'))
@@ -45,7 +46,7 @@ class ArcadeTests(unittest.TestCase):
                      'config -set "sblaster sbtype=sb16"', 'config -set "sblaster sbbase=220"',
                      'config -set "sblaster irq=7"', 'config -set "sblaster dma=1"',
                      't:', 'cd BIN',
-                     'TCC.EXE -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
+                     'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                      'cd ..', 'C:\\ARCTEST.EXE', 'exit']
             (root/'RUNTEST.BAT').write_bytes(('\r\n'.join(batch)+'\r\n').encode('ascii'))
             command = [builder.find_dosbox(), '-machine', 'vgaonly']
@@ -65,7 +66,7 @@ class ArcadeTests(unittest.TestCase):
             self.assertNotIn('FAIL', result, result + '\n' + log)
             self.assertIn('failures=0', result)
             self.assertIn('caras=378', result)
-            self.assertEqual(len((root/'logs/ARCADE.DAT').read_text().splitlines()), 3)
+            self.assertEqual(len((root/'logs/ARCADE.DAT').read_text().splitlines()), 4)
             print(result.strip())
 
 

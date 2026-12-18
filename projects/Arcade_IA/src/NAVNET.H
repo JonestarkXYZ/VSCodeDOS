@@ -44,15 +44,15 @@ static int networkShape(int hidden, int width) {
         nnOffsets[l] = nnParameters;
         nnParameters += (nnSizes[l-1]+1)*nnSizes[l];
     }
-    sprintf(netPath,"A:\\logs\\ai\\%c%d%02d.Q",nnBounded ? 'B' : 'S',hidden,width);
-    sprintf(netBackup,"A:\\logs\\ai\\%c%d%02d.BAK",nnBounded ? 'B' : 'S',hidden,width);
-    sprintf(netTemp,"A:\\logs\\ai\\%c%d%02d.TMP",nnBounded ? 'B' : 'S',hidden,width);
-    sprintf(netBad,"A:\\logs\\ai\\%c%d%02d.BAD",nnBounded ? 'B' : 'S',hidden,width);
-    sprintf(netLog,"A:\\logs\\ai\\%c%d%02d.LOG",nnBounded ? 'B' : 'S',hidden,width);
+    sprintf(netPath,"A:\\logs\\ai\\%c%d%02d.Q",aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'),hidden,width);
+    sprintf(netBackup,"A:\\logs\\ai\\%c%d%02d.BAK",aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'),hidden,width);
+    sprintf(netTemp,"A:\\logs\\ai\\%c%d%02d.TMP",aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'),hidden,width);
+    sprintf(netBad,"A:\\logs\\ai\\%c%d%02d.BAD",aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'),hidden,width);
+    sprintf(netLog,"A:\\logs\\ai\\%c%d%02d.LOG",aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'),hidden,width);
     return nnParameters <= NN_MAX_PARAMS;
 }
 
-/* Versiones 4/6: ocho rayos de colision en 360 grados, tipos, bordes y municion.
+/* Versiones 4/6/8: ocho rayos radiales, tipos, bordes y municion; v8 limita a 180.
    El estado completo viaja tambien en las experiencias de actores remotos. */
 static void networkInputs(int observation, float *input) {
     int i, ammo, zEdge, xEdge, center, mask;
@@ -87,8 +87,8 @@ static void networkForward(const float far *weights, int observation,
 static void newNetworkLearning(int hidden, int width) {
     int l, n, i, base;
     float scale;
-    nnBounded = 1; networkShape(hidden,width); memset(&learning,0,sizeof(learning));
-    strcpy(learning.magic,"NAVNN04"); learning.version = 6UL;
+    nnBounded = 1; aiShortSensors = 1; networkShape(hidden,width); memset(&learning,0,sizeof(learning));
+    strcpy(learning.magic,"NAVNN06"); learning.version = 8UL;
     learning.states = AI_NEURAL_STATES; learning.actions = AI_ACTIONS;
     learning.rng = aiRng; aiNeural = 1; nnUpdates = 0UL;
     for (l = 1; l <= hidden+1; ++l) {
@@ -168,7 +168,7 @@ static int writeNetwork(FILE *file) {
     return 1;
 }
 
-static int readNetwork(const char *path) {
+static int readNetwork(const char *path, unsigned long expectedVersion = 0UL) {
     NeuralHeader header;
     FILE *file = fopen(path,"rb");
     int i, ok;
@@ -176,12 +176,14 @@ static int readNetwork(const char *path) {
     if (!file) return 0;
     ok = fread(&header,sizeof(header),1,file) == 1;
     if (!ok || !((!memcmp(header.progress.magic,"NAVNN02",8) && header.progress.version == 4UL) ||
-                  (!memcmp(header.progress.magic,"NAVNN04",8) && header.progress.version == 6UL)) ||
+                  (!memcmp(header.progress.magic,"NAVNN04",8) && header.progress.version == 6UL) ||
+                  (!memcmp(header.progress.magic,"NAVNN06",8) && header.progress.version == 8UL)) ||
+        (expectedVersion && header.progress.version != expectedVersion) ||
         header.progress.states != AI_NEURAL_STATES || header.progress.actions != AI_ACTIONS ||
         header.hidden < 1 || header.hidden > NN_MAX_HIDDEN || header.width < 4 || header.width > NN_MAX_WIDTH) {
         fclose(file); return 0;
     }
-    nnBounded = header.progress.version == 6UL;
+    nnBounded = header.progress.version != 4UL; aiShortSensors = header.progress.version == 8UL;
     networkShape(header.hidden,header.width);
     if (header.parameters != nnParameters) { fclose(file); return 0; }
     for (i = 0; i < nnParameters; ++i) {
@@ -205,8 +207,8 @@ static int readNetworkSelection(int *hidden, int *width) {
     if (!file) return 0;
     ok = fscanf(file,"%u %u %u",&h,&w,&version) >= 2;
     fclose(file);
-    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH || (version != 4 && version != 6)) return 0;
-    nnBounded = version == 6;
+    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH || (version != 4 && version != 6 && version != 8)) return 0;
+    nnBounded = version != 4; aiShortSensors = version == 8;
     *hidden = h; *width = w; return 1;
 }
 
@@ -214,16 +216,18 @@ static int writeNetworkSelection() {
     FILE *file = fopen(netSelection,"w");
     int ok;
     if (!file) return 0;
-    ok = fprintf(file,"%d %d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0,nnBounded ? 6 : 4) > 0;
+    ok = fprintf(file,"%d %d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0,aiShortSensors ? 8 : (nnBounded ? 6 : 4)) > 0;
     if (fclose(file) != 0) ok = 0;
     return ok;
 }
 
 static int loadSelectedNetwork() {
     int h, w;
+    unsigned long version;
     if (!readNetworkSelection(&h,&w)) return 0;
+    version = aiShortSensors ? 8UL : (nnBounded ? 6UL : 4UL);
     networkShape(h,w);
-    return readNetwork(netPath) || readNetwork(netBackup);
+    return readNetwork(netPath,version) || readNetwork(netBackup,version);
 }
 
 #endif

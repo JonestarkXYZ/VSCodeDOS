@@ -6,7 +6,7 @@ Las pruebas y sus fixtures se centralizan en `tests/` en la raiz de VSBOX:
 | Carpeta | Contenido |
 | --- | --- |
 | `src` | ARCADE, NAVIA y sus headers compartidos |
-| `models` | Mallas OBJ de nave, bala y roca |
+| `models` | Mallas OBJ de nave, bala, roca y vida verde |
 | `tools/ai` | Simulacion numerica, red y entrenador nativo |
 | `tools/windows`, `tools/linux` | Entradas por sistema y observador Windows |
 | `config` | Parametros compartidos y seleccion local del modelo |
@@ -30,7 +30,7 @@ $env:VSBOX_TEST_DOSBOX = '1'
 
 DOSBox monta esta carpeta como `A:`: las rutas del programa son `A:\models`,
 `A:\config` y `A:\logs`. El visor general SHOW3D tambien lee aqui la nave.
-No se requieren archivos de audio externos en la version actual.
+La receta audio/sounds.json genera el banco WAV al compilar; se precarga antes de jugar.
 
 Se reutilizan desde VSBOX el Python local de `environments`, Turbo C/BGI,
 `tools/build.py`, el selector y `src/paint_polygons.c/h`. Las salidas comunes
@@ -40,6 +40,7 @@ juego conservan sus bytes y rutas antiguas; recompila los fuentes actuales.
 Consulta [docs/ENTRENAMIENTO_NAVIA.md](docs/ENTRENAMIENTO_NAVIA.md) para entrenar
 y [docs/REORGANIZACION.md](docs/REORGANIZACION.md) para el alcance del traslado.
 
-Los nuevos modelos usan rango neuronal [-1,+1]: B*.Q/version 6 en DOS y
-NAVIA7.Q/version 7 en Python/ARCADE. La carpeta numerica nueva es logs/ai/native7.
-Los formatos y modelos anteriores se conservan; detalles en docs/RANGO_RED.md.
+Los nuevos modelos usan rango neuronal [-1,+1]: C*.Q/version 8 en DOS y
+NAVIA9.Q/version 9 en Python/ARCADE, con raycasts de 180 unidades.
+La carpeta numerica nueva es logs/ai/native9.
+Los formatos anteriores conservan sus sensores de 360 y sus pesos; detalles en docs/RANGO_RED.md.

@@ -93,7 +93,7 @@ def evaluate(learner, count=32, first=100000, policy='network'):
     import numpy as np
     from projects.Arcade_IA.tools.ai.environment import Batch
     # Cada partida tiene un RNG propio: el lote no altera sus siguientes rocas.
-    env=Batch(count,seed=first,independent=True)
+    env=Batch(count,seed=first,independent=True,version=learner.version)
     finished=np.zeros(count,bool); changes=np.zeros(count,int); decisions=np.zeros(count,int)
     movements=np.zeros(count,int); reversals=np.zeros(count,int)
     rng=np.random.default_rng(first+4000000)
@@ -150,14 +150,14 @@ def promote(folder, root, holdout_count):
     # El marcador se escribe al final; NET.CFG y S*.Q no se modifican.
     atomic_bytes(root/'config/NAVIA.CFG',f'{best.version}\n'.encode('ascii'))
     write_json(ai/f'NAVIA{best.version}.VAL',result)
-    print('Modelo validado desplegado. Recompila ARCADE y pulsa R para recargar.',flush=True)
+    print('Modelo validado desplegado. En ARCADE: Configuracion > IA > Cargar modelo.',flush=True)
     return result
 
 
 class Curriculum:
     """Tandas globales y persistentes; todas las naves entrenan la misma fase."""
     names=('empty','only_green','only_red','only_armored','random')
-    labels=('vacio','solo verdes','solo rojos','solo indestructibles','mixto aleatorio')
+    labels=('vacio','solo amarillos','solo rojos','solo indestructibles','mixto aleatorio')
 
     def __init__(self, stage_steps=4096, empty_seconds=2.0, saved=None):
         if (type(stage_steps) is not int or not 1<=stage_steps<=10000000 or
@@ -219,12 +219,12 @@ def train(args, settings, folder):
         learner,meta=(Learner.load(folder/'LAST.npz') if (folder/'LAST.npz').exists() else
                       (Learner(seed=settings.getint('seed'),capacity=settings.getint('replay_capacity'),
                                rate=settings.getfloat('learning_rate')),{}))
-        if learner.version!=7:
-            raise ValueError('Modelo antiguo sin normalizar; usa una carpeta nueva (native7). Se conserva el anterior.')
+        if learner.version!=9:
+            raise ValueError('Modelo antiguo sin normalizar o con sensores de 360; usa native9. Se conserva el anterior.')
         seed=settings.getint('seed')+learner.decisions
         if learner.capacity!=settings.getint('replay_capacity') or learner.rate!=settings.getfloat('learning_rate'):
             raise ValueError('Replay/tasa distintos del checkpoint; usa otra --folder para un experimento nuevo.')
-        env=Batch(args.environments or settings.getint('environments'),seed=seed)
+        env=Batch(args.environments or settings.getint('environments'),seed=seed,version=learner.version)
         if meta.get('environment'): env.restore(meta['environment'])
         curriculum=Curriculum(settings.getint('curriculum_steps',fallback=4096),
                               settings.getfloat('empty_episode_seconds',fallback=2),meta.get('curriculum'))
@@ -346,7 +346,7 @@ def train(args, settings, folder):
             print('Curriculum pendiente: progreso guardado; al reanudar continua esta fase. '
                   'No se despliega automaticamente durante las tandas iniciales.',flush=True)
         if (curriculum.complete and settings.getboolean('auto_deploy') and not args.no_deploy and
-            folder==(ROOT/'logs/ai/native7').resolve() and (folder/'BEST.npz').exists()):
+            folder==(ROOT/'logs/ai/native9').resolve() and (folder/'BEST.npz').exists()):
             try: promote(folder,ROOT,settings.getint('holdout_episodes'))
             except RuntimeError as exc: print(str(exc),flush=True)
     return 0
@@ -360,7 +360,7 @@ def main(argv=None):
     actions.add_argument('--random',type=int)
     parser.add_argument('--steps',type=int); parser.add_argument('--episodes',type=int)
     parser.add_argument('--environments',type=int)
-    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native7')
+    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native9')
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--no-deploy',action='store_true')
     parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)

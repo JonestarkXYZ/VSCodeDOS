@@ -84,7 +84,7 @@ static int parallelPublish(const char *path, const char *temporary, const void *
 
 static int parallelReadCoordinator(ParallelCoordinator *value) {
     if (!parallelRead(parallelCoordPath,value,sizeof(*value)) ||
-        (memcmp(value->magic,"NAVCOOR3",8) && memcmp(value->magic,"NAVCOOR4",8)) || value->slot < 0 || value->slot > PAR_SLOTS ||
+        (memcmp(value->magic,"NAVCOOR3",8) && memcmp(value->magic,"NAVCOOR4",8) && memcmp(value->magic,"NAVCOOR5",8)) || value->slot < 0 || value->slot > PAR_SLOTS ||
         value->neural < 0 || value->neural > 1 ||
         (value->neural && (value->hidden < 1 || value->hidden > 3 || value->width < 4 || value->width > 16))) return 0;
     return value->checksum == parallelStructChecksum(value,sizeof(*value));
@@ -102,7 +102,7 @@ static int parallelOwnerAlive(const ParallelCoordinator *value) {
 
 static int parallelPublishCoordinator() {
     ParallelCoordinator value;
-    memset(&value,0,sizeof(value)); memcpy(value.magic,aiNeural && nnBounded ? "NAVCOOR4" : "NAVCOOR3",8);
+    memset(&value,0,sizeof(value)); memcpy(value.magic,aiNeural && aiShortSensors ? "NAVCOOR5" : (aiNeural && nnBounded ? "NAVCOOR4" : "NAVCOOR3"),8);
     value.session = aiSessionToken; value.slot = aiSessionSlot; value.neural = aiNeural;
     value.hidden = nnHidden; value.width = nnWidth; value.stopping = parallelStopping;
     value.checksum = parallelStructChecksum(&value,sizeof(value));
@@ -114,10 +114,10 @@ static int parallelJoin() {
     char path[80];
     FILE *file;
     if (!aiSessionSlot || !parallelReadCoordinator(&value) || value.stopping || !parallelOwnerAlive(&value)) return 0;
-    /* No conectar la nueva red a un aprendiz con activacion lineal antigua. */
-    if (value.neural && memcmp(value.magic,"NAVCOOR4",8)) return 0;
+    /* Un actor corto no puede interpretar experiencias de sensores de 360. */
+    if (value.neural && memcmp(value.magic,"NAVCOOR5",8)) return 0;
     aiActor = 1; aiNeural = value.neural;
-    nnBounded = !memcmp(value.magic,"NAVCOOR4",8);
+    nnBounded = !memcmp(value.magic,"NAVCOOR5",8); aiShortSensors = nnBounded;
     if (aiNeural) networkShape(value.hidden,value.width);
     parallelPath(path,aiSessionSlot,"ACTOR.ON"); file = fopen(path,"w");
     if (!file) { aiActor = 0; return 0; }
@@ -215,9 +215,9 @@ static int parallelLoadBatch(int slot) {
     if (!file) { parallelPath(path,slot,"NEXT.DAT"); file = fopen(path,"rb"); }
     if (!file) return 0;
     ok = fread(magic,sizeof(magic),1,file) == 1 && fseek(file,0L,SEEK_SET) == 0;
-    parallelGrouped = ok && (!memcmp(magic,"NAVEXP03",8) || !memcmp(magic,"NAVEXP02",8));
+    parallelGrouped = ok && (!memcmp(magic,"NAVEXP04",8) || !memcmp(magic,"NAVEXP03",8) || !memcmp(magic,"NAVEXP02",8));
     /* La arquitectura numerica igual no significa sensores iguales. */
-    if (ok && aiNeural && memcmp(magic,"NAVEXP03",8)) { fclose(file); return -1; }
+    if (ok && aiNeural && memcmp(magic,aiShortSensors ? "NAVEXP04" : "NAVEXP03",8)) { fclose(file); return -1; }
     if (parallelGrouped) {
         ok = fread(&parallelGroup,sizeof(parallelGroup),1,file) == 1;
         memset(&parallelBatch,0,sizeof(parallelBatch));
@@ -401,14 +401,14 @@ static int parallelPublishBatch(const EpisodeResult *result) {
     return ok && rename(temporary,path) == 0;
 }
 
-/* NAVEXP01 se conserva arriba para recuperar colas antiguas y probar duplicados.
-   Los actores actuales publican NAVEXP02 con metricas de varias partidas. */
+/* NAVEXP01/02 conservan colas tabulares. NAVEXP04 identifica la red corta;
+   NAVEXP03 sigue representando sensores antiguos, con la misma estructura. */
 static int parallelPublishGroup(const char *name) {
     char path[80], temporary[80]; FILE *file;
     unsigned int i; int ok;
     Experience item; ParallelResult entry;
     parallelPath(path,aiSessionSlot,name); if (fileExists(path)) return 0;
-    memset(&parallelGroup,0,sizeof(parallelGroup)); memcpy(parallelGroup.magic,"NAVEXP03",8);
+    memset(&parallelGroup,0,sizeof(parallelGroup)); memcpy(parallelGroup.magic,aiNeural && aiShortSensors ? "NAVEXP04" : "NAVEXP03",8);
     parallelGroup.session = aiSessionToken; parallelGroup.sequence = parallelSequence;
     parallelGroup.count = parallelCount; parallelGroup.neural = aiNeural;
     parallelGroup.hidden = nnHidden; parallelGroup.width = nnWidth;

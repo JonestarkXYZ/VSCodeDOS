@@ -1,6 +1,51 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
-## Plan previo: menus y aviso de municion (18/12/2026)
+## Plan previo: horizonte y entrada de partida (18/12/2026)
+
+1. Quitar las dos lineas horizontales fijas y conservar la rejilla proyectada.
+2. Crear INTRO solo para Inicio > PERSONA/IA: cuatro segundos, nave centrada,
+   rocas desde Z=1100 y suelo/rocas avanzando sin colisiones ni acciones.
+3. Acercar la camara desde 2.4 veces su distancia, girando 45 grados hasta
+   la posicion e inclinacion CAMERA_PITCH_DEG actuales. Usar la misma base
+   de camara para proyeccion y recorte cercano; terminar con los valores exactos.
+4. Bloquear movimiento, disparo e IA durante INTRO. El tiempo de partida,
+   recarga, vidas y puntos no avanzan; Esc cancela al menu sin guardar puntaje.
+   Entrenamiento y observador conservan su inicio y vista habituales.
+5. Probar estados, entradas, camara final, clipping, rasterizado y ausencia
+   de las lineas; compilar ARCADE/NAVIA y actualizar mapa y submapas.
+
+
+## Plan previo: presentacion, vidas y sensores (18/12/2026)
+
+1. Conservar CAMERA_PITCH_DEG ajustada por el usuario, controles de vuelo y formatos de
+   puntuacion. Separar el flujo interactivo del entorno de entrenamiento:
+   elegir PERSONA/IA al iniciar; gestionar IA y recarga de modelo en Configuracion
+   > IA. Quitar boton HUD, atajos Tab/R e informacion tecnica durante el vuelo.
+2. HUD programado con corazones arriba izquierda, puntuacion arriba derecha,
+   tres balas llenas/vacias abajo izquierda y red neuronal abajo derecha en BOT.
+   Crear mediante geometria una malla de corazon verde, precargada, con aparicion
+   rara y recogida por contacto hasta tres vidas. Asteroides de recarga amarillos;
+   mantener su codigo de tipo para no reinterpretar checkpoints anteriores.
+3. Sonidos HIT y DEATH distintos; explosion breve por particulas sin asignaciones
+   durante el vuelo. Al morir, esperar 2.5 s antes de las iniciales. Con IA guardar
+   BOT automaticamente una sola vez; informar y permitir reintentar si falla.
+   EMPTY suena en cada intento sin balas, no al gastar la ultima; cadencia de
+   180 ms tambien para intentos fallidos mientras se mantiene Espacio.
+4. Corregir retirada de rocas y recorte cerca de camara para mantener las caras
+   visibles hasta salir por abajo. Reservas y clipping con buffers estaticos.
+5. Reducir sensores reales de 360 a 180 unidades, autorizado por el usuario.
+   DOS neuronal version 8/C*.Q y nativo version 9/native9/NAVIA9.Q nuevos;
+   conservar lectores 4/6 y 5/7 con su rango original. Distinguir actores de
+   corto alcance para no mezclar experiencias ni pesos con versiones antiguas.
+6. Perfil de pantalla completa privado: resolucion de escritorio, salida escalable,
+   proporcion conservada; no modificar AppData. Verificar propiedades y captura,
+   sin prometer la percepcion del usuario o eliminar bandas de aspecto correctas.
+7. Verificar HUD/menus, colisiones, pickup, recarga, muerte retardada y BOT en un
+   historial aislado. Contrastar sensores y simulacion Python/DOS de los formatos
+   nuevos, comprobar lectores antiguos, compilar ARCADE/NAVIA y probar arranque
+   real. Actualizar mapa y submapas con las relaciones verificadas.
+
+## Antecedente: menus y aviso de municion (18/12/2026)
 
 1. Conservar el renderer, las reglas y el formato de puntuaciones. Ampliar
    el menu inicial a INICIO, CONFIGURACION, PUNTUACIONES y EXIT; reutilizar la
@@ -51,12 +96,12 @@ Hay dos melodias originales precargadas: **MENUMUS** para menu/fin de partida
 y **GAMEMUS** para el vuelo. Cada una se repite en loop y el cambio sustituye
 solo la voz de fondo, conservando hasta tres efectos simultaneos.
 Espacio genera el sonido cuando realmente sale una bala; destruir una roca
-roja/verde o recibir un impacto genera explosion. Una roca gris absorbe el
+roja/amarilla genera BOOM; recibir un impacto genera HIT y morir genera DEATH. Una roca gris absorbe el
 disparo sin explosion. Las explosiones tienen prioridad sobre disparos si se
 llenan las voces; la musica conserva siempre su voz.
 
 **NAV** suena al cambiar de opcion con las flechas. **CONFIRM** suena al
-aceptar una opcion, alternar manual/BOT (Tab o clic), pausar/reanudar, terminar
+aceptar una opcion, alternar PERSONA/IA desde Configuracion > IA, pausar/reanudar, terminar
 la partida o guardar un puntaje. Un boton del raton sostenido no repite el
 sonido. Al cerrar se dejan 160 ms para que salga la confirmacion de EXIT.
 
@@ -65,10 +110,10 @@ cuando cambia la posicion de la nave, como maximo una vez cada 250 ms; no
 suena al mantener una flecha contra un limite ni en pausa. Interfaz y movimiento
 tienen prioridad 0, disparos 1 y explosiones 2: no interrumpen efectos de combate.
 
-**EMPTY** es un aviso descendente de 160 ms al consumir la ultima bala, una
-sola vez por agotamiento. Los intentos de disparo sin balas no lo repiten.
-Tiene prioridad 2, como una explosion, para poder sustituir un efecto viejo
-incluso con las tres voces ocupadas. M tambien silencia este aviso.
+**EMPTY** es un aviso descendente de 160 ms por cada intento de disparar
+sin balas. Mantener Espacio repite intentos cada 180 ms; consumir la ultima
+bala sigue produciendo SHOT. EMPTY y BOOM tienen prioridad 2, HIT 3 y DEATH 4;
+la musica mantiene su voz. M silencia todos estos avisos.
 
 **M** silencia o reactiva la pista del estado actual, incluso si el estado
 cambio estando silenciado. La pista de vuelo continua en pausa; la letra M conserva
@@ -80,14 +125,13 @@ El driver, sus limites y las pruebas se explican en `docs/AUDIO_DOSBOX.md`.
 
 ## Bot con sensores alrededor de la nave
 
-La red actual usa ocho rayos y 16 entradas; BOT usa los sensores sin dibujarlos.
-Las lineas de deteccion solo se muestran en el observador del entrenamiento.
-Los pesos se cargan de `projects/Arcade_IA/logs/ai/S*.Q`, segun `NET.CFG`. Los antiguos N*.Q se
-conservan, pero sus 12 entradas no representan estos sensores. Si falta la
-red seleccionada se informa en pantalla, sin sustituirla por una tabla vieja.
-**R** recarga pesos y **Tab** alterna manual/BOT. Recompilar y abrir ARCADE
-para aplicar cambios del programa. El contador EP indica partidas entrenadas,
-no garantiza puntaje o supervivencia; ver `projects/Arcade_IA/docs/IA_ARCADE.md` para evaluacion.
+BOT usa ocho rayos internos sin dibujarlos en la partida; solo el observador
+muestra las lineas. Los nuevos modelos detectan a 180 unidades: C*.Q/version 8
+para DOS y NAVIA9.Q/version 9 para el modo numerico. Lectores anteriores 4/6
+y 5/7 mantienen 360. No se convierten pesos ni experiencias guardadas.
+Configuracion > IA contiene el modelo, su alcance y CARGAR MODELO. Si falta
+el seleccionado, informa la causa y permite jugar como PERSONA; no sustituye
+una red ausente por una tabla vieja. Los episodios no acreditan calidad.
 
 ## Plan previo
 
@@ -129,7 +173,7 @@ subirla a 28 grados y verificar que el reciclaje del suelo siga fuera de
 pantalla. ARCADE y la vista 3D de NAVIA usan la misma proyeccion.
 
 En `projects/Arcade_IA/src/ARCADE.CPP`, `CAMERA_PITCH_DEG` controla la inclinacion:
-un valor mayor mira mas hacia abajo. El valor es `28.0f` grados; tras
+un valor mayor mira mas hacia abajo. El valor actual se consulta en esa constante (se conserva el ajuste del usuario); tras
 editarlo hay que recompilar ARCADE y NAVIA. El seno y coseno se calculan
 una sola vez al construir la escena. Cambiar mucho el angulo requiere
 comprobar de nuevo el margen de reciclaje del suelo.
@@ -154,8 +198,8 @@ elige ventana/pantalla completa antes de compilar. No requiere el visor abierto.
 | Espacio mantenido | Disparar con cadencia limitada |
 | P / Esc durante el vuelo | Abrir el menu de pausa |
 | P / Esc durante pausa | Reanudar |
-| Tab / clic en el boton de control | Alternar MANUAL / IA sin reiniciar |
-| R en vuelo, pausa o configuracion | Recargar el ultimo modelo IA guardado |
+| Configuracion > IA > Control | Alternar PERSONA / IA sin reiniciar |
+| Configuracion > IA > Cargar modelo | Recargar el modelo seleccionado |
 | SALIR en pausa | Finalizar la partida y entrar las iniciales |
 | A-Z, Backspace | Escribir o corregir las tres iniciales |
 | Enter al finalizar | Guardar; otro Enter vuelve al menu |
@@ -167,7 +211,9 @@ al menu. La pausa ofrece **REANUDAR**, **CONFIGURACION** y **SALIR**; solo esta
 ultima opcion termina la partida para registrar las iniciales. Tras guardar,
 Enter regresa al menu como antes. EXIT en el menu cierra el programa.
 
-Configuracion ofrece **AUDIO SI/NO**, **CONTROL MANUAL/BOT** y **VOLVER**.
+INICIO pregunta **PERSONA**, **IA** o **VOLVER** antes de comenzar.
+Configuracion ofrece **AUDIO SI/NO**, **IA** y **VOLVER**. El submenu IA
+contiene **CONTROL PERSONA/IA**, **CARGAR MODELO**, **VOLVER** y los datos del modelo.
 Volver o Esc retorna a la pantalla que la abrio; desde una partida vuelve a
 PAUSA sin avanzar tiempo, recarga, cuerpos o puntuacion. Conserva la musica
 de vuelo. Los ajustes duran la sesion y BOT requiere un modelo valido; si no
@@ -178,30 +224,39 @@ evitando salir por los bordes o subir indefinidamente. Tres colisiones terminan
 la partida; cada impacto da 1.4 segundos de invulnerabilidad con parpadeo.
 Destruir una roca da cien puntos. Esquivar una roca no quita vidas.
 
-Se pueden destruir las **rojas** y las **verdes**. Las verdes son la excepcion
+Se pueden destruir las **rojas** y las **amarillas**. Las amarillas son la excepcion
 de recarga: al destruir una, el cargador vuelve a tres balas. Las **grises**
 son indestructibles y absorben el disparo. Todos los tipos hacen dano al tocar
-la nave. Al reaparecer hay 40% rojas, 20% verdes y 40% grises.
+la nave. Al reaparecer hay 40% rojas, 20% amarillas y 40% grises.
 La nave empieza con **tres balas disponibles**; cada disparo real consume una.
 Si queda en cero durante **diez segundos de juego**, recupera tres. Pausar
 congela la recarga, y alternar MANUAL/IA conserva municion y tiempo restante.
-El HUD muestra balas, cuenta atras y la leyenda de colores.
+El HUD muestra tres corazones arriba a la izquierda y puntos arriba a la
+derecha. Abajo a la izquierda, cada bala se llena/vacia al disparar y aparece
+la cuenta atras al agotarse. Abajo a la derecha una red minimalista indica
+control IA. La informacion tecnica queda en Configuracion > IA; Tab y R no
+actuan sobre el juego.
 
-El arcade comienza en **MANUAL**. Durante PLAY o PAUSA, el boton superior
-derecho y **Tab** cambian quien maneja la misma nave. En manual se usan
-flechas y Espacio; en IA se ejecuta la politica aprendida con exploracion cero.
-Se conservan posicion, vida, balas, rocas y puntaje al alternar. **R** recarga
-el modelo disponible y la cabecera muestra sus episodios acumulados.
+Una vida verde 3D puede aparecer al faltar vidas, tras intervalos de 35..60
+segundos de juego (primer intento a los 35). Recogerla por contacto recupera
+una vida hasta tres. Solo hay una reservada; no aparece en el entrenamiento
+ni cuenta como obstaculo para los sensores. Su malla tiene 18 vertices y 24 caras.
+
+Un impacto produce HIT y un destello. Al perder la ultima vida se oculta la
+nave, suena DEATH y se dibuja una explosion de particulas de 0.85 s. Tras
+2.5 s en DYING, con fisica y marcador congelados, PERSONA escribe iniciales;
+si la IA pilotaba al morir, se guarda BOT automaticamente una sola vez.
+Si falla la escritura, Enter permite reintentar e informa el error.
 
 `projects/Arcade_IA/src/NAVPOL.H` comparte sensores, decisiones y formato del checkpoint
 con `projects/Arcade_IA/src/NAVIA.CPP`. El arcade lee `projects/Arcade_IA/logs/ai/NAVIA.Q` o su copia
 verificada; no escribe Q, no actualiza sus valores ni toma el bloqueo del
 entrenador. Si no hay modelo valido, sigue disponible el control manual.
 El entrenamiento en segundo plano puede continuar mientras se juega.
-La version neuronal comparte inferencia en `projects/Arcade_IA/src/NAVNET.H`. Al recargar
-con R, ARCADE intenta el modelo seleccionado por `projects/Arcade_IA/logs/ai/NET.CFG`; si no hay
-red valida, intenta la tabla anterior. La cabecera distingue RED de Q.
-La configuracion de capas y las cuatro vistas estan en `projects/Arcade_IA/docs/IA_ARCADE.md`.
+La inferencia DOS se comparte en `projects/Arcade_IA/src/NAVNET.H` y la
+nativa en `projects/Arcade_IA/src/NAVFAST.H`. La seleccion se respeta sin
+sustituciones silenciosas. Configuracion > IA muestra version y episodios.
+La configuracion de capas y vistas esta en `projects/Arcade_IA/docs/IA_ARCADE.md`.
 Las reglas del arcade siguen siendo tres vidas y cien puntos por roca;
 NAVIA entrena con una vida y cien puntos cada diez rocas. El puntaje arcade
 por ello no se compara directamente con los puntos del LOG de entrenamiento.
@@ -217,18 +272,22 @@ en vez de -90 y conservar quince tramos para mantener el alcance lejano.
 El extremo delantero de cada tramo debe quedar fuera de la pantalla antes
 de trasladarlo al fondo; conservar velocidad, separacion y reservas fijas.
 
-| Recurso | Vertices | Triangulos | Instancias |
+| Recurso | Vertices | Caras | Instancias |
 | --- | ---: | ---: | ---: |
 | `projects/Arcade_IA/models/nave.obj` | 7 | 10 | 1 |
 | `projects/Arcade_IA/models/bala.obj` | 6 | 8 | 16 |
 | `projects/Arcade_IA/models/roca.obj` | 14 | 24 | 10 |
+| `projects/Arcade_IA/models/vida.obj` | 18 | 24 (16 triangulos + 8 cuadrilateros) | 1 |
 
-Las tres mallas se leen antes del menu y se comparten entre las instancias.
-`buildScene()` registra las 378 caras una sola vez. `active` oculta una
+Las cuatro mallas se leen antes del menu y se comparten entre las instancias.
+`buildScene()` registra las 402 caras una sola vez (378 sin la vida en el entorno numerico). `active` oculta una
 instancia; `shown` indica si una cara esta visible desde la camara. Destruir
 una roca oculta la misma reserva durante un segundo y la devuelve lejos.
 Una bala sale del campo, se oculta y queda disponible para el siguiente disparo.
 No se vuelve a registrar ninguna cara al reiniciar la partida.
+Las rocas se retiran a Z < -220 en el juego y perfiles cortos, conservando
+-75 para evaluar perfiles antiguos. Las caras se recortan contra el plano
+cercano en lugar de desaparecer cuando cruza un solo vertice.
 
 Quince tramos de suelo de 80 unidades retroceden y, al cruzar Z=-170,
 suman la longitud total del circuito. El margen adicional de 80 unidades
@@ -331,3 +390,64 @@ percibida. La configuracion de DOSBox del usuario no se modifica.
 La suite completa termino con **33 pruebas correctas**, con las integraciones
 DOSBox activadas. El mapa se publico y verifico; `git diff --check` no reporto
 errores. Se deja compilado el juego final en `logs/build/ACTIVE.EXE`.
+
+## Pantalla completa actual
+
+`config/fullscreen.conf` de VSBOX se aplica solo al modo completo en Windows:
+resolucion del escritorio, salida ddraw, aspect=true y sin scaler fijo. No modifica
+AppData ni el selector. Conserva la proporcion DOS: pueden quedar bandas en
+un monitor ancho. DOSBox 0.74-3 advierte en su manual que el escalado DPI de
+Windows puede agrandar salidas escaladas; si el equipo sigue recortando, revisar
+la compatibilidad de DPI del ejecutable DOSBox (Application). No se cambia
+la configuracion global del equipo automaticamente.
+
+## Validacion del cambio actual
+
+La prueba real `tests/test_arcade.py` comprueba menus, sonidos HIT/DEATH,
+EMPTY por intento, HUD por pixeles, la malla verde/recogida/limite de vidas,
+retirada tardia, espera de 2.5 s y guardado BOT unico en un archivo temporal.
+Conserva el paquete live de 2114 bytes. La prueba neural extensa se ejecuta
+en dos pasadas (tabla/red) para respetar el limite de datos de Turbo C;
+no se omiten comprobaciones. ARCADE y NAVIA reales conservan -mm.
+
+Capturas BGI reales de menu, configuracion, IA, selector de piloto, juego,
+pausa, puntuaciones, iniciales y explosion: logs/diagnostics/20261218-004308-arcade-menus.
+No acreditan calidad audible, fluidez percibida ni el encuadre fisico de
+pantalla completa. Los modelos anteriores y el marcador desplegado no se
+sustituyen al recompilar: el alcance corto necesita entrenar modelos nuevos.
+
+La comprobacion local del perfil DirectDraw obtuvo cliente 1920x1080 para
+escritorio 1920x1080 y salida correcta del selector aislado. PrintWindow no
+captura de forma fiable su superficie acelerada: no acredita encuadre ni
+calidad visual. Se descarto OpenGL porque en esta sesion no completo el arranque.
+La suite actual paso 84 pruebas con VSBOX_TEST_DOSBOX=1, incluyendo contraste
+fisico/sensores/forward en DOS de las versiones nativas 5, 7 y 9.
+Evidencia: logs/diagnostics/arcade_verified_tests.log.
+
+## Entrada animada y horizonte
+
+Inicio > PERSONA/IA entra en INTRO durante cuatro segundos. La nave queda
+centrada; el suelo y las rocas avanzan para representar el vuelo. Las rocas
+parten de Z=1100 y siguen lejos al habilitar los controles. La camara parte
+a 2.4 veces su distancia y 45 grados de giro; se acerca/gira con interpolacion
+suave y termina exactamente en la vista definida por CAMERA_PITCH_DEG.
+Se conserva el angulo actual del usuario; no se cambia su constante.
+
+Durante INTRO no hay movimiento/disparo del piloto ni decisiones IA,
+colisiones, recarga, tiempo de partida o puntuacion. Esc cancela al menu y
+restablece la camara; M conserva el silencio. startGame de NAVIA sigue
+inmediato, con sus posiciones originales; el observador no recibe INTRO.
+Proyeccion y recorte cercano usan la misma base cuando la camara orbita.
+El vuelo normal conserva el calculo de proyeccion anterior.
+
+Se retiraron las dos lineas decorativas fijas en Y=58/60. La rejilla conserva
+sus travesanos proyectados en perspectiva. La prueba DOS comprueba bloqueo
+manual/IA, avance del decorado, tiempo, cancelacion, coincidencia de la camara
+final y recorte de una cara con camara girada. Capturas BGI en 0/1/2/3/4 s:
+logs/diagnostics/20261218-012447-arcade-intro. No prueban fluidez percibida.
+
+Verificacion de esta revision: 84 pruebas aprobadas con VSBOX_TEST_DOSBOX=1
+(logs/diagnostics/arcade_intro_tests.log), mas la comprobacion de clipping
+con camara girada y 14 pruebas del publicador de mapas. ARCADE y NAVIA
+compilados mediante el lanzador real; RESULT.DAT=OK. El EXE final de
+logs/build/ACTIVE.EXE corresponde a ARCADE.

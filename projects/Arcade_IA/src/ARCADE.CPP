@@ -10,6 +10,8 @@
 #include <math.h>
 #include <time.h>
 #include "PPOLY.H"
+/* Mas pantallas y efectos: codigo far, manteniendo datos near de BGI. */
+#define VSBOX_MEDIUM_MODEL 1
 
 /* El entrenamiento incluye este fuente: excluir ahi driver, buffers y llamadas. */
 #if !defined(NAVIA_LEGACY) && !defined(ARCADE_NO_AUDIO)
@@ -44,7 +46,8 @@
 #define AMMO_RESTORE_SECONDS 10.0f
 #define PI 3.14159265f
 /* Inclinacion sobre X compartida con NAVIA: mas grados miran mas al suelo. */
-#define CAMERA_PITCH_DEG 30.0f
+#define CAMERA_PITCH_DEG 33.0f
+#define INTRO_SECONDS 4.0f
 /* Variantes como NAVIA pueden cambiar reglas sin duplicar la simulacion. */
 #ifndef ARCADE_START_LIVES
 #define ARCADE_START_LIVES 3
@@ -59,11 +62,13 @@
 static const char shipPath[] = "A:\\models\\nave.obj";
 static const char bulletPath[] = "A:\\models\\bala.obj";
 static const char rockPath[] = "A:\\models\\roca.obj";
+static const char lifePath[] = "A:\\models\\vida.obj";
 static const char scorePath[] = "A:\\logs\\ARCADE.DAT";
 
 /* Anadir pantallas al final conserva los valores de los estados existentes. */
 enum GameState { MENU, PLAYING, PAUSED, ENTER_NAME, SAVED, EXIT_GAME,
-                 CONFIGURATION, HIGH_SCORES };
+                 CONFIGURATION, HIGH_SCORES, SELECT_PILOT, AI_SETTINGS, DYING, INTRO };
+/* ROCK_GREEN conserva el ID de los modelos antiguos; ahora se dibuja amarillo. */
 enum RockKind { ROCK_RED, ROCK_GREEN, ROCK_ARMORED };
 struct Vec3 { float x, y, z; };
 struct MeshFace { int vertex[FACE_POINTS], count, color; };
@@ -80,19 +85,27 @@ struct Body {
     int rockKind, passedShip, touchedShip, threatenedShip;
 };
 struct SceneFace {
-    PPPoint point[FACE_POINTS];
+    PPPoint point[FACE_POINTS+2]; /* Hasta seis puntos al recortar cuadrilateros, incluidos los no convexos. */
     float depth;
     int body, face, count, color, shown;
 };
 struct ScoreEntry { char name[4]; long points; };
 
-static Mesh meshes[3];
+static Mesh meshes[4];
 static Body bodies[BODY_COUNT];
+/* Pickup fuera de Body[]: conserva el ABI de cuadros NAVIA y sus reservas. */
+static Body lifePickup;
+static float lifeWait, deathSeconds, hitFlash;
+static Vec3 deathPosition, worldVertex[MESH_VERTICES];
+static int arcadeInteractive, deathWasBot, botScoreAttempted;
 static SceneFace scene[SCENE_FACES];
 static int faceOrder[SCENE_FACES], sceneCount, visibleCount;
 static PPPoint projected[MESH_VERTICES];
 static float vertexDepth[MESH_VERTICES], gridZ[GRID_COUNT];
-static float cameraSin, cameraCos; /* Trigonometria solo al cargar la escena. */
+static float cameraSin, cameraCos;
+/* Base compartida de proyeccion/recorte; solo INTRO modifica estos valores. */
+static float cameraX, cameraY = 100.0f, cameraZ = -170.0f;
+static float cameraYawSin, cameraYawCos = 1.0f, introSeconds, introPitchStart;
 static int projectedOk[MESH_VERTICES];
 static ScoreEntry leaders[5];
 static GameState state = MENU;
@@ -110,7 +123,7 @@ static char initials[4], loadError[100], scoreMessage[80];
 #ifdef ARCADE_HAS_AUDIO
 enum { ARCADE_GAME_TRACK = 0, ARCADE_MENU_TRACK = 3, ARCADE_NAV_SOUND = 4,
        ARCADE_CONFIRM_SOUND = 5, ARCADE_MOVE_SOUND = 6, ARCADE_EMPTY_SOUND = 7,
-       ARCADE_SOUND_COUNT = 8 };
+       ARCADE_HIT_SOUND = 8, ARCADE_DEATH_SOUND = 9, ARCADE_SOUND_COUNT = 10 };
 static SBSample arcadeSounds[ARCADE_SOUND_COUNT] = {{0}};
 static int arcadeAudioReady, arcadeAudioMuted;
 static int arcadeMusicIndex = ARCADE_MENU_TRACK;
@@ -133,7 +146,7 @@ static void closeArcadeAudio() {
 
 static int initArcadeAudio() {
     static const char *names[ARCADE_SOUND_COUNT] = {
-        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE", "EMPTY"
+        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE", "EMPTY", "HIT", "DEATH"
     };
     char path[80];
     int i;
@@ -144,7 +157,7 @@ static int initArcadeAudio() {
     }
     if (!sb_mix_start()) goto failed;
     arcadeAudioReady = 1; arcadeAudioMuted = 0;
-    arcadeSelectMusic(state == PLAYING || state == PAUSED);
+    arcadeSelectMusic(state == PLAYING || state == PAUSED || state == INTRO);
     strcpy(arcadeAudioNotice,"M: AUDIO SI");
     return 1;
 failed:
@@ -155,7 +168,8 @@ failed:
 
 static void arcadeAudioEffect(int effect) {
     /* El aviso critico comparte prioridad con BOOM y no queda tapado por SHOT. */
-    unsigned priority = effect == 2 || effect == ARCADE_EMPTY_SOUND ? 2 : (effect == 1 ? 1 : 0);
+    unsigned priority = effect == ARCADE_DEATH_SOUND ? 4 :
+        (effect == ARCADE_HIT_SOUND ? 3 : (effect == 2 || effect == ARCADE_EMPTY_SOUND ? 2 : (effect == 1 ? 1 : 0)));
     if (arcadeAudioReady && !arcadeAudioMuted)
         sb_mix_play(&arcadeSounds[effect],0,priority);
 }
@@ -386,13 +400,9 @@ static float clamp(float value, float low, float high) {
 #include "NAVPOL.H"
 
 /* Control de partida: la tabla se consulta en RAM, sin actualizarla ni guardarla. */
-#define CONTROL_LEFT 370
-#define CONTROL_TOP 34
-#define CONTROL_RIGHT 631
-#define CONTROL_BOTTOM 54
 static int arcadeAiControl, arcadeAiReady, arcadeAiRemaining;
 static int arcadeMouseReady, arcadeMousePrevious;
-static char arcadeAiNotice[80] = "R: cargar modelo IA";
+static char arcadeAiNotice[80] = "Modelo IA sin cargar";
 
 static int reloadArcadeAI() {
     int h, w, selected = readNetworkSelection(&h,&w);
@@ -401,7 +411,7 @@ static int reloadArcadeAI() {
     nfReady = 0;
     if (fastSelected()) {
         arcadeAiReady = loadFastModel(); arcadeAiRemaining = 0;
-        if (arcadeAiReady) sprintf(arcadeAiNotice,"IA NATIVA: %lu EP | R:actualizar",nfHeader.episodes);
+        if (arcadeAiReady) sprintf(arcadeAiNotice,"IA NATIVA V%lu: %lu PARTIDAS",nfHeader.version,nfHeader.episodes);
         else { arcadeAiControl = 0; strcpy(arcadeAiNotice,"NAVIA 5 invalido o ausente"); }
         return arcadeAiReady;
     }
@@ -410,10 +420,10 @@ static int reloadArcadeAI() {
     arcadeAiReady = selected ? loadSelectedNetwork() : (readCheckpoint(qPath) || readCheckpoint(backupPath));
     arcadeAiRemaining = 0;
     if (arcadeAiReady)
-        sprintf(arcadeAiNotice,"IA %s: %lu EP | R:actualizar",aiNeural ? "8 RAYOS" : "Q",learning.episodes);
+        sprintf(arcadeAiNotice,"IA %s V%lu: %lu PARTIDAS",aiNeural ? "8 RAYOS" : "Q",learning.version,learning.episodes);
     else {
         arcadeAiControl = 0;
-        strcpy(arcadeAiNotice,selected ? "Falta red de 8 rayos: entrenar NAVIA" : "IA no disponible. R: reintentar carga");
+        strcpy(arcadeAiNotice,selected ? "Falta red seleccionada: entrenar NAVIA" : "IA no disponible: cargar un modelo");
     }
     return arcadeAiReady;
 }
@@ -444,6 +454,7 @@ static void arcadeAIControlTick() {
 static int arcadeButtonCount() {
     if (state == MENU) return 4;
     if (state == PAUSED || state == CONFIGURATION) return 3;
+    if (state == SELECT_PILOT || state == AI_SETTINGS) return 3;
     return state == HIGH_SCORES ? 1 : 0;
 }
 
@@ -464,9 +475,6 @@ static int handleArcadeControlClick(int x, int y, int buttons) {
             menuChoice = i; activateArcadeButton(); return 1;
         }
     }
-    if ((state == PLAYING || state == PAUSED) && clicked &&
-        x >= CONTROL_LEFT && x <= CONTROL_RIGHT && y >= CONTROL_TOP && y <= CONTROL_BOTTOM)
-        return toggleArcadeControl();
     return 0;
 }
 
@@ -474,7 +482,7 @@ static void initArcadeMouse() {
     union REGS in, out;
     memset(&in,0,sizeof(in)); int86(0x33,&in,&out);
     arcadeMouseReady = out.x.ax != 0;
-    if (!arcadeMouseReady) return; /* Tab funciona aunque no haya driver de mouse. */
+    if (!arcadeMouseReady) return; /* Todos los menus funcionan tambien con flechas. */
     in.x.ax = 7; in.x.cx = 0; in.x.dx = 639; int86(0x33,&in,&out);
     in.x.ax = 8; in.x.cx = 0; in.x.dx = 349; int86(0x33,&in,&out);
     in.x.ax = 4; in.x.cx = 620; in.x.dx = 310; int86(0x33,&in,&out);
@@ -552,7 +560,9 @@ static int loadMesh(const char *path, Mesh *mesh) {
 
 static void shadeMesh(Mesh *mesh, int kind) {
     int i, j, level;
-    Vec3 normal, *a, *b;
+    Vec3 normal;
+    Vec3 *a;
+    Vec3 *b;
     for (i = 0; i < mesh->faceCount; ++i) {
         normal.x = normal.y = normal.z = 0.0f;
         for (j = 0; j < mesh->face[i].count; ++j) {
@@ -566,9 +576,29 @@ static void shadeMesh(Mesh *mesh, int kind) {
         if (kind == 0) mesh->face[i].color = level == WHITE ? WHITE :
             (level == LIGHTGRAY ? LIGHTCYAN : (level == DARKGRAY ? CYAN : BLUE));
         else if (kind == 1) mesh->face[i].color = i%2 ? WHITE : YELLOW;
+        else if (kind == 3) mesh->face[i].color = level == WHITE || level == LIGHTGRAY ? LIGHTGREEN : GREEN;
         else mesh->face[i].color = level == WHITE ? YELLOW :
             (level == LIGHTGRAY ? LIGHTGRAY : (level == DARKGRAY ? BROWN : DARKGRAY));
     }
+}
+
+static void resetCamera() {
+    cameraX = cameraYawSin = 0.0f; cameraY = 100.0f; cameraZ = -170.0f;
+    cameraYawCos = 1.0f;
+    cameraSin = (float)sin(CAMERA_PITCH_DEG*PI/180.0f);
+    cameraCos = (float)cos(CAMERA_PITCH_DEG*PI/180.0f);
+}
+
+/* Orbitacion con velocidad cero en ambos extremos; sin cambiar la vista final. */
+static void introCamera(float fraction) {
+    float smooth = fraction*fraction*(3.0f-2.0f*fraction);
+    float distance = 2.4f-1.4f*smooth;
+    float yaw = (1.0f-smooth)*45.0f*PI/180.0f;
+    float pitch = introPitchStart+(CAMERA_PITCH_DEG*PI/180.0f-introPitchStart)*smooth;
+    cameraYawSin = (float)sin(yaw); cameraYawCos = (float)cos(yaw);
+    cameraX = -170.0f*distance*cameraYawSin;
+    cameraY = 5.0f+95.0f*distance; cameraZ = -170.0f*distance*cameraYawCos;
+    cameraSin = (float)sin(pitch); cameraCos = (float)cos(pitch);
 }
 
 /* Registrar todas las caras una sola vez, incluidas las balas ocultas.
@@ -577,12 +607,11 @@ static int buildScene() {
     int i, j;
     Body *body;
     SceneFace *face;
-    cameraSin = (float)sin(CAMERA_PITCH_DEG*PI/180.0f);
-    cameraCos = (float)cos(CAMERA_PITCH_DEG*PI/180.0f);
+    resetCamera();
     sceneCount = 0;
-    for (i = 0; i < BODY_COUNT; ++i) {
-        body = &bodies[i];
-        body->mesh = i == 0 ? 0 : (i < FIRST_ROCK ? 1 : 2);
+    for (i = 0; i < BODY_COUNT+(meshes[3].faceCount ? 1 : 0); ++i) {
+        body = i == BODY_COUNT ? &lifePickup : &bodies[i];
+        body->mesh = i == BODY_COUNT ? 3 : (i == 0 ? 0 : (i < FIRST_ROCK ? 1 : 2));
         body->firstFace = sceneCount;
         for (j = 0; j < meshes[body->mesh].faceCount; ++j) {
             if (sceneCount == SCENE_FACES) { strcpy(loadError,"No caben las caras de la escena."); return 0; }
@@ -627,13 +656,16 @@ static void resetRock(int id, float z) {
 
 static void enterMenu() {
     int i;
+    resetCamera();
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip(); state = MENU; menuChoice = 0;
+    lifePickup.active = 0;
     arcadeSelectMusic(0);
 }
 
 static void startGame() {
     int i;
+    resetCamera();
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip();
     for (i = 0; i < ROCK_COUNT; ++i) resetRock(FIRST_ROCK+i, 210.0f+i*65.0f);
@@ -645,14 +677,43 @@ static void startGame() {
     nfLast = 0; /* La accion previa no atraviesa el reinicio de partida. */
 #endif
     fireWait = invulnerable = scoreFlash = 0.0f;
+    lifePickup.active = 0; lifeWait = 35.0f; hitFlash = deathSeconds = 0.0f;
+    botScoreAttempted = deathWasBot = 0;
     scoreMessage[0] = 0; state = PLAYING;
     arcadeSelectMusic(1);
 }
 
+static void beginArcadeGame() {
+    int i;
+    startGame();
+    if (!arcadeInteractive) return; /* NAVIA y arneses conservan el inicio inmediato. */
+    for (i = 0; i < ROCK_COUNT; ++i) {
+        bodies[FIRST_ROCK+i].position.z = 1100.0f+i*65.0f;
+        bodies[FIRST_ROCK+i].previous = bodies[FIRST_ROCK+i].position;
+    }
+    introSeconds = 0.0f; introPitchStart = (float)atan(95.0f/170.0f);
+    state = INTRO; introCamera(0.0f);
+}
+
+static int recordCurrentScore();
+
 static void finishGame() {
+    /* Una partida BOT ya registrada nunca vuelve a abrir ni anexar su fila. */
+    if (arcadeInteractive && botScoreAttempted && state == SAVED) return;
     state = ENTER_NAME; initialsLength = 0; initials[0] = 0;
     scoreMessage[0] = 0;
     arcadeSelectMusic(0);
+    if (arcadeInteractive && (deathWasBot || arcadeAiControl)) {
+        strcpy(initials,"BOT"); initialsLength = 3;
+        if (!botScoreAttempted) { botScoreAttempted = 1; recordCurrentScore(); }
+    }
+}
+
+static void updateDeath(float dt) {
+    /* El retraso usa el mismo reloj fijo del juego y no avanza su fisica. */
+    if (state != DYING) return;
+    deathSeconds += dt; hitFlash = clamp(hitFlash-dt,0.0f,1.0f);
+    if (deathSeconds >= 2.5f) finishGame();
 }
 
 static void moveFloor(float dt) {
@@ -663,10 +724,28 @@ static void moveFloor(float dt) {
     }
 }
 
+static void updateIntro(float dt) {
+    int i;
+    Body *rock;
+    if (state != INTRO) return;
+    dt = clamp(dt,0.0f,INTRO_SECONDS-introSeconds);
+    introSeconds += dt; moveFloor(dt);
+    /* El decorado avanza; no ejecutar fisica, IA, disparo ni contadores del juego. */
+    for(i = FIRST_ROCK; i < BODY_COUNT; ++i) {
+        rock = &bodies[i]; rock->previous = rock->position;
+        rock->position.z -= 95.0f*dt;
+        rock->yaw += rock->spin*dt; rock->pitch += rock->spin*0.6f*dt;
+    }
+    introCamera(introSeconds/INTRO_SECONDS);
+    if (introSeconds+0.0001f >= INTRO_SECONDS) {
+        introSeconds = INTRO_SECONDS; resetCamera(); state = PLAYING;
+    }
+}
+
 static int fireBullet() {
     int i;
     Body *bullet, *ship = &bodies[0];
-    if (ammunition <= 0) return 0;
+    if (ammunition <= 0) { arcadeAudioEffect(ARCADE_EMPTY_SOUND); return 0; }
     for (i = 1; i < FIRST_ROCK; ++i) {
         bullet = &bodies[i];
         if (bullet->active) continue;
@@ -680,8 +759,6 @@ static int fireBullet() {
         arcadeAudioEffect(1);
         if (ammunition == 0) {
             emptyAmmoSeconds = 0.0f; ++ammoDepletions;
-            /* Solo la transicion a cero: mantener Espacio no repite el aviso. */
-            arcadeAudioEffect(ARCADE_EMPTY_SOUND);
         }
         return 1;
     }
@@ -729,7 +806,10 @@ static void updateGame(float dt) {
     ship->roll += (-steer*0.5f-ship->roll)*clamp(dt*8.0f,0.0f,1.0f);
     ship->yaw += (steer*0.22f-ship->yaw)*clamp(dt*8.0f,0.0f,1.0f);
     ship->pitch += (-forward*0.16f-ship->pitch)*clamp(dt*8.0f,0.0f,1.0f);
-    if (held[57] && fireWait <= 0.0f && fireBullet()) fireWait = 0.18f;
+    if (held[57] && fireWait <= 0.0f) {
+        if (fireBullet() || arcadeInteractive || aiShortSensors) fireWait = 0.18f;
+    }
+    hitFlash = clamp(hitFlash-dt,0.0f,1.0f);
     speed = 95.0f + clamp((float)score*0.015f,0.0f,65.0f);
     for (i = 1; i < FIRST_ROCK; ++i) {
         bullet = &bodies[i]; if (!bullet->active) continue;
@@ -785,8 +865,17 @@ static void updateGame(float dt) {
             rock->touchedShip = 1; /* Tampoco premiar contactos durante invulnerabilidad. */
             if (invulnerable <= 0.0f) {
                 rock->active = 0; rock->respawn = 1.0f; --lives; invulnerable = 1.4f;
-                arcadeAudioEffect(2);
-                if (lives == 0) finishGame();
+                hitFlash = 0.25f; arcadeAudioEffect(ARCADE_HIT_SOUND);
+                if (lives == 0) {
+                    if (arcadeInteractive) {
+                        state = DYING; deathSeconds = 0.0f; deathPosition = ship->position;
+                        deathWasBot = arcadeAiControl; ship->active = 0;
+#ifdef ARCADE_HAS_AUDIO
+                        if (arcadeAudioReady) sb_mix_stop_voice(0);
+#endif
+                        arcadeAudioEffect(ARCADE_DEATH_SOUND);
+                    } else finishGame(); /* El entrenador conserva terminal inmediato. */
+                }
             }
         }
         /* La esfera completa debe pasar por detras. Marcar evita premiarla otra
@@ -796,21 +885,51 @@ static void updateGame(float dt) {
             rock->passedShip = 1;
             if (rock->threatenedShip && !rock->touchedShip && lives > 0) ++dodges;
         }
-        if (rock->active && rock->position.z < -75.0f) {
+        if (rock->active && rock->position.z < (arcadeInteractive || aiShortSensors ? -220.0f : -75.0f)) {
             rock->active = 0; rock->respawn = 0.2f;
+        }
+    }
+    /* Una unica vida rara, precargada, sin alterar las reservas de obstaculos. */
+    if (arcadeInteractive && meshes[3].faceCount && state == PLAYING) {
+        if (lifePickup.active) {
+            lifePickup.previous = lifePickup.position;
+            lifePickup.position.z -= speed*dt; lifePickup.yaw += 1.2f*dt;
+            if (sweptHit(ship,&lifePickup,ship->radius+lifePickup.radius) >= 0.0f) {
+                if (lives < ARCADE_START_LIVES) ++lives;
+                lifePickup.active = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
+            } else if (lifePickup.position.z < -220.0f) lifePickup.active = 0;
+        } else {
+            lifeWait -= dt;
+            if (lifeWait <= 0.0f) {
+                lifeWait = 35.0f+rand()%26;
+                if (lives < ARCADE_START_LIVES) {
+                    lifePickup.position.x = (float)(rand()%181-90);
+                    lifePickup.position.y = 8.0f; lifePickup.position.z = 700.0f;
+                    lifePickup.previous = lifePickup.position;
+                    lifePickup.scale.x = lifePickup.scale.y = lifePickup.scale.z = 8.0f;
+                    lifePickup.yaw = lifePickup.pitch = lifePickup.roll = 0.0f;
+                    lifePickup.radius = 12.0f; lifePickup.active = 1;
+                }
+            }
         }
     }
 }
 
 /* Camara fija: Y arriba y mirada hacia +Z desde atras de la nave.
-   Todos los objetos permanecen delante del plano cercano; validar antes de int. */
+   projectBodies recorta las caras que atraviesan el plano cercano. */
 static int projectWorld(float x, float y, float z, PPPoint *point, float *depth) {
-    float dy = y-100.0f, dz = z+170.0f;
-    float up = dy*cameraCos+dz*cameraSin;
-    float sx, sy;
-    *depth = dz*cameraCos-dy*cameraSin;
+    float dx, dy = y-100.0f, dz = z+170.0f, side = x, forward = dz;
+    float up, sx, sy;
+    /* El vuelo normal conserva el calculo original, sin el coste de orbitacion. */
+    if (state == INTRO) {
+        dx = x-cameraX; dy = y-cameraY; dz = z-cameraZ;
+        side = dx*cameraYawCos-dz*cameraYawSin;
+        forward = dx*cameraYawSin+dz*cameraYawCos;
+    }
+    up = dy*cameraCos+forward*cameraSin;
+    *depth = forward*cameraCos-dy*cameraSin;
     if (*depth < 40.0f) return 0;
-    sx = 320.0f + x*330.0f / *depth;
+    sx = 320.0f + side*330.0f / *depth;
     sy = 190.0f - up*330.0f / *depth;
     if (!(sx >= -PP_COORD_LIMIT && sx <= PP_COORD_LIMIT &&
           sy >= -PP_COORD_LIMIT && sy <= PP_COORD_LIMIT)) return 0;
@@ -829,8 +948,7 @@ static void floorLine(float x1, float z1, float x2, float z2, int color) {
 static void drawFloor() {
     int i, lane;
     float z;
-    setcolor(MAGENTA); line(0,58,639,58);
-    setcolor(DARKGRAY); line(0,60,639,60);
+    /* Solo rejilla en perspectiva: sin bandas horizontales fijas de horizonte. */
     for (i = 0; i < GRID_COUNT; ++i) {
         z = gridZ[i];
         floorLine(-160.0f,z,160.0f,z,z > 700.0f ? BLUE : CYAN);
@@ -848,6 +966,37 @@ static int compareDepth(const void *a, const void *b) {
     return left < right ? -1 : left != right;
 }
 
+static Body *sceneBody(int id) { return id == BODY_COUNT ? &lifePickup : &bodies[id]; }
+
+/* Recortar caras contra el plano cercano evita que desaparezcan de golpe
+   cuando solo uno de sus vertices pasa por detras de la camara. */
+static int clipNearFace(const MeshFace *source, SceneFace *face) {
+    Vec3 output[FACE_POINTS+2], a, b, intersection;
+    float da, db, t, depth;
+    int i, count = 0;
+    a = worldVertex[source->vertex[source->count-1]];
+    da = ((a.x-cameraX)*cameraYawSin+(a.z-cameraZ)*cameraYawCos)*cameraCos-(a.y-cameraY)*cameraSin;
+    for (i = 0; i < source->count; ++i) {
+        b = worldVertex[source->vertex[i]];
+        db = ((b.x-cameraX)*cameraYawSin+(b.z-cameraZ)*cameraYawCos)*cameraCos-(b.y-cameraY)*cameraSin;
+        if ((da >= 40.5f) != (db >= 40.5f)) {
+            t = (40.5f-da)/(db-da);
+            intersection.x = a.x+(b.x-a.x)*t; intersection.y = a.y+(b.y-a.y)*t;
+            intersection.z = a.z+(b.z-a.z)*t;
+            output[count++] = intersection;
+        }
+        if (db >= 40.5f) output[count++] = b;
+        a = b; da = db;
+    }
+    face->count = count; face->depth = 0.0f;
+    if (count < 3) return 0;
+    for (i = 0; i < count; ++i) {
+        if (!projectWorld(output[i].x,output[i].y,output[i].z,&face->point[i],&depth)) return 0;
+        face->depth += depth/count;
+    }
+    return 1;
+}
+
 static void projectBodies() {
     int i, j, k, index, ok;
     float sy, cy, sp, cp, sr, cr, x, y, z, t;
@@ -855,8 +1004,8 @@ static void projectBodies() {
     Mesh *mesh;
     SceneFace *face;
     visibleCount = 0;
-    for (i = 0; i < BODY_COUNT; ++i) {
-        body = &bodies[i]; mesh = &meshes[body->mesh];
+    for (i = 0; i < BODY_COUNT+(meshes[3].faceCount ? 1 : 0); ++i) {
+        body = sceneBody(i); mesh = &meshes[body->mesh];
         ok = body->active && !(i == 0 && state == PLAYING &&
                               invulnerable > 0.0f && ((int)(invulnerable*12.0f) & 1));
         if (ok) {
@@ -870,6 +1019,8 @@ static void projectBodies() {
                 t = y*cp-z*sp; z = y*sp+z*cp; y = t;
                 t = x*cy+z*sy; z = -x*sy+z*cy; x = t;
                 t = x*cr-y*sr; y = x*sr+y*cr; x = t;
+                worldVertex[j].x = x+body->position.x; worldVertex[j].y = y+body->position.y;
+                worldVertex[j].z = z+body->position.z;
                 projectedOk[j] = projectWorld(x+body->position.x,y+body->position.y,
                     z+body->position.z,&projected[j],&vertexDepth[j]);
             }
@@ -881,10 +1032,11 @@ static void projectBodies() {
                 index = mesh->face[j].color;
                 index = index == YELLOW || index == LIGHTGRAY;
                 face->color = body->rockKind == ROCK_RED ? (index ? LIGHTRED : RED) :
-                    (body->rockKind == ROCK_GREEN ? (index ? LIGHTGREEN : GREEN) :
+                    (body->rockKind == ROCK_GREEN ? (index ? YELLOW : BROWN) :
                     (index ? LIGHTGRAY : DARKGRAY));
             }
             if (!ok) continue;
+            face->count = mesh->face[j].count;
             face->depth = 0.0f;
             for (k = 0; k < face->count; ++k) {
                 index = mesh->face[j].vertex[k];
@@ -893,7 +1045,7 @@ static void projectBodies() {
                 face->depth += vertexDepth[index]/face->count;
             }
             /* Desde -Z, el recorrido OBJ exterior ya resulta horario en pantalla. */
-            if (k == face->count && pp_is_front(face->point,face->count)) {
+            if ((k == face->count || clipNearFace(&mesh->face[j],face)) && pp_is_front(face->point,face->count)) {
                 face->shown = 1; faceOrder[visibleCount++] = body->firstFace+j;
             }
         }
@@ -902,7 +1054,7 @@ static void projectBodies() {
 }
 
 static void drawBodies() {
-    int i, j, xy[(FACE_POINTS+1)*2];
+    int i, j, xy[(FACE_POINTS+3)*2];
     SceneFace *face;
     projectBodies();
     for (i = 0; i < visibleCount; ++i) {
@@ -912,7 +1064,7 @@ static void drawBodies() {
         }
         xy[j*2] = xy[0]; xy[j*2+1] = xy[1];
         setfillstyle(SOLID_FILL,face->color); fillpoly(face->count,xy);
-        setcolor(bodies[face->body].mesh == 1 ? WHITE : BLACK);
+        setcolor(sceneBody(face->body)->mesh == 1 ? WHITE : BLACK);
         drawpoly(face->count+1,xy);
     }
 }
@@ -975,6 +1127,14 @@ static int appendScore(const char *path, const char *name, long points, unsigned
     return ok;
 }
 
+static int recordCurrentScore() {
+    if (!appendScore(scorePath,initials,score,(unsigned long)playSeconds)) {
+        strcpy(scoreMessage,"ERROR AL GUARDAR. ENTER: REINTENTAR"); return 0;
+    }
+    arcadeAudioEffect(ARCADE_CONFIRM_SOUND); rankScore(initials,score);
+    strcpy(scoreMessage,"PUNTAJE GUARDADO"); state = SAVED; return 1;
+}
+
 static char scanLetter(int scan) {
     static const char top[] = "QWERTYUIOP", middle[] = "ASDFGHJKL", bottom[] = "ZXCVBNM";
     if (scan >= 16 && scan <= 25) return top[scan-16];
@@ -989,7 +1149,7 @@ static void returnFromSettings() {
 
 static void activateArcadeButton() {
     /* Alternar control ya emite su confirmacion si existe un modelo valido. */
-    if (state == CONFIGURATION && menuChoice == 1) {
+    if (state == AI_SETTINGS && menuChoice == 0) {
         toggleArcadeControl(); return;
     }
     arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
@@ -997,7 +1157,7 @@ static void activateArcadeButton() {
         settingsReturn = state; settingsReturnChoice = menuChoice;
         state = CONFIGURATION; menuChoice = 0;
     } else if (state == MENU) {
-        if (menuChoice == 0) startGame();
+        if (menuChoice == 0) { state = SELECT_PILOT; menuChoice = 0; }
         else if (menuChoice == 2) { state = HIGH_SCORES; menuChoice = 0; }
         else if (menuChoice == 3) state = EXIT_GAME;
     } else if (state == PAUSED) {
@@ -1007,7 +1167,16 @@ static void activateArcadeButton() {
 #ifdef ARCADE_HAS_AUDIO
         if (menuChoice == 0) toggleArcadeAudio();
 #endif
+        if (menuChoice == 1) { state = AI_SETTINGS; menuChoice = 0; }
         if (menuChoice == 2) returnFromSettings();
+    } else if (state == AI_SETTINGS) {
+        if (menuChoice == 1) reloadArcadeAI();
+        if (menuChoice == 2) { state = CONFIGURATION; menuChoice = 1; }
+    } else if (state == SELECT_PILOT) {
+        if (menuChoice == 0) { arcadeAiControl = 0; beginArcadeGame(); }
+        else if (menuChoice == 1) {
+            if (arcadeAiReady || reloadArcadeAI()) { arcadeAiControl = 1; beginArcadeGame(); }
+        } else { state = MENU; menuChoice = 0; }
     } else if (state == HIGH_SCORES) { state = MENU; menuChoice = 2; }
 }
 
@@ -1031,29 +1200,24 @@ static void handleUI() {
             if (state == MENU) state = EXIT_GAME;
             else if (state == PAUSED) state = PLAYING;
             else if (state == CONFIGURATION) returnFromSettings();
+            else if (state == AI_SETTINGS) { state = CONFIGURATION; menuChoice = 1; }
+            else if (state == SELECT_PILOT) { state = MENU; menuChoice = 0; }
             else { state = MENU; menuChoice = 2; }
         } else if (pressed[28]) activateArcadeButton();
-        if (state == PAUSED) {
-            if (pressed[15]) toggleArcadeControl();
-        }
-        if ((state == PAUSED || state == CONFIGURATION) && pressed[19]) reloadArcadeAI();
+    } else if (state == INTRO) {
+        if (pressed[1]) enterMenu(); /* Cancelar la entrada no registra una partida. */
     } else if (state == PLAYING) {
         if (pressed[1] || pressed[25]) {
             state = PAUSED; menuChoice = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
         }
-        if (pressed[15]) toggleArcadeControl();
-        if (pressed[19]) reloadArcadeAI();
     } else if (state == ENTER_NAME) {
         for (i = 0; i < eventCount; ++i) {
             letter = scanLetter(events[i]);
-            if (letter && initialsLength < 3) {
+            if (letter && !botScoreAttempted && initialsLength < 3) {
                 initials[initialsLength++] = letter; initials[initialsLength] = 0;
-            } else if (events[i] == 14 && initialsLength > 0) initials[--initialsLength] = 0;
+            } else if (events[i] == 14 && !botScoreAttempted && initialsLength > 0) initials[--initialsLength] = 0;
             else if (events[i] == 28 && initialsLength == 3) {
-                if (appendScore(scorePath,initials,score,(unsigned long)playSeconds)) {
-                    arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
-                    rankScore(initials,score); strcpy(scoreMessage,"PUNTAJE GUARDADO"); state = SAVED;
-                } else strcpy(scoreMessage,"ERROR AL GUARDAR. ENTER: REINTENTAR");
+                recordCurrentScore();
                 break;
             }
         }
@@ -1074,41 +1238,68 @@ static void panel(int left, int top, int right, int bottom) {
     setcolor(BLUE); rectangle(left-2,top-2,right+2,bottom+2);
 }
 
+/* Sprites vectoriales pequenos: sin imagenes externas ni asignaciones por frame. */
+static void drawHeartSprite(int x, int y, int filled) {
+    static const int shape[16] = {9,3,4,0,0,3,0,8,9,16,18,8,18,3,14,0};
+    int points[16], i;
+    for (i=0;i<8;++i) { points[i*2]=x+shape[i*2]; points[i*2+1]=y+shape[i*2+1]; }
+    setfillstyle(SOLID_FILL,filled ? RED : BLACK); fillpoly(8,points);
+    setcolor(filled ? LIGHTRED : DARKGRAY); drawpoly(8,points);
+    line(x+shape[14],y+shape[15],x+shape[0],y+shape[1]);
+}
+
+static void drawBulletSprite(int x, int y, int filled) {
+    int points[10] = {x+4,y,x,y+5,x,y+17,x+8,y+17,x+8,y+5};
+    setfillstyle(SOLID_FILL,filled ? YELLOW : BLACK); fillpoly(5,points);
+    setcolor(filled ? WHITE : DARKGRAY); drawpoly(5,points);
+    line(x+8,y+5,x+4,y); line(x,y+13,x+8,y+13);
+}
+
+static void drawNeuralSprite() {
+    int i,j;
+    setcolor(CYAN);
+    for (i=0;i<3;++i) for(j=0;j<2;++j) line(594,330+i*7,613,334+j*9);
+    for(j=0;j<2;++j) line(613,334+j*9,633,338);
+    setcolor(LIGHTCYAN); setfillstyle(SOLID_FILL,BLUE);
+    for(i=0;i<3;++i) fillellipse(594,330+i*7,2,2);
+    for(j=0;j<2;++j) fillellipse(613,334+j*9,2,2);
+    fillellipse(633,338,3,3);
+}
+
 static void drawHUD() {
-    char text[90];
-    setfillstyle(SOLID_FILL,BLACK); bar(0,0,639,55); bar(0,326,639,349);
-    setcolor(CYAN); line(0,55,639,55); line(0,326,639,326);
-    sprintf(text,"PUNTOS %07ld",score); setcolor(scoreFlash > 0 ? YELLOW : WHITE);
-    outtextxy(12,11,text);
-    sprintf(text,"VIDA %d/%d",lives,ARCADE_START_LIVES); setcolor(lives == 1 ? LIGHTRED : LIGHTGREEN);
-    outtextxy(264,11,text);
-    sprintf(text,"RECORD %07ld",leaders[0].points > score ? leaders[0].points : score);
-    setcolor(LIGHTCYAN); outtextxy(456,11,text);
-    sprintf(text,"BALAS %d/%d",ammunition,AMMO_CAPACITY);
-    setcolor(ammunition ? YELLOW : LIGHTRED); outtextxy(12,25,text);
-    if (ammunition == 0) {
-        sprintf(text,"RECARGA %ds",(int)ceil(AMMO_RESTORE_SECONDS-emptyAmmoSeconds));
-        outtextxy(128,25,text);
+    char text[32];
+    int i;
+    setfillstyle(SOLID_FILL,BLACK); bar(0,0,639,29); bar(0,324,639,349);
+    for(i=0;i<ARCADE_START_LIVES;++i) drawHeartSprite(10+i*24,6,i<lives);
+    sprintf(text,"%07ld",score); settextstyle(DEFAULT_FONT,HORIZ_DIR,2);
+    setcolor(scoreFlash>0.0f ? YELLOW : WHITE); outtextxy(628-textwidth(text),7,text);
+    settextstyle(DEFAULT_FONT,HORIZ_DIR,1);
+    for(i=0;i<AMMO_CAPACITY;++i) drawBulletSprite(12+i*19,328,i<ammunition);
+    if (!ammunition) {
+        sprintf(text,"%ds",(int)ceil(AMMO_RESTORE_SECONDS-emptyAmmoSeconds));
+        setcolor(LIGHTGRAY); outtextxy(78,336,text);
     }
-    setcolor(LIGHTRED); outtextxy(264,25,"ROJA: puntos");
-    setcolor(LIGHTGREEN); outtextxy(376,25,"VERDE: balas");
-    setcolor(LIGHTGRAY); outtextxy(488,25,"GRIS: esquivar");
-    if (state == PLAYING || state == PAUSED) {
-        setcolor(LIGHTGRAY); outtextxy(8,41,arcadeAiNotice);
-        setfillstyle(SOLID_FILL,arcadeAiControl ? BLUE : DARKGRAY);
-        bar(CONTROL_LEFT,CONTROL_TOP,CONTROL_RIGHT,CONTROL_BOTTOM);
-        setcolor(LIGHTCYAN); rectangle(CONTROL_LEFT,CONTROL_TOP,CONTROL_RIGHT,CONTROL_BOTTOM);
-        setcolor(WHITE); outtextxy(CONTROL_LEFT+7,CONTROL_TOP+7,
-            arcadeAiControl ? "TAB: CONTROL IA" : "TAB: CONTROL MANUAL");
+    if(arcadeAiControl) drawNeuralSprite();
+    if(hitFlash>0.0f) { setcolor(LIGHTRED); rectangle(0,0,639,349); }
+}
+
+/* Explosion corta con 16 particulas; las rocas y el marcador ya estan congelados. */
+static void drawShipExplosion() {
+    static const int dx[8]={10,7,0,-7,-10,-7,0,7};
+    static const int dy[8]={0,7,10,7,0,-7,-10,-7};
+    PPPoint center;
+    float depth;
+    int i,radius,x,y;
+    if(deathSeconds>0.85f || !projectWorld(deathPosition.x,deathPosition.y,deathPosition.z,&center,&depth)) return;
+    radius=5+(int)(deathSeconds*65.0f);
+    setcolor(deathSeconds<0.3f ? YELLOW : RED);
+    circle(center.x,center.y,radius/2);
+    for(i=0;i<16;++i) {
+        x=center.x+dx[i%8]*radius/(i<8 ? 10 : 17);
+        y=center.y+dy[i%8]*radius/(i<8 ? 10 : 17);
+        setfillstyle(SOLID_FILL,i%3==0 ? WHITE : (deathSeconds<0.4f ? YELLOW : LIGHTRED));
+        fillellipse(x,y,deathSeconds<0.4f ? 3 : 1,deathSeconds<0.4f ? 3 : 1);
     }
-    setcolor(LIGHTGRAY);
-#ifdef ARCADE_HAS_AUDIO
-    outtextxy(8,337,"Flechas/Espacio TAB:control R:modelo P/ESC:pausa M:audio");
-    setcolor(arcadeAudioReady ? LIGHTGRAY : LIGHTRED);
-    outtextxy(560,337,!arcadeAudioReady ? "SIN AUDIO" : (arcadeAudioMuted ? "M:OFF" : "M:ON"));
-#else
-    outtextxy(8,337,"Flechas/Espacio:manual TAB:control R:modelo P/ESC:pausa");
-#endif
 }
 
 static void drawArcadeButton(int index, const char *label) {
@@ -1143,7 +1334,6 @@ static void drawPause() {
 }
 
 static void drawSettings() {
-    char text[64];
     panel(80,81,560,307);
     centered(94,"CONFIGURACION",YELLOW,2);
 #ifdef ARCADE_HAS_AUDIO
@@ -1152,11 +1342,36 @@ static void drawSettings() {
 #else
     drawArcadeButton(0,"AUDIO: NO DISPONIBLE");
 #endif
-    drawArcadeButton(1,arcadeAiControl ? "CONTROL: BOT" : "CONTROL: MANUAL");
+    drawArcadeButton(1,"IA");
     drawArcadeButton(2,"VOLVER");
-    sprintf(text,"%.55s",arcadeAiNotice); centered(246,text,LIGHTGRAY,1);
+    centered(246,"ROJO: PUNTOS  AMARILLO: MUNICION",LIGHTGRAY,1);
     centered(267,"AJUSTES SOLO PARA ESTA SESION",LIGHTGRAY,1);
     centered(289,"ESC: VOLVER",CYAN,1);
+}
+
+static void drawPilotSelection() {
+    centered(50,"NEON RAID",LIGHTCYAN,3); panel(80,88,560,308);
+    centered(100,"QUIEN PILOTARA LA NAVE?",YELLOW,1);
+    drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,"IA"); drawArcadeButton(2,"VOLVER");
+    if(!arcadeAiReady) centered(253,"IA REQUIERE UN MODELO ENTRENADO",LIGHTGRAY,1);
+    centered(282,"FLECHAS / ENTER O CLIC",CYAN,1);
+}
+
+static void drawAISettings() {
+    char text[80];
+    int rays = aiNeural ? AI_RAYS : 3;
+#ifndef NAVIA_LEGACY
+    if(nfReady) rays = AI_RAYS;
+#endif
+    panel(70,80,570,318); centered(94,"IA",YELLOW,2);
+    drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
+    drawArcadeButton(1,"CARGAR MODELO"); drawArcadeButton(2,"VOLVER");
+    sprintf(text,"%.58s",arcadeAiNotice); centered(243,text,LIGHTGRAY,1);
+    sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
+    centered(260,text,CYAN,1);
+    sprintf(text,"ESTADO: %s",arcadeAiReady ? "MODELO DISPONIBLE" : "SIN MODELO VALIDO");
+    centered(277,text,arcadeAiReady ? LIGHTGREEN : LIGHTRED,1);
+    centered(300,"ESC: VOLVER A CONFIGURACION",LIGHTGRAY,1);
 }
 
 static void drawHighScores() {
@@ -1181,7 +1396,7 @@ static void drawGameOver() {
     sprintf(text,"PUNTOS %07ld   ROCAS %ld",score,kills); centered(151,text,WHITE,1);
     for (i = 0; i < 3; ++i) name[i] = i < initialsLength ? initials[i] : '_';
     name[3] = 0; centered(180,name,YELLOW,3);
-    centered(218,"ESCRIBE 3 LETRAS / BORRAR: BACKSPACE",LIGHTGRAY,1);
+    centered(218,botScoreAttempted ? "PILOTO IA: REGISTRO AUTOMATICO BOT" : "ESCRIBE 3 LETRAS / BORRAR: BACKSPACE",LIGHTGRAY,1);
     centered(237,state == SAVED ? "ENTER: VOLVER AL MENU" : "ENTER: GUARDAR PUNTAJE",CYAN,1);
     if (scoreMessage[0]) centered(269,scoreMessage,state == SAVED ? LIGHTGREEN : LIGHTRED,1);
 }
@@ -1208,10 +1423,14 @@ static void renderFrame() {
     drawFloor(); drawBodies();
     if (state == MENU) drawMenu();
     else if (state == HIGH_SCORES) drawHighScores();
+    else if (state == SELECT_PILOT) drawPilotSelection();
+    else if (state == AI_SETTINGS && settingsReturn == MENU) drawAISettings();
     else if (state == CONFIGURATION && settingsReturn == MENU) drawSettings();
     else {
+        if(state == DYING) drawShipExplosion();
         drawHUD();
-        if (state == PAUSED) drawPause();
+        if (state == AI_SETTINGS) drawAISettings();
+        else if (state == PAUSED) drawPause();
         else if (state == CONFIGURATION) drawSettings();
         else if (state == ENTER_NAME || state == SAVED) drawGameOver();
     }
@@ -1243,6 +1462,7 @@ static void runLiveArcade() {
     unsigned long last = gameMillis();
     int h, w;
     aiNeural = readNetworkSelection(&h,&w);
+    if (!aiNeural) aiShortSensors = 0; /* La tabla conserva sus rayos originales. */
     memset(&livePacket,0,sizeof(livePacket));
     while (!quit && access(liveOnPath,0) == 0) {
         if (readLiveFrame()) last = gameMillis();
@@ -1282,6 +1502,8 @@ int main(int argc, char *argv[]) {
     shadeMesh(&meshes[1],1); loadingScreen(66,"CARGANDO ROCAS");
     if (!loadMesh(rockPath,&meshes[2])) goto loadFailure;
     shadeMesh(&meshes[2],2);
+    if (!loadMesh(lifePath,&meshes[3])) goto loadFailure;
+    shadeMesh(&meshes[3],3);
     if (!buildScene()) goto loadFailure;
     loadingScreen(100,"LISTO");
     if (argc >= 2 && !strcmp(argv[1],"--live")) {
@@ -1291,6 +1513,7 @@ int main(int argc, char *argv[]) {
     /* Precarga unica antes de instalar teclado y entrar al bucle de juego. */
     loadingScreen(100,"CARGANDO AUDIO"); initArcadeAudio();
 #endif
+    arcadeInteractive = 1;
     mkdir("A:\\logs"); /* Puede existir; la apertura del archivo informa errores reales. */
     if (!loadScores(scorePath)) strcpy(scoreMessage,"NO SE PUDO LEER EL HISTORIAL");
     reloadArcadeAI(); initArcadeMouse();
@@ -1304,10 +1527,13 @@ int main(int argc, char *argv[]) {
         readInput(); handleUI(); pollArcadeMouse();
         arcadeAudioTick();
         if (state == EXIT_GAME) break;
-        if (state == PLAYING) {
+        if (state == PLAYING || state == DYING || state == INTRO) {
             accumulator += elapsed;
-            while (accumulator >= 20UL && state == PLAYING) {
-                updateGame(0.02f); accumulator -= 20UL;
+            while (accumulator >= 20UL && (state == PLAYING || state == DYING || state == INTRO)) {
+                if(state == PLAYING) updateGame(0.02f);
+                else if(state == INTRO) updateIntro(0.02f);
+                else updateDeath(0.02f);
+                accumulator -= 20UL;
             }
         } else {
             accumulator = 0UL;

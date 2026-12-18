@@ -276,6 +276,20 @@ class ToolsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "dosbox.cycles"):
             builder.load_settings(self.root)
 
+    def test_fullscreen_uses_private_scalable_profile_without_extra_dos_commands(self):
+        # No modificar DOSBox global ni consumir otro argumento -c de su limite.
+        args=("dosbox",self.root/"demo.c",self.root/"ACTIVE.C",False)
+        windowed=builder.build_command(*args,False)
+        fullscreen=builder.build_command(*args,True)
+        self.assertNotIn('-conf',windowed)
+        self.assertIn('-fullscreen',fullscreen)
+        self.assertEqual('-conf' in fullscreen,os.name=='nt')
+        self.assertEqual(windowed.count('-c'),fullscreen.count('-c'))
+        profile=Path(__file__).resolve().parents[1]/'config/fullscreen.conf'
+        content=profile.read_text()
+        for setting in ('fullresolution=desktop','output=ddraw','aspect=true'):
+            self.assertIn(setting,content)
+
     def test_disabled_selector_reuses_saved_mode_and_captures_logs(self):
         (self.root / "config").mkdir()
         (self.root / "config/settings.ini").write_text("[display]\nselector_enabled=false\n")

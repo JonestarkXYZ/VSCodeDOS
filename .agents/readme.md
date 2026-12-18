@@ -54,7 +54,7 @@ flowchart TD
     W --> NN{"NAVIA con --native y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA7.Q"]
+    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA9.Q"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
@@ -89,10 +89,13 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   projects/Arcade_IA/audio/sounds.json: MENUMUS para menu/fin, GAMEMUS para
   partida/pausa. Ambas precargadas; M recupera la pista del estado actual.
   NAV/CONFIRM dan respuesta a seleccion/activacion y MOVE leve solo al
-  desplazarse, cada 250 ms y con prioridad menor al combate. EMPTY avisa una
-  vez al gastar la ultima bala. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
+  desplazarse, cada 250 ms y con prioridad menor al combate. EMPTY avisa cada
+  intento sin municion, con cadencia de 180 ms. HIT/DEATH distinguen impacto/muerte. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
   Esc/P abre pausa con Reanudar/Configuracion/Salir. Salir pide las iniciales.
-  Configuracion cambia audio y Manual/BOT, vuelve al origen y congela la partida.
+  Configuracion cambia audio y abre IA; Inicio pregunta PERSONA/IA.
+  INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
+  HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.
+  Muerte: explosion y espera de 2.5 s; BOT se registra automaticamente una vez.
   Entrenamiento y --live sin audio.
 - La marca VSBOX_MOUSE_WHEEL_KEYS 1 activa tools/windows/mouse_wheel.py solo
   al ejecutar en Windows. Traduce rueda a RePag/AvPag en la ventana hija enfocada;
@@ -103,12 +106,12 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - NAVIA con VSBOX_NATIVE_TRAINING y --native usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
   con --native: consola sin BGI ni DOSBox, escenarios numericos, replay y estado persistentes.
   El CPP abre BGI por defecto y conserva el selector; NAVIA usa codigo medium (-mm).
-  Empieza con cuatro tandas globales: vacio, verdes, rojos, indestructibles;
+  Empieza con cuatro tandas globales: vacio, amarillos, rojos, indestructibles;
   4096 decisiones por fase y episodios vacios de 2 s, configurables. Mantiene
   vacio/tipo en respawns, guarda progreso y luego usa mixto con semilla aleatoria
   persistida. Las validaciones siguen normales con sus semillas reservadas.
-  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA7.Q solo se selecciona tras
-  superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H y R recarga.
+  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA9.Q solo se selecciona tras
+  superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H; Configuracion > IA recarga y muestra el modelo.
   El uso actual se documenta en projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md.
 - NAVIA DOS predeterminado (tambien --legacy) con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.

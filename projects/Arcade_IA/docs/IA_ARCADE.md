@@ -9,7 +9,7 @@ formatos de red diferentes; no se reinterpretan sus pesos.
 
 ## Tandas iniciales en el entrenador visual
 
-Cada modelo recorre una vez 4096 decisiones por tanda: vacio, solo verdes,
+Cada modelo recorre una vez 4096 decisiones por tanda: vacio, solo amarillos,
 solo rojos y solo indestructibles; despues sigue con mezcla aleatoria.
 Las reapariciones respetan el tipo. En vacio las partidas duran 2 segundos:
 conserva posicion y municion reales, no aparecen obstaculos y agotar/disparar
@@ -25,25 +25,34 @@ al refrescar sus pesos; puede haber un desfase de un lote pendiente.
 Los lotes ya pendientes al incorporar esta regla conservan sus experiencias.
 La semilla mixta se genera al entrar y se conserva al guardar. Estos datos son
 locales en `projects/Arcade_IA/logs/ai`, sin cambiar el formato de su modelo. La normalizacion nueva se versiona aparte.
-Turbo C usa `-mm` solo para NAVIA: codigo far y datos near para superar 64 KiB
+Turbo C usa `-mm` para NAVIA y ARCADE: codigo far y datos near para superar 64 KiB
 de codigo sin quitar paneles. Las pruebas automaticas estan en `tests/`.
 
-## Rango neuronal vigente
+## Rango neuronal y sensores vigentes (18/12/2026)
 
-Los nuevos modelos visuales usan NAVNN04/version 6, archivos B*.Q y softsign:
-entradas, activaciones, salidas, pesos y sesgos dentro de [-1,+1]. La suma
-completa se normaliza una vez; no se normalizan sus terminos por separado.
-Q se codifica como h(Q/8) y el objetivo Double DQN restaura esa escala antes
-de combinar recompensa y bootstrap. Ver [RANGO_RED.md](RANGO_RED.md).
+Los nuevos modelos visuales usan NAVNN06/version 8 y C*.Q; softsign conserva
+entradas, activaciones, salidas, pesos y sesgos en [-1,+1]. Q se representa
+como h(Q/8), restaurando la escala antes de combinar recompensa y bootstrap.
+Los ocho rayos radiales ahora detectan hasta 180 unidades. El umbral binario
+cercano sigue en 140. Ver [RANGO_RED.md](RANGO_RED.md).
 
-NET.CFG guarda capas, ancho y version (6). Las selecciones antiguas de dos
-campos siguen leyendo S*.Q/version 4 para evaluacion y juego. Entrenar crea
-B*.Q; no reutiliza los pesos S. NAVCOOR4 identifica al nuevo aprendiz; actores
-nuevos no se conectan a coordinadores neuronales lineales antiguos.
-Las experiencias siguen conteniendo el estado, accion y recompensa originales.
-Las coordenadas, contadores y recompensa acumulada conservan sus unidades.
-El panel muestra Q, objetivo y recompensa por transicion en escala normalizada;
-R acumulada sigue siendo la metrica del episodio.
+NET.CFG guarda capas, ancho y version 8. Los lectores S*.Q/version 4 y
+B*.Q/version 6 conservan 360 unidades y su calculo original. Entrenar crea C;
+no reutiliza sus pesos o CUR. NAVCOOR5 y NAVEXP04 separan coordinador y
+experiencias de alcance corto. Los actores nuevos rechazan coordinadores
+neuronales anteriores. Las colas antiguas se conservan sin reinterpretarlas.
+
+El modo numerico explicito usa native9, NAVNN07/version 9 y NAVIA9.Q. Mantiene
+lectores 5/7, con su alcance original; sus snapshots/replay no se reanudan en 9.
+Los canales nativos de objetivo lejano conservan 650 unidades; solo los ocho
+raycasts cambian de alcance. No se inicio un entrenamiento ni se desplego
+un candidato como parte de este cambio de interfaz/sensores.
+
+ARCADE pregunta PERSONA/IA al iniciar. Configuracion > IA contiene control,
+Cargar modelo e informacion. Tab y R ya no cambian nada en la partida; solo
+el observador de entrenamiento dibuja rayos. El resto de ejemplos, atajos y
+mediciones de las revisiones siguientes son historicos: el uso actual del
+juego esta en [JUEGO_ARCADE.md](JUEGO_ARCADE.md).
 
 ## Revision historica de sensores y calidad de la politica
 

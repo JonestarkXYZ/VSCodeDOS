@@ -22,6 +22,31 @@ from projects.Arcade_IA.tools.ai import train as trainer
 
 
 class NativeTests(unittest.TestCase):
+    def test_short_sensor_profile_preserves_legacy_and_rejects_mixed_resume(self):
+        # La misma roca fuera del alcance nuevo permanece visible en el antiguo.
+        short=Batch(1,version=9); legacy=Batch(1,version=7)
+        for env in (short,legacy):
+            env.active[:]=False; env.active[0,0]=True
+            env.rock[0,0]=(0,5,250); env.radius[0,0]=10
+        self.assertEqual(short.inputs()[0,1],1)
+        self.assertLess(legacy.inputs()[0,1],1)
+        with self.assertRaisesRegex(ValueError,'sensor'):
+            short.restore(legacy.snapshot())
+        with self.assertRaises(ValueError): Batch(version=8)
+        with tempfile.TemporaryDirectory(prefix='vsbox-sensors-') as tmp:
+            folder=Path(tmp)
+            for version,magic in ((5,b'NAVNN03'),(7,b'NAVNN05'),(9,b'NAVNN07')):
+                learner=Learner(version=version); learner.export(folder/'CHECK.Q')
+                raw=(folder/'CHECK.Q').read_bytes()
+                self.assertEqual(raw[:7],magic)
+                self.assertEqual(decode_dos(raw)[0]['version'],version)
+                if version==7:
+                    learner.save(folder/'LAST.npz')
+                    before=(folder/'LAST.npz').read_bytes()
+                    with self.assertRaises(ValueError):
+                        trainer.train(argparse.Namespace(),configparser.ConfigParser()['DEFAULT'],folder)
+                    self.assertEqual((folder/'LAST.npz').read_bytes(),before)
+
     def test_bounded_layers_parameters_and_bellman_units(self):
         # Limites reales en todos los tamanos, tambien con senales extremas.
         rng=np.random.default_rng(819)
@@ -300,6 +325,11 @@ class NativeTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get('VSBOX_TEST_DOSBOX')=='1','Requiere Turbo C/DOSBox')
     def test_dos_physics_sensors_and_forward(self):
+        # Contrastar tambien lectores antiguos; cada version conserva su fisica.
+        for version in (5,7,9):
+            with self.subTest(version=version): self.check_dos_profile(version)
+
+    def check_dos_profile(self,version):
         spec=importlib.util.spec_from_file_location('native_builder',WORKSPACE/'tools/build.py')
         builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
         with tempfile.TemporaryDirectory(prefix='vsbox-native-test-') as tmp:
@@ -309,10 +339,10 @@ class NativeTests(unittest.TestCase):
                 shutil.copy2(ROOT/'src'/name,folder/name)
             for source,name in [('../../src/paint_polygons.c','PPOLY.C'),('../../src/paint_polygons.h','PPOLY.H'),
                                 ('../../tests/fixtures/FASTTEST.CPP','FASTTEST.CPP')]: shutil.copy2(ROOT/source,folder/name)
-            learner=Learner(seed=8)
+            learner=Learner(seed=8,version=version)
             learner.weights[-1][:]=learner.rng.uniform(-.4,.4,learner.weights[-1].shape)
-            learner.export(folder/'logs/ai/NAVIA7.Q')
-            (folder/'config/NAVIA.CFG').write_text('7\n')
+            learner.export(folder/f'logs/ai/NAVIA{version}.Q')
+            (folder/'config/NAVIA.CFG').write_text(f'{version}\n')
             config=folder/'DOS.CONF'; config.write_text('[sdl]\nfullscreen=false\n[dosbox]\nmachine=vgaonly\n[cpu]\ncycles=fixed 300000\n')
             command=[builder.find_dosbox(),'-conf',str(config)]
             if os.name=='nt': command+=['-noconsole']
@@ -324,7 +354,7 @@ class NativeTests(unittest.TestCase):
             report=folder/'logs/FASTTEST.LOG'
             self.assertTrue(report.exists(),(folder/'logs/BUILD.LOG').read_text())
             lines=report.read_text().splitlines(); self.assertEqual(lines[-1],'OK')
-            env=Batch(1)
+            env=Batch(1,version=version)
             for line in lines[:-1]:
                 fields=line.split(); case,step=map(int,fields[1:3])
                 if fields[0]=='P':

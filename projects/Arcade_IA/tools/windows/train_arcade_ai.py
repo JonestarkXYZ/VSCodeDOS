@@ -80,29 +80,29 @@ def checkpoint(path=None):
     # V1 se admite solo para inspeccionar respaldos; los ejecutables nuevos usan V2.
     formats = {b'NAVIA01\0': (1,576,10), b'NAVIA02\0': (2,504,10),
                b'NAVNN01\0': (3,504,10), b'NAVNN02\0': (4,27648,10),
-               b'NAVNN03\0': (5,32,10), b'NAVNN04\0': (6,27648,10), b'NAVNN05\0': (7,32,10)}
+               b'NAVNN03\0': (5,32,10), b'NAVNN04\0': (6,27648,10), b'NAVNN05\0': (7,32,10), b'NAVNN06\0': (8,27648,10), b'NAVNN07\0': (9,32,10)}
     if formats.get(magic) != (version,states,actions):
         raise ValueError('Version o dimensiones de checkpoint incorrectas')
     offset = HEADER.size
     count = states*actions
     shape = {}
     bound = 1000
-    if version in (3,4,5,6,7):
-        extra = 8 if version in (5,7) else 6
+    if version in (3,4,5,6,7,8,9):
+        extra = 8 if version in (5,7,9) else 6
         if len(data) < HEADER.size+extra:
             raise ValueError('Cabecera neuronal incompleta')
         hidden,width,count = struct.unpack_from('<3H',data,HEADER.size)
-        inputs = 32 if version in (5,7) else (16 if version in (4,6) else 12)
+        inputs = 32 if version in (5,7,9) else (16 if version in (4,6,8) else 12)
         expected = (inputs+1)*width+(hidden-1)*(width+1)*width+(width+1)*10
         if not (1 <= hidden <= 3 and 4 <= width <= 16 and count == expected):
             raise ValueError('Arquitectura neuronal invalida')
         shape = dict(hidden_layers=hidden,width=width,parameters=count)
-        if version in (5,7):
+        if version in (5,7,9):
             margin = struct.unpack_from('<H',data,HEADER.size+6)[0]
             if margin > 1000: raise ValueError('Margen de accion invalido')
             shape.update(inputs=32,action_margin=margin/1000)
         offset += extra
-        bound = 1 if version in (6,7) else 8
+        bound = 1 if version in (6,7,8,9) else 8
     if len(data) != offset+count*4:
         raise ValueError('Tamano de checkpoint incorrecto')
     checked = bytearray(data)
@@ -125,9 +125,9 @@ def checkpoint_candidates(folder):
         selection=list(map(int,(folder/'NET.CFG').read_text(encoding='ascii').split()))
         hidden,width=selection[:2]
         version=selection[2] if len(selection)==3 else 4
-        if version not in (4,6) or len(selection) not in (2,3): raise ValueError('Seleccion neuronal invalida')
+        if version not in (4,6,8) or len(selection) not in (2,3): raise ValueError('Seleccion neuronal invalida')
         if 1 <= hidden <= 3 and 4 <= width <= 16:
-            name = f'{"B" if version==6 else "S"}{hidden}{width:02d}'
+            name = f'{"C" if version==8 else "B" if version==6 else "S"}{hidden}{width:02d}'
             return [folder/f'{name}.Q',folder/f'{name}.BAK']
     except (OSError,ValueError):
         pass
@@ -196,7 +196,7 @@ def watch_snapshot():
         (snapshot/'models').mkdir()
         (snapshot/'logs/ai').mkdir(parents=True)
         shutil.copytree(WORKSPACE/'TURBOC3/BGI',snapshot/'TURBOC3/BGI')
-        for model in ('nave','bala','roca'):
+        for model in ('nave','bala','roca','vida'):
             shutil.copy2(ROOT/f'models/{model}.obj',snapshot/f'models/{model}.obj')
         destination = snapshot/'logs/ai'/checkpoint_candidates(FOLDER)[0].name
         for source in checkpoint_candidates(FOLDER):
@@ -208,7 +208,7 @@ def watch_snapshot():
                 continue
         else:
             raise RuntimeError('Todavia no hay checkpoint valido para observar.')
-        if info['version'] in (3,4,6):
+        if info['version'] in (3,4,6,8):
             (snapshot/'logs/ai/NET.CFG').write_text(f"{info['hidden_layers']} {info['width']} {info['version']}\n",encoding='ascii')
         print(f"Copia de {info['episodes']} episodios; Ctrl+V abre ARCADE, ESC cierra.",flush=True)
         command = [builder.find_dosbox(),'-noconsole','-machine','vgaonly']

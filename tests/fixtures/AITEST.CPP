@@ -95,12 +95,22 @@ static void checkBoundedNetwork() {
     if (file) { CHECK(writeNetwork(file)); fclose(file); }
     CHECK(readNetwork("A:\\logs\\ai\\LEGACY.Q") && !nnBounded);
     policyValues(0,values); CHECK(values[0] == 3.0f);
-    newNetworkLearning(1,4); CHECK(nnBounded && learning.version == 6UL);
+    /* Version 6 conserva 360; una red nueva no ve la misma roca a 250. */
+    for(i=0;i<nnParameters;++i) nnWeights[i]=0.0f;
+    nnBounded=1; aiShortSensors=0; strcpy(learning.magic,"NAVNN04"); learning.version=6UL;
+    file=fopen("A:\\logs\\ai\\LONG.Q","wb"); CHECK(file!=NULL);
+    if(file) { CHECK(writeNetwork(file)); fclose(file); }
+    CHECK(!readNetwork("A:\\logs\\ai\\LONG.Q",8UL));
+    CHECK(readNetwork("A:\\logs\\ai\\LONG.Q") && !aiShortSensors);
+    quietAI(); placeRock(0.0f,250.0f,10.0f); CHECK(castRay(1)<360.0f);
+    newNetworkLearning(1,4); CHECK(nnBounded && learning.version == 8UL);
+    CHECK(aiShortSensors && castRay(1)==180.0f && rayKind[1]==-1);
     fprintf(report,"rango=[-1,+1] capas/pesos/sesgos; gradiente; formato antiguo OK\n");
 }
 
+/* Dos pasadas conservan todas las comprobaciones sin agotar el compilador DOS. */
 int main() {
-    int i, j, action, observed;
+    int i, j, action, observed = 0;
     unsigned long savedRng, requested;
     float value, prediction, targetValue, lossPlus, lossMinus, numerical, originalWeight;
     float outputs[AI_ACTIONS];
@@ -113,6 +123,7 @@ int main() {
     report = fopen("A:\\logs\\AITEST.LOG","w");
     if (!report) return 1;
     mkdir("A:\\logs\\ai");
+#ifndef TEST_NEURAL_ONLY
     /* El formulario valida antes de escribir: cancelar no altera la cantidad. */
     requested = 42UL; strcpy(aiCountText,"");
     CHECK(setupAIKey(13,&requested) == 0 && requested == 42UL);
@@ -300,6 +311,10 @@ int main() {
     for (i = 0; i < AI_STATES; ++i) for (j = 0; j < AI_ACTIONS; ++j)
         if (qValues[i][j] != 0.0f) ++observed;
     CHECK(observed > 0);
+#else
+    newLearning(); CHECK(initializeWorld()); aiVisual = aiStop = aiPaused = 0;
+#endif
+#ifndef TEST_TABLE_ONLY
     /* Red real: todas las conexiones activas permiten contrastar el gradiente
        de una oculta contra diferencias finitas de la perdida cuadratica local. */
     newNetworkLearning(1,4); CHECK(nnParameters == 118);
@@ -416,6 +431,7 @@ int main() {
     handleAIKey('V'); CHECK(aiDashboard == 1);
     aiVisual = 0;
     checkBoundedNetwork(); checkCurriculum();
+#endif
     fprintf(report,"estados=%d acciones=%d bytes_q=%u valores_modificados=%d\n",
             AI_STATES,AI_ACTIONS,(unsigned int)sizeof(qValues),observed);
     fprintf(report,"failures=%d\n",failures); fclose(report);

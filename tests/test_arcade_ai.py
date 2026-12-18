@@ -126,21 +126,26 @@ class ArcadeAITests(unittest.TestCase):
             command = [builder.find_dosbox(),'-machine','vgaonly']
             if os.name == 'nt':
                 command.append('-noconsole')
-            for value in (
-                'config -set "cpu cycles=100000"',f'mount a "{root}"', f'mount c "{root}"',
-                f'mount t "{WORKSPACE / "TURBOC3"}"','t:','cd BIN',
-                # El arnes anade muchas comprobaciones al EXE; codigo far permite
-                # enlazar bibliotecas fuera de sus 64 KiB, con datos near iguales.
-                'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
+            steps = (
+                'config -set "cpu cycles=100000"','t:','cd BIN',
+                # Codigo far para el arnes y datos near iguales al entrenador real.
+                'TCC.EXE -mm -DTEST_TABLE_ONLY -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
+                'cd ..','C:\\AITEST.EXE','copy A:\\logs\\AITEST.LOG A:\\logs\\AITABLE.LOG',
+                'cd BIN',
+                'TCC.EXE -mm -DTEST_NEURAL_ONLY -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\AITEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\NEURAL.LOG',
                 'cd ..','C:\\AITEST.EXE','exit',
-            ):
+            )
+            (root/'AITEST.BAT').write_bytes(('\r\n'.join(steps)+'\r\n').encode('ascii'))
+            for value in (f'mount a "{root}"',f'mount c "{root}"',
+                          f'mount t "{WORKSPACE/"TURBOC3"}"','C:\\AITEST.BAT'):
                 command.extend(['-c',value])
             with (root/'logs/host.log').open('wb') as output:
                 subprocess.run(command,cwd=root/'logs',stdout=output,stderr=output,check=True,timeout=50)
             build = (root/'logs/BUILD.LOG').read_text(encoding='cp437')
             report = root/'logs/AITEST.LOG'
             self.assertTrue(report.is_file(),build)
-            result = report.read_text()
+            self.assertTrue((root/'logs/AITABLE.LOG').exists(),build)
+            result = (root/'logs/AITABLE.LOG').read_text()+report.read_text()
             self.assertNotIn('FAIL',result,result+'\n'+build)
             self.assertIn('failures=0',result)
             self.assertEqual((root/'logs/ai/NAVIA.Q').stat().st_size,20200)
@@ -148,11 +153,11 @@ class ArcadeAITests(unittest.TestCase):
             self.assertTrue(saved['checksum_ok'])
             self.assertEqual((saved['version'],saved['states']),(2,504))
             self.assertEqual(saved['episodes'],7)
-            neural = reader.checkpoint(root/'logs/ai/B104.Q')
-            self.assertEqual((neural['version'],neural['hidden_layers'],neural['width'],neural['parameters']),(6,1,4,118))
+            neural = reader.checkpoint(root/'logs/ai/C104.Q')
+            self.assertEqual((neural['version'],neural['hidden_layers'],neural['width'],neural['parameters']),(8,1,4,118))
             self.assertEqual(neural['episodes'],11)
             self.assertTrue(neural['checksum_ok'])
-            largest = reader.checkpoint(root/'logs/ai/B316.Q')
+            largest = reader.checkpoint(root/'logs/ai/C316.Q')
             self.assertEqual((largest['hidden_layers'],largest['width'],largest['parameters']),(3,16,986))
             self.assertTrue(largest['checksum_ok'])
             self.assertFalse((root/'logs/ARCADE.DAT').exists())

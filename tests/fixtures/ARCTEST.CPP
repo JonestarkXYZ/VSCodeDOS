@@ -42,13 +42,15 @@ static void clearAudioEffects() {
 int main() {
     int gd = VGA, gm = VGAMED, i, j, count, savedScene, samples, observation;
     int firstFaces[BODY_COUNT];
-    float seconds, floor, floorDepth;
-    PPPoint floorEnd;
+    float seconds, floor, floorDepth, nearDepth, side, ahead;
+    PPPoint floorEnd, normalShip, introShip;
     unsigned long before, after, policyBefore, quietRender, audioRender;
     unsigned audioBlocks;
     void interrupt (*original)(...);
     FILE *file;
     Body a, b;
+    MeshFace clipFace;
+    SceneFace clipped;
     report = fopen("A:\\logs\\ARCTEST.LOG","w");
     if (!report) return 1;
     CHECK(loadMesh(shipPath,&meshes[0])); CHECK(loadMesh(bulletPath,&meshes[1]));
@@ -130,7 +132,7 @@ int main() {
     invulnerable = 0.0f; updateGame(0.02f); CHECK(lives == 1);
     rockAt(FIRST_ROCK+2,0.0f,0.0f); invulnerable = 0.0f; updateGame(0.02f);
     CHECK(lives == 0 && state == ENTER_NAME && initialsLength == 0);
-    quietGame(); rockAt(FIRST_ROCK,0.0f,-74.0f); updateGame(0.02f);
+    quietGame(); rockAt(FIRST_ROCK,0.0f,-221.0f); updateGame(0.02f);
     CHECK(!bodies[FIRST_ROCK].active);
     for (i = 0; i < 15; ++i) updateGame(0.02f);
     CHECK(bodies[FIRST_ROCK].active && bodies[FIRST_ROCK].position.z > 700.0f);
@@ -146,10 +148,10 @@ int main() {
     updateGame(0.02f);
     CHECK(fabs(bodies[0].position.x) < 0.001f && shotsFired == before && lives == 3 && playSeconds > seconds);
     CHECK(tableChecksum(learning) == policyBefore && learning.decisions == 0UL);
-    CHECK(handleArcadeControlClick(400,42,1) && !arcadeAiControl);
-    CHECK(!handleArcadeControlClick(400,42,1) && !arcadeAiControl);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
     handleArcadeControlClick(400,42,0);
-    CHECK(handleArcadeControlClick(400,42,1) && arcadeAiControl);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
     handleArcadeControlClick(400,42,0);
     CHECK(toggleArcadeControl() && !arcadeAiControl);
     held[77] = 1; updateGame(0.02f); CHECK(bodies[0].position.x > 0.0f);
@@ -172,8 +174,10 @@ int main() {
     updateGame(2.0f);
     CHECK(playSeconds == seconds && gridZ[0] == floor && shotsFired == before);
     CHECK(ammunition == 0 && emptyAmmoSeconds == 4.0f);
-    inputEvent(80); inputEvent(28); CHECK(arcadeAiControl && state == CONFIGURATION);
+    inputEvent(80); inputEvent(28); CHECK(state == AI_SETTINGS);
+    inputEvent(28); CHECK(arcadeAiControl && state == AI_SETTINGS);
     inputEvent(28); CHECK(!arcadeAiControl);
+    inputEvent(1); CHECK(state == CONFIGURATION && menuChoice == 1);
     inputEvent(1); CHECK(state == PAUSED && menuChoice == 1);
     inputEvent(1); CHECK(state == PLAYING && emptyAmmoSeconds == 4.0f);
     /* Las cuatro opciones iniciales se recorren y las pantallas regresan al origen. */
@@ -187,7 +191,10 @@ int main() {
     CHECK(!handleArcadeControlClick(320,270,1) && state == MENU);
     /* Clic sostenido no vuelve a activar el boton en la pantalla siguiente. */
     handleArcadeControlClick(320,130,0);
-    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING);
+    CHECK(handleArcadeControlClick(320,130,1) && state == SELECT_PILOT);
+    CHECK(!handleArcadeControlClick(320,130,1) && state == SELECT_PILOT);
+    handleArcadeControlClick(320,130,0);
+    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING && !arcadeAiControl);
     inputEvent(1); CHECK(state == PAUSED);
     CHECK(!handleArcadeControlClick(320,130,1) && state == PAUSED);
     handleArcadeControlClick(320,130,0);
@@ -220,9 +227,10 @@ int main() {
     if (i != grOk) fprintf(report,"BGI error=%d: %s\n",i,grapherrormsg(i));
     CHECK(i == grOk);
     if (!failures) {
-        /* El extremo delantero ya queda bajo la pantalla antes de reciclar. */
+        /* El HUD cubre desde y=324: el extremo delantero queda fuera del vuelo
+           antes de reciclar, tambien con la inclinacion ajustada por el usuario. */
         CHECK(projectWorld(0.0f,-24.0f,GRID_NEAR_Z+GRID_STEP,&floorEnd,&floorDepth));
-        CHECK(floorEnd.y > getmaxy()+8);
+        CHECK(floorEnd.y > 324+8);
         quietGame(); rockAt(FIRST_ROCK,40.0f,140.0f); CHECK(fireBullet());
         renderFrame(); samples = 0;
         for (i = 65; i < 320; i += 3)
@@ -247,15 +255,16 @@ int main() {
         CHECK(kills == 1L && sb_mix_voices() >= 3);
         rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f);
         CHECK(lives == 2 && sb_mix_voices() == 4);
-        /* EMPTY suena al gastar la ultima bala, nunca en intentos sin municion. */
+        /* Cada intento vacio avisa; el ultimo disparo conserva su sonido SHOT. */
         quietGame(); clearAudioEffects(); ammunition = 1;
-        CHECK(fireBullet() && ammunition == 0 && hasAudioSample(ARCADE_EMPTY_SOUND));
+        CHECK(fireBullet() && ammunition == 0 && !hasAudioSample(ARCADE_EMPTY_SOUND));
         audioBlocks = sb_serial;
         for (i = 0; i < 10; ++i) CHECK(!fireBullet());
-        CHECK(sb_serial == audioBlocks && ammoDepletions == 1UL && shotsFired == 1UL);
+        CHECK(sb_serial == audioBlocks+10 && ammoDepletions == 1UL && shotsFired == 1UL);
         /* Con las tres voces ocupadas el aviso critico sustituye un efecto viejo. */
         clearAudioEffects(); arcadeAudioEffect(2); arcadeAudioEffect(2); arcadeAudioEffect(2);
-        ammunition = 1; CHECK(fireBullet() && hasAudioSample(ARCADE_EMPTY_SOUND));
+        ammunition = 1; CHECK(fireBullet());
+        CHECK(!fireBullet() && hasAudioSample(ARCADE_EMPTY_SOUND));
         /* M silencia eventos y loop; no altera la simulacion ni las iniciales. */
         inputEvent(50); CHECK(arcadeAudioMuted && sb_mix_voices() == 0);
         ammunition = 1;
@@ -285,7 +294,7 @@ int main() {
         clearAudioEffects(); enterMenu(); inputEvent(80);
         CHECK(menuChoice == 1 && hasAudioSample(ARCADE_NAV_SOUND));
         audioBlocks = sb_serial; readInput(); handleUI(); CHECK(sb_serial == audioBlocks);
-        inputEvent(72); inputEvent(28);
+        inputEvent(72); inputEvent(28); CHECK(state == SELECT_PILOT); inputEvent(28);
         CHECK(state == PLAYING && hasAudioSample(ARCADE_CONFIRM_SOUND));
         /* Configuracion usa audio real y vuelve a una partida congelada. */
         inputEvent(1); inputEvent(80); inputEvent(28);
@@ -296,7 +305,7 @@ int main() {
         inputEvent(1); CHECK(state == PLAYING);
         clearAudioEffects(); arcadeAiReady = 1; arcadeAiControl = 0;
         handleArcadeControlClick(400,42,0);
-        CHECK(handleArcadeControlClick(400,42,1) && hasAudioSample(ARCADE_CONFIRM_SOUND));
+        CHECK(!handleArcadeControlClick(400,42,1) && !arcadeAiControl);
         audioBlocks = sb_serial;
         CHECK(!handleArcadeControlClick(400,42,1) && sb_serial == audioBlocks);
         /* Movimiento real: no reiniciar el efecto en cada paso de 20 ms. */
@@ -318,6 +327,7 @@ int main() {
         enterMenu(); inputEvent(80); CHECK(sb_mix_voices() == 0);
         /* Rasterizar cada pantalla con las mismas paginas, botones y recursos. */
         enterMenu(); renderFrame();
+        inputEvent(28); renderFrame(); CHECK(state == SELECT_PILOT);
         inputEvent(28); renderFrame(); inputEvent(1); renderFrame();
         inputEvent(80); inputEvent(28); renderFrame();
         CHECK(state == CONFIGURATION);
@@ -325,8 +335,102 @@ int main() {
         enterMenu(); inputEvent(80); inputEvent(80); inputEvent(28); renderFrame();
         CHECK(state == HIGH_SCORES);
         inputEvent(1); inputEvent(80); inputEvent(28); CHECK(state == EXIT_GAME);
-        fprintf(report,"menus=4 pausa=3 configuracion=OK puntuaciones=OK agotamiento_una_vez=OK\n");
+        fprintf(report,"menus=4 pausa=3 configuracion=OK puntuaciones=OK aviso_cada_intento=OK\n");
         fprintf(report,"audio_interfaz=OK movimiento_250ms=OK prioridad_combate=OK mute=OK\n");
+        /* Recursos y reglas exclusivas de la partida, sin cambiar el paquete live. */
+        arcadeInteractive = 1; arcadeAiControl = 0;
+        CHECK(loadMesh(lifePath,&meshes[3])); shadeMesh(&meshes[3],3);
+        CHECK(meshes[3].vertexCount == 18 && meshes[3].faceCount == 24);
+        CHECK(buildScene() && sceneCount == 402 && sizeof(LivePacket) == 2114);
+        /* Inicio real: camara animada, controles y contadores bloqueados. */
+        CHECK(projectWorld(0.0f,5.0f,0.0f,&normalShip,&floorDepth));
+        state=SELECT_PILOT; menuChoice=0; activateArcadeButton();
+        CHECK(state==INTRO && introSeconds==0.0f && !arcadeAiControl);
+        CHECK(bodies[FIRST_ROCK].position.z==1100.0f && cameraZ < -250.0f);
+        CHECK(projectWorld(0.0f,5.0f,0.0f,&introShip,&floorDepth));
+        CHECK(introShip.x==320 && abs(introShip.y-190)<=1);
+        held[77]=held[57]=1; floor=gridZ[0];
+        updateGame(1.0f); updateIntro(0.02f); renderFrame();
+        CHECK(state==INTRO && bodies[0].position.x==0.0f && shotsFired==0UL);
+        CHECK(playSeconds==0.0f && ammunition==3 && lives==3 && score==0L);
+        CHECK(gridZ[0]!=floor && bodies[FIRST_ROCK].position.z<1100.0f);
+        /* El plano cercano gira y se desplaza con la misma base de proyeccion. */
+        clipFace.count=4;
+        for(i=0;i<4;++i) {
+            clipFace.vertex[i]=i; nearDepth=i<2 ? 20.0f : 80.0f;
+            side=(i==1 || i==2) ? 1.0f : -1.0f; ahead=nearDepth*cameraCos;
+            worldVertex[i].x=cameraX+side*cameraYawCos+ahead*cameraYawSin;
+            worldVertex[i].y=cameraY-nearDepth*cameraSin;
+            worldVertex[i].z=cameraZ-side*cameraYawSin+ahead*cameraYawCos;
+        }
+        CHECK(clipNearFace(&clipFace,&clipped) && clipped.count==4);
+        for(i=0;i<clipped.count;++i) CHECK(abs(clipped.point[i].y-190)<=1);
+        for(i=0;i<198;++i) updateIntro(0.02f);
+        CHECK(state==INTRO && introSeconds>3.97f && playSeconds==0.0f);
+        updateIntro(0.02f); renderFrame();
+        CHECK(state==PLAYING && introSeconds==INTRO_SECONDS && shotsFired==0UL);
+        CHECK(cameraX==0.0f && cameraY==100.0f && cameraZ==-170.0f);
+        CHECK(cameraYawSin==0.0f && cameraYawCos==1.0f);
+        CHECK(projectWorld(0.0f,5.0f,0.0f,&introShip,&floorDepth));
+        CHECK(introShip.x==normalShip.x && introShip.y==normalShip.y);
+        CHECK(bodies[FIRST_ROCK].position.z>719.0f && bodies[FIRST_ROCK].position.z<721.0f);
+        CHECK(getpixel(10,58)==BLACK && getpixel(628,60)==BLACK);
+        updateGame(0.02f); CHECK(bodies[0].position.x>0.0f && shotsFired==1UL);
+        /* IA tambien espera; cancelar restablece la camara y no guarda puntajes. */
+        state=SELECT_PILOT; menuChoice=1; arcadeAiReady=1; activateArcadeButton();
+        CHECK(state==INTRO && arcadeAiControl);
+        updateIntro(1.0f); CHECK(shotsFired==0UL && bodies[0].position.x==0.0f);
+        inputEvent(1); CHECK(state==MENU && cameraX==0.0f && cameraZ==-170.0f);
+        arcadeAiControl=0;
+        fprintf(report,"intro=4s controles_bloqueados=OK camara_final=EXACTA horizonte_fijo=NO\n");
+        /* Una cara que cruza el plano cercano se conserva con nuevos vertices. */
+        clipFace.count=4;
+        for(i=0;i<4;++i) {
+            clipFace.vertex[i]=i; worldVertex[i].x=(i==1 || i==2) ? 1.0f : -1.0f;
+            worldVertex[i].y=100.0f; worldVertex[i].z=i<2 ? -150.0f : -90.0f;
+        }
+        CHECK(clipNearFace(&clipFace,&clipped) && clipped.count==4);
+        quietGame(); lifeWait = 0.0f; updateGame(0.02f);
+        CHECK(!lifePickup.active && lifeWait >= 35.0f);
+        lives = 2; lifeWait = 0.0f; updateGame(0.02f);
+        CHECK(lifePickup.active && lifePickup.position.z > 690.0f);
+        lifePickup.position = lifePickup.previous = bodies[0].position;
+        updateGame(0.02f); CHECK(lives == 3 && !lifePickup.active);
+        quietGame(); rockAt(FIRST_ROCK,60.0f,-80.0f); updateGame(0.02f);
+        CHECK(bodies[FIRST_ROCK].active);
+        bodies[FIRST_ROCK].position.z = -221.0f; updateGame(0.02f);
+        CHECK(!bodies[FIRST_ROCK].active);
+        /* Las teclas antiguas no alternan piloto ni reinician la partida. */
+        score = 17L; inputEvent(15); inputEvent(19);
+        CHECK(!arcadeAiControl && score == 17L && state == PLAYING);
+        ammunition = 1; lives = 2; hitFlash = 0.0f; renderFrame();
+        CHECK(getpixel(19,14) == RED && getpixel(67,14) == BLACK);
+        CHECK(getpixel(16,337) == YELLOW && getpixel(35,337) == BLACK);
+        arcadeAiControl = 1; renderFrame(); CHECK(getpixel(633,338) == BLUE);
+        arcadeAiControl = 0;
+        /* Un impacto y una muerte son sonidos distintos; nada avanza al morir. */
+        if (arcadeAudioMuted) inputEvent(50);
+        quietGame(); clearAudioEffects(); rockAt(FIRST_ROCK,0.0f,0.0f);
+        updateGame(0.02f); CHECK(lives == 2 && hasAudioSample(ARCADE_HIT_SOUND));
+        lives = 1; invulnerable = 0.0f; clearAudioEffects();
+        rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f);
+        CHECK(state == DYING && !bodies[0].active && hasAudioSample(ARCADE_DEATH_SOUND));
+        CHECK(!sb_voices[0].sample); seconds = playSeconds; floor = gridZ[0];
+        updateDeath(0.2f); renderFrame();
+        for(i=0;i<114;++i) updateDeath(0.02f);
+        CHECK(state == DYING && playSeconds == seconds && gridZ[0] == floor);
+        updateDeath(0.04f); CHECK(state == ENTER_NAME && initialsLength == 0);
+        /* BOT se captura al morir y se escribe una sola vez, sin pedir iniciales. */
+        quietGame(); arcadeAiControl = 1; lives = 1;
+        rockAt(FIRST_ROCK,0.0f,0.0f); updateGame(0.02f);
+        CHECK(state == DYING && deathWasBot);
+        arcadeAiControl = 0; updateDeath(2.6f);
+        CHECK(state == SAVED && !strcmp(initials,"BOT") && botScoreAttempted);
+        updateDeath(3.0f); finishGame(); CHECK(state == SAVED);
+        file = fopen(scorePath,"r"); count = 0;
+        if(file) { while((i=fgetc(file)) != EOF) if(i=='\n') ++count; fclose(file); }
+        CHECK(count == 4);
+        fprintf(report,"vida_3d=24 caras HUD=OK muerte_2.5s=OK BOT_unico=OK live=2114\n");
         closeArcadeAudio(); CHECK(!arcadeAudioReady && !sb_ring.allocation);
         setactivepage(0); setvisualpage(0); closegraph();
     }

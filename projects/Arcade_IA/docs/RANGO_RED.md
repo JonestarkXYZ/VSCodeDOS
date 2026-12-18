@@ -51,13 +51,14 @@ Los parametros invalidos se rechazan antes de sustituir un modelo guardado.
   Esta prueba valida el calculo y la persistencia; no acredita que el candidato
   juegue mejor que el modelo desplegado. El candidato no se desplego.
 
-## Uso
+## Uso vigente: sensores cortos (18/12/2026)
 
 Abrir `projects/Arcade_IA/src/NAVIA.CPP` y Ctrl+Shift+B. Un nuevo entrenamiento
-visual usa B*.Q y su CUR propio; los S*.Q anteriores siguen disponibles para
+visual usa C*.Q/version 8 (NAVNN06) y su CUR propio; S*.Q/version 4
+y B*.Q/version 6 siguen disponibles para
 lectura/evaluacion. El panel de configuracion indica el rango [-1,+1].
-El modo Python usa por defecto logs/ai/native7. Seleccionar una carpeta antigua
-con LAST version 5 para entrenar informa incompatibilidad y conserva el archivo;
+El modo Python usa por defecto logs/ai/native9 (NAVNN07/version 9, NAVIA9.Q). Seleccionar una carpeta antigua
+con LAST version 5/7 para entrenar informa incompatibilidad y conserva el archivo;
 los lectores siguen pudiendo evaluarlo sin cambiar su calculo original.
 
 Las salidas siguen siendo diez valores Q normalizados, no probabilidades ni
@@ -65,3 +66,9 @@ cinco teclas independientes. Las metricas fisicas, indices y contadores mantiene
 sus unidades; por ejemplo una recompensa acumulada o una coordenada puede
 superar 1. La recompensa por transicion y el objetivo del panel neural se
 muestran en su escala comprimida; el acumulado R permanece como metrica real.
+
+Los raycasts nuevos miden 180 unidades. Los lectores anteriores conservan 360.
+El coordinador NAVCOOR5 y los lotes NAVEXP04 separan las experiencias nuevas;
+no se mezclan pesos, replay, snapshots ni curriculum de ambos perfiles.
+Las mediciones y versiones de las secciones anteriores son antecedentes del
+cambio de rango, no resultados del perfil corto.

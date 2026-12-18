@@ -353,7 +353,7 @@ class Unit:
                         walk(parsed, path + "/" + str(index), cursor); cursor = end
             walk(value, "", len(self.text) - len(self.text.lstrip()))
             self.summary["tipo_raiz"] = type(value).__name__
-        elif suffix == ".ini":
+        elif suffix in {".ini", ".conf"}:
             self.extractor = "ini_secciones_claves"
             section = ""
             for number, text in enumerate(self.lines, 1):
@@ -571,19 +571,20 @@ def behaviors(units, contracts):
                          "comprobaciones": [check], "cobertura": "parcial",
                          "limites": ["Descubierto por AST; no ejecutado al generar el mapa"]})
     # Asociaciones revisadas en las suites actuales; no se deducen del nombre de un contrato.
-    groups = {"arcade_partidas": ["tests/test_arcade.py"], "arcade_menus": ["tests/test_arcade.py"],
+    groups = {"arcade_intro": ["tests/test_arcade.py"], "arcade_partidas": ["tests/test_arcade.py"], "arcade_menus": ["tests/test_arcade.py"],
               "arcade_musica": ["tests/test_arcade.py"], "arcade_observador": ["tests/test_arcade_ai.py"],
               "audio_dma": ["tests/test_audio.py"], "navia_aprendizaje": ["tests/test_arcade_ai.py"],
               "navia_curriculum_visual": ["tests/test_arcade_ai.py"],
               "rango_neuronal": ["tests/test_navia_native.py"], "navia_nativo": ["tests/test_navia_native.py"],
               "fuente_activo": ["tests/test_tools.py"], "compilacion_dos": ["tests/test_tools.py"],
-              "modo_pantalla": ["tests/test_tools.py"], "toolchain_local": ["tests/test_tools.py"],
+              "modo_pantalla": ["tests/test_tools.py"], "perfil_video": ["tests/test_tools.py"], "toolchain_local": ["tests/test_tools.py"],
               "limpieza_git": ["tests/test_tools.py"], "publicacion": ["tests/test_tools.py"],
               "python_local": ["tests/test_tools.py"], "rueda_windows": ["tests/test_mouse_wheel.py"],
               "mapa_documental": ["tests/test_project_map.py", "tests/test_tools.py"]}
     prefixes = {"fuente_activo": ("test_prepare_", "test_normal_build_", "test_polygon_module_"),
                 "compilacion_dos": ("test_real_compile_",),
                 "modo_pantalla": ("test_selector_", "test_real_selector_", "test_config_migrates_", "test_normal_build_"),
+                "perfil_video": ("test_fullscreen_", "test_video_profile_"),
                 "toolchain_local": ("test_install_", "test_zip_install_"),
                 "limpieza_git": ("test_reset_",),
                 "publicacion": ("test_public_", "test_generated_extensions_", "test_environments_"),
