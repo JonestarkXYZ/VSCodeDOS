@@ -14,9 +14,10 @@ Las pruebas y sus fixtures se centralizan en `tests/` en la raiz de VSBOX:
 | `logs` | Puntajes, modelos aprendidos, replay, respaldos y evidencias locales |
 
 Desde la raiz de VSBOX, abre `projects/Arcade_IA/src/ARCADE.CPP` y pulsa
-Ctrl+Shift+B para jugar; abre `projects/Arcade_IA/src/NAVIA.CPP` para entrenar con interfaz visual. El modo numerico requiere `--native` en
-`tools/build.py`, o ejecutar directamente el entrenador Python.
-La tarea conserva el selector de pantalla del juego y el entrenamiento nativo.
+Ctrl+Shift+B para jugar; abre `projects/Arcade_IA/src/NAVIA.CPP` para entrenar
+L/v11 sin ventanas, con un aprendiz y 128 simulaciones numericas. `--native`
+es un alias explicito del flujo habitual; `--legacy` conserva el entrenador
+visual DOS. El juego conserva su selector de pantalla.
 
 ```powershell
 # Consultar o detener el entrenamiento nativo, sin cambiar sus pesos.
@@ -37,10 +38,11 @@ Se reutilizan desde VSBOX el Python local de `environments`, Turbo C/BGI,
 de compilacion siguen en `logs/build` del workspace. Los EXE historicos del
 juego conservan sus bytes y rutas antiguas; recompila los fuentes actuales.
 
-Consulta [docs/ENTRENAMIENTO_NAVIA.md](docs/ENTRENAMIENTO_NAVIA.md) para entrenar
+Consulta [docs/ENTRENAMIENTO_RAPIDO.md](docs/ENTRENAMIENTO_RAPIDO.md) para entrenar
 y [docs/REORGANIZACION.md](docs/REORGANIZACION.md) para el alcance del traslado.
 
-Los nuevos modelos usan rango neuronal [-1,+1]: C*.Q/version 8 en DOS y
-NAVIA9.Q/version 9 en Python/ARCADE, con raycasts de 180 unidades.
-La carpeta numerica nueva es logs/ai/native9.
+Los nuevos entrenamientos conservan L*.Q/version 11, 21 entradas, cinco teclas
+y rango neuronal [-1,+1]. La carpeta numerica habitual es logs/ai/native11.
+El entrenador anterior NAVIA9.Q/version 9 queda disponible con --native-v9
+y conserva logs/ai/native9; no se reinterpretan sus pesos como L/v11.
 Los formatos anteriores conservan sus sensores de 360 y sus pesos; detalles en docs/RANGO_RED.md.

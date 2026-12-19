@@ -1,10 +1,29 @@
 {
   "contratos": [
     {
+      "id": "navia_central",
+      "origen": "projects/Arcade_IA/tools/ai/train_sectors.py",
+      "entrada": "[native11] en navia.ini, simulacion L/v11 y --import-model opcional",
+      "regla": "Flujo habitual sin ventanas: SectorBatch comparte fisica numerica, cinco teclas simultaneas, sectores de 45 grados y pickup real. SectorLearner conserva 21 entradas, Q factorizado con valor interno, softsign y cabecera NAVNN09 de 46 bytes. Replay 65536 con etiquetas; SGD medio por lotes, tasa .02 y cuatro ajustes por cada 32 transiciones. Sin compresion de checkpoint; escenas, RNG, replay, objetivo y credito de ajustes reanudables. Paredes/esquiva/punteria/recuperacion: escenas cortas variables, +.25 por objetivo una vez, 25% de reinicios normales desde el inicio y progreso con 80% de aciertos reservados tras 20000 transiciones por fase. Final mixto con 20% de repaso. Evaluacion sin exploracion, histograma de mascaras, impactos, paredes e inversiones. La red L anterior se copia como INITIAL.Q y tambien debe superarse. Puntaje/dificultad siguen ARCADE, cien por roca; el premio espaciado +2 cada diez se conserva aparte. BEST completo y elegible requiere holdout antes de seleccionar L*.Q con NET.CFG y NAVIA.CFG=11; respalda y rechaza escritor DOS vivo. Al finalizar, final_report separa LAST/BEST, validacion/holdout y seleccion del juego; guarda RESULTADO.LOG/json con media, mediana y extremos observados por partida limitada, sin garantizar puntajes futuros. Metricas anteriores o ausentes se marcan sin inventar datos. No se ejecutaron pruebas ni entrenamiento de esta implementacion por peticion del usuario",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/native11/LAST.npz",
+        "projects/Arcade_IA/logs/ai/native11/BEST.npz",
+        "projects/Arcade_IA/logs/ai/native11/INITIAL.Q",
+        "projects/Arcade_IA/logs/ai/native11/STATUS.json",
+        "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl",
+        "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG",
+        "projects/Arcade_IA/logs/ai/native11/RESULTADO.json",
+        "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q",
+        "projects/Arcade_IA/logs/ai/NET.CFG",
+        "projects/Arcade_IA/config/NAVIA.CFG"
+      ],
+      "evidencia": "SectorBatch, Lessons, SectorLearner, ProgressDisplay, train_sectors.train, evaluate, final_report y deploy"
+    },
+    {
       "id": "navia_nativo",
       "origen": "projects/Arcade_IA/tools/ai/train.py",
       "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
-      "regla": "Modo explicito --native en build.py o CLI Python, sin DOSBox ni selector; el CPP conserva BGI por defecto. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
+      "regla": "Variante explicita --native-v9, sin DOSBox ni selector; --legacy conserva el CPP visual. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
       "salidas": [
         "projects/Arcade_IA/logs/ai/native9/LAST.npz",
         "projects/Arcade_IA/logs/ai/native9/BEST.npz",
@@ -19,7 +38,7 @@
     {
       "id": "navia_aprendizaje",
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
-      "entrada": "NAVIA DOS predeterminado: rayos, limites, teclas y recompensas del juego",
+      "entrada": "NAVIA DOS --legacy: rayos, limites, teclas y recompensas del juego",
       "regla": "Hasta 16 ventanas, aprendiz unico con transacciones y actores asincronos. Normal: K/version 10, 21 entradas continuas y cinco teclas independientes; contrato navia_teclas. Red 1..3 capas x 4..16 y parametros [-1,1], objetivo cada 1000 ajustes. train-v8 conserva expresamente C/version 8, 16 entradas/27648 estados/diez acciones, replay 128, lr .0005 y penalizacion inmediata al vaciar; versiones S/B/tabulares siguen aisladas. NET.CFG selecciona lectores; no convierte pesos ni experiencias. V alterna datos/red/valores, Ctrl+V abre observador 2x, MAX dibuja a 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
       "salidas": [
         "projects/Arcade_IA/logs/ai/NAVIA.Q",
@@ -46,7 +65,7 @@
       "id": "navia_curriculum_visual",
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
       "entrada": "Modelo Q y contador learning.decisions",
-      "regla": "BGI predeterminado; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
+      "regla": "BGI con --legacy; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
       "salidas": [
         "projects/Arcade_IA/logs/ai/{modelo}.CUR",
         "projects/Arcade_IA/logs/ai/{modelo}.CUT",

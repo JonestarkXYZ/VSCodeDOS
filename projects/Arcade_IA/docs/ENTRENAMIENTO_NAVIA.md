@@ -1,6 +1,14 @@
-# NAVIA numerico: uso actual
+# NAVIA numerico v9: referencia conservada
 
-Ctrl+Shift+B con `projects/Arcade_IA/src/NAVIA.CPP` abierto compila y abre
+El flujo actual L/v11 esta en
+[ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md) y su plan en
+projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md. NAVIA abre entrenamiento sin
+ventanas por defecto. Esta guia conserva el flujo numerico v9 anterior:
+anadir `--native-v9` a todos sus comandos Python y a tools/build.py. Para
+abrir la interfaz visual historica del CPP se usa `--legacy`.
+La implementacion nueva no se ha ejecutado por peticion del usuario.
+
+El modo `--legacy` con `projects/Arcade_IA/src/NAVIA.CPP` compila y abre
 la interfaz visual DOS: guardada/cero, muestras y arquitectura persistidas,
 paneles, neuronas y observador 3D con Ctrl+V. Ctrl+Shift+N en el aprendiz
 crea experiencias que cierran automaticamente y se contrastan en el resumen.

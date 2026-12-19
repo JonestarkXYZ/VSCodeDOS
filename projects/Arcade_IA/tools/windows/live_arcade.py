@@ -71,7 +71,8 @@ def run_navia_build(namespace, args, settings, dosbox):
         command = [dosbox,'-noconsole','-machine',settings['machine']]
         if fullscreen:
             command.extend(['-conf',str(workspace/'config/fullscreen.conf'),'-fullscreen'])
-        for value in (f'config -set "cpu cycles={max(settings["cycles"],100000)}"',
+        for value in ('config -set "cpu core=dynamic"',
+                      f'config -set "cpu cycles={max(settings["cycles"],1000000)}"',
                       f'mount a "{root}"', f'mount c "{root}"',f'mount t "{workspace / "TURBOC3"}"',
                       f'mount e "{private.parent}"','t:','E:\\NAVIA.EXE','exit'):
             command.extend(['-c',value])
@@ -413,7 +414,7 @@ class ExperienceManager:
                 shutil.copy2(self.executable,session.folder/'NAVIA.EXE')
                 config = session.folder/'ACTOR.CONF'
                 config.write_text('[sdl]\nfullscreen=false\nautolock=false\noutput=surface\n'
-                                  '[dosbox]\nmachine=vgaonly\n[cpu]\ncycles=fixed 100000\n',encoding='ascii')
+                                  '[dosbox]\nmachine=vgaonly\n[cpu]\ncore=dynamic\ncycles=fixed 1000000\n',encoding='ascii')
                 # BAT evita agotar el limite -c de DOSBox con las variables extra.
                 batch = session.folder/'ACTOR.BAT'
                 batch.write_bytes((f'set NAVIA_SLOT={session.slot}\r\nset NAVIA_TOKEN={session.token}\r\n'

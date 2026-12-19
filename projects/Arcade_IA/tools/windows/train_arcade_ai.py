@@ -239,7 +239,7 @@ def execute(args):
         shutil.copy2(FOLDER/'NAVIA.EXE',private/'NAVIA.EXE')
         config = private/'TRAIN.CONF'
         config.write_text('[sdl]\nfullscreen=false\nautolock=false\noutput=surface\n'
-                          f'[dosbox]\nmachine=vgaonly\n[cpu]\ncycles=fixed {args.cycles}\n',encoding='ascii')
+                          f'[dosbox]\nmachine=vgaonly\n[cpu]\ncore=dynamic\ncycles=fixed {args.cycles}\n',encoding='ascii')
         command = [builder.find_dosbox(),'-noconsole','-conf',str(config)]
         for value in (f'mount a "{ROOT}"', f'mount c "{ROOT}"',f'mount t "{WORKSPACE / "TURBOC3"}"',f'mount e "{private}"','t:',
                       f'E:\\NAVIA.EXE {mode} {count} > C:\\logs\\ai\\W{session.slot:02d}\\{console}','exit'):
@@ -283,7 +283,7 @@ def main():
     actions.add_argument('--random',type=int)
     actions.add_argument('--watch',action='store_true')
     parser.add_argument('--episodes',type=int,default=5000,help='Partidas adicionales; 0 continua hasta parada.')
-    parser.add_argument('--cycles',type=int,default=100000)
+    parser.add_argument('--cycles',type=int,default=1000000)
     parser.add_argument('--background',action='store_true')
     parser.add_argument('--worker',action='store_true',help=argparse.SUPPRESS)
     parser.add_argument('--job-token',help=argparse.SUPPRESS)

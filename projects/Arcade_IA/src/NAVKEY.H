@@ -18,6 +18,7 @@ struct KeyExperience {
 static void keyObserve(float *input) {
     int i, kind;
     Body *ship = &bodies[0];
+    if (aiSectorSensors) { prepareSectorGeometry(); sectorGeometryReady = 1; }
     for (i = 0; i < AI_RAYS; ++i) {
         rayDistance[i] = castRay(i); kind = rayKind[i];
         input[2*i] = clamp(1.0f-2.0f*rayDistance[i]/180.0f,-1.0f,1.0f);
@@ -26,6 +27,7 @@ static void keyObserve(float *input) {
             (kind == ROCK_RED ? 0.0f : (kind == AI_LIFE_KIND ? 1.0f : 0.5f)))) :
             (kind < 0 ? -1.0f : (kind == ROCK_GREEN ? -1.0f/3.0f : (kind == ROCK_RED ? 1.0f/3.0f : 1.0f)));
     }
+    sectorGeometryReady = 0; /* La siguiente observacion puede tener cuerpos distintos. */
     input[16] = clamp(-ship->position.x/SHIP_X_LIMIT,-1.0f,1.0f); /* Pared izquierda. */
     input[17] = -input[16];
     input[18] = clamp(2.0f*(ship->position.z-SHIP_Z_MIN)/(SHIP_Z_MAX-SHIP_Z_MIN)-1.0f,-1.0f,1.0f);

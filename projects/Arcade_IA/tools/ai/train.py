@@ -353,6 +353,12 @@ def train(args, settings, folder):
 
 
 def main(argv=None):
+    # L/v11 es el flujo habitual. El entrenador v9 queda accesible explicitamente.
+    arguments=list(sys.argv[1:] if argv is None else argv)
+    if '--native-v9' not in arguments:
+        from projects.Arcade_IA.tools.ai.train_sectors import main as sector_main
+        return sector_main(arguments)
+    arguments.remove('--native-v9')
     parser=argparse.ArgumentParser(description=__doc__)
     actions=parser.add_mutually_exclusive_group()
     for name in ('status','stop','deploy','background'): actions.add_argument('--'+name,action='store_true')
@@ -364,7 +370,7 @@ def main(argv=None):
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--no-deploy',action='store_true')
     parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)
-    args=parser.parse_args(argv)
+    args=parser.parse_args(arguments)
     folder=args.folder.resolve()
     if args.status:
         path=folder/'STATUS.json'; print(path.read_text() if path.exists() else 'Sin entrenamiento nativo guardado.'); return 0
@@ -399,8 +405,8 @@ def main(argv=None):
         print(json.dumps(evaluate(learner,count,first=500000,policy='random' if args.random else 'network'),indent=2)); return 0
     if args.background:
         folder.mkdir(parents=True,exist_ok=True)
-        command=[sys.executable,'-I','-B',str(Path(__file__).resolve()),'--log-redirected',
-                 *[v for v in (sys.argv[1:] if argv is None else argv) if v!='--background'],
+        command=[sys.executable,'-I','-B',str(Path(__file__).resolve()),'--native-v9','--log-redirected',
+                 *[v for v in arguments if v!='--background'],
                  '--folder',str(folder),'--config',str(args.config.resolve())]
         options={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}
         with (folder/'stdout.log').open('ab') as stdout,(folder/'stderr.log').open('ab') as stderr:

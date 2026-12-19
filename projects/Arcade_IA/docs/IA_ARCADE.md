@@ -1,5 +1,14 @@
 # IA limitada para NEON RAID
 
+## Entrenamiento rapido L/v11
+
+El modo habitual ya no abre BGI ni actores DOS. Usa el aprendiz central y los
+ejercicios de [ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md), segun
+projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md. Mantiene los sensores, controles
+y formato L/v11. `--legacy` conserva la interfaz DOS descrita en las secciones
+historicas siguientes. No se ejecutaron pruebas de esta implementacion por
+peticion del usuario; sus resultados de pilotaje quedan pendientes.
+
 ## Plan de sensores, paredes y vidas (2026-12-18)
 
 El usuario eligio asteroides mezclados desde la primera partida. Los ocho

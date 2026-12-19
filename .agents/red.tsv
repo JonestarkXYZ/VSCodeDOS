@@ -36,11 +36,13 @@ F	54	projects/3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, gi
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	88	projects/Arcade_IA/README.md	Estructura, recursos, comandos y dependencias compartidas del juego
 F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas y efectos de combate, municion agotada, seleccion y movimiento
-F	75	projects/Arcade_IA/config/navia.ini	Pasos, lotes, curriculum inicial, memoria, evaluacion y promocion de NAVIA
+F	75	projects/Arcade_IA/config/navia.ini	Parametros native11 de lotes, ejercicios y promocion; conserva training de v9
 F	76	projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md	Uso vigente, entradas continuas, curriculum y limites de validacion
+F	125	projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md	Arranque L/v11, importacion explicita, ejercicios y evaluacion sin exploracion
 F	64	projects/Arcade_IA/docs/IA_ARCADE.md	Diseno, recompensas, comandos y limites del aprendizaje de NAVIA
 F	58	projects/Arcade_IA/docs/JUEGO_ARCADE.md	Plan, controles, persistencia y validacion del arcade 3D
 F	77	projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md	Plan previo al entrenamiento nativo y su contrato DOS
+F	126	projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md	Plan previo del motor L/v11 sin ventanas y alcance sin ejecutar pruebas
 F	114	projects/Arcade_IA/docs/RANGO_RED.md	Contrato de softsign, Q transformado, versiones acotadas y verificacion real
 F	89	projects/Arcade_IA/docs/REORGANIZACION.md	Plan previo, alcance y contrato de rutas DOS del traslado
 F	90	projects/Arcade_IA/logs/.gitkeep	Conserva el directorio local de datos del juego
@@ -59,7 +61,10 @@ F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAV
 F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
 F	84	projects/Arcade_IA/tools/ai/network.py	Double DQN softsign y formatos NAVNN07/05/03 versionados por sensores
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	86	projects/Arcade_IA/tools/ai/train.py	Curriculum vacio/amarillos/rojos/blindados y validacion aislada en native9
+F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/v11, sectores, vidas, telemetria y encuentros controlados por habilidades
+F	128	projects/Arcade_IA/tools/ai/sector_network.py	Q factorizado L/v11, replay por habilidades y cabecera DOS NAVNN09
+F	86	projects/Arcade_IA/tools/ai/train.py	Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9
+F	129	projects/Arcade_IA/tools/ai/train_sectors.py	Aprendiz L/v11, panel de steps sin acumulacion e informe final de calidad y despliegue
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
@@ -331,6 +336,7 @@ E	64	d	68
 E	64	d	69
 E	64	d	70
 E	64	d	71
+E	64	d	126
 E	65	c	61
 E	65	c	69
 E	65	c	70
@@ -406,6 +412,7 @@ E	76	d	80
 E	76	d	81
 E	76	d	83
 E	76	d	87
+E	76	d	126
 E	77	d	76
 E	79	c	61
 E	79	c	69
@@ -430,8 +437,10 @@ E	81	t	86
 E	83	r	60
 E	86	c	83
 E	86	c	84
+E	86	c	129
 E	86	i	83
 E	86	i	84
+E	86	i	129
 E	86	r	75
 E	86	r	85
 E	87	c	86
@@ -511,3 +520,23 @@ E	123	c	72
 E	123	c	120
 E	123	i	65
 E	124	r	123
+E	125	d	23
+E	125	d	44
+E	125	d	65
+E	125	d	68
+E	125	d	75
+E	125	d	87
+E	125	d	126
+E	127	c	83
+E	127	i	83
+E	128	c	84
+E	128	i	84
+E	129	c	84
+E	129	c	86
+E	129	c	127
+E	129	c	128
+E	129	i	84
+E	129	i	86
+E	129	i	127
+E	129	i	128
+E	129	r	75

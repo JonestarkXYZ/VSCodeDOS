@@ -1,7 +1,7 @@
 #include "PPOLY.H"
 /* El lanzador Windows recupera bloqueos antiguos antes de abrir DOSBox. */
 #define VSBOX_TRAINING_LOCK 1
-/* El CPP abre la interfaz DOS; --native elige expresamente Python sin BGI. */
+/* El lanzador usa Python sin BGI; --legacy elige expresamente esta interfaz DOS. */
 #define VSBOX_NATIVE_TRAINING 1
 /* Codigo far y datos near: los paneles y el curriculum superan 64 KiB de codigo. */
 #define VSBOX_MEDIUM_MODEL 1
@@ -1141,7 +1141,7 @@ static EpisodeResult runEpisode(int training, int randomPolicy, unsigned int see
             if (aiKeyMode) updateKeyQ(input,action,reward,keyInput,terminal);
             else updateQ(observation,action,reward,next,terminal);
             ++learning.decisions;
-        } else {
+        } else if (aiCollectTrace) {
             /* Observar muestra valores reales, sin modificar la tabla. */
             aiTrace.valid = 1; aiTrace.next = next; aiTrace.terminal = terminal;
             aiTrace.reward = aiNeural && nnBounded ? nnNormalize(reward/NN_VALUE_SCALE) : reward;

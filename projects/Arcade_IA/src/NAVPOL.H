@@ -38,6 +38,10 @@ static void keyObserve(float *input);
 static int keyAction(float epsilon);
 static float rayDistance[AI_RAYS];
 static int rayKind[AI_RAYS]; /* I/C/D, laterales y espalda: mismo orden en ambas apps. */
+/* Cache valida solo mientras keyObserve consulta los ocho sectores del mismo estado. */
+struct SectorGeometry { float x, z, planar, length, entry; int active, kind; };
+static SectorGeometry sectorGeometry[ROCK_COUNT+1];
+static int sectorGeometryReady;
 static unsigned long aiRng = 123456789UL;
 static void policyValues(int observation, float *values);
 
@@ -62,31 +66,47 @@ static void rayDirection(int ray, float *dx, float *dz) {
    combina ambas hitboxes y ocho unidades de anticipacion. La distancia
    conservadora usa la superficie, tambien cuando el centro queda fuera
    del sector y solo parte de la esfera lo intersecta. */
-static float castSector(int ray) {
+static void prepareSectorGeometry() {
     Body *ship = &bodies[0], *object;
-    float nearest = 180.0f, dx, dz, x, y, z, radius, planar, length;
-    float along, side, perpendicular, projection, entry;
-    int i;
-    rayDirection(ray,&dx,&dz); rayKind[ray] = -1;
+    SectorGeometry *geometry;
+    float y, radius;
+    int i, index = 0;
     for (i = FIRST_ROCK; i <= BODY_COUNT; ++i) {
+        geometry = &sectorGeometry[index++]; geometry->active = 0;
         object = i == BODY_COUNT ? &lifePickup : &bodies[i];
         if (!object->active) continue;
-        x = object->position.x-ship->position.x;
+        geometry->x = object->position.x-ship->position.x;
         y = object->position.y-ship->position.y;
-        z = object->position.z-ship->position.z;
+        geometry->z = object->position.z-ship->position.z;
         radius = object->radius+ship->radius+8.0f;
         if (y*y > radius*radius) continue;
-        planar = (float)sqrt(clamp(radius*radius-y*y,0.0f,1000000.0f));
-        length = (float)sqrt(x*x+z*z); entry = length-planar;
-        if (entry >= nearest) continue;
-        along = x*dx+z*dz; side = (float)fabs(x*dz-z*dx);
-        if (length > planar && (along <= 0.0f || side > along*0.414214f)) {
+        geometry->planar = (float)sqrt(clamp(radius*radius-y*y,0.0f,1000000.0f));
+        geometry->length = (float)sqrt(geometry->x*geometry->x+geometry->z*geometry->z);
+        geometry->entry = geometry->length-geometry->planar;
+        geometry->kind = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind;
+        geometry->active = 1;
+    }
+}
+
+static float castSector(int ray) {
+    float nearest = 180.0f, dx, dz, along, side, perpendicular, projection;
+    SectorGeometry *geometry;
+    int i;
+    /* Llamadas sueltas conservan datos frescos; solo keyObserve reutiliza el cache. */
+    if (!sectorGeometryReady) prepareSectorGeometry();
+    rayDirection(ray,&dx,&dz); rayKind[ray] = -1;
+    for (i = 0; i <= ROCK_COUNT; ++i) {
+        geometry = &sectorGeometry[i];
+        if (!geometry->active || geometry->entry >= nearest) continue;
+        along = geometry->x*dx+geometry->z*dz;
+        side = (float)fabs(geometry->x*dz-geometry->z*dx);
+        if (geometry->length > geometry->planar && (along <= 0.0f || side > along*0.414214f)) {
             projection = along*0.923880f+side*0.382683f;
             perpendicular = side*0.923880f-along*0.382683f;
-            if (projection < 0.0f || perpendicular > planar+0.0001f) continue;
+            if (projection < 0.0f || perpendicular > geometry->planar+0.0001f) continue;
         }
-        nearest = entry > 0.0f ? entry : 0.0f;
-        rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind;
+        nearest = geometry->entry > 0.0f ? geometry->entry : 0.0f;
+        rayKind[ray] = geometry->kind;
     }
     return nearest;
 }

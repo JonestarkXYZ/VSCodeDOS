@@ -48,10 +48,15 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/tools/ai/__init__.py": "Paquete del entrenador numerico NAVIA sin interfaz",
     "projects/Arcade_IA/tools/ai/environment.py": "Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360",
     "projects/Arcade_IA/tools/ai/network.py": "Double DQN softsign y formatos NAVNN07/05/03 versionados por sensores",
-    "projects/Arcade_IA/tools/ai/train.py": "Curriculum vacio/amarillos/rojos/blindados y validacion aislada en native9",
+    "projects/Arcade_IA/tools/ai/train.py": "Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9",
+    "projects/Arcade_IA/tools/ai/train_sectors.py": "Aprendiz L/v11, panel de steps sin acumulacion e informe final de calidad y despliegue",
+    "projects/Arcade_IA/tools/ai/sector_environment.py": "Fisica L/v11, sectores, vidas, telemetria y encuentros controlados por habilidades",
+    "projects/Arcade_IA/tools/ai/sector_network.py": "Q factorizado L/v11, replay por habilidades y cabecera DOS NAVNN09",
+    "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Plan previo del motor L/v11 sin ventanas y alcance sin ejecutar pruebas",
+    "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md": "Arranque L/v11, importacion explicita, ejercicios y evaluacion sin exploracion",
     "projects/Arcade_IA/tools/ai/requirements.txt": "Dependencia NumPy fijada para el Python local",
     "projects/Arcade_IA/tools/linux/train_arcade_ai.py": "Entrada Linux al entrenamiento numerico compartido",
-    "projects/Arcade_IA/config/navia.ini": "Pasos, lotes, curriculum inicial, memoria, evaluacion y promocion de NAVIA",
+    "projects/Arcade_IA/config/navia.ini": "Parametros native11 de lotes, ejercicios y promocion; conserva training de v9",
     "projects/Arcade_IA/docs/RANGO_RED.md": "Contrato de softsign, Q transformado, versiones acotadas y verificacion real",
     "projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md": "Uso vigente, entradas continuas, curriculum y limites de validacion",
     "projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md": "Plan previo al entrenamiento nativo y su contrato DOS",
@@ -284,7 +289,7 @@ def collect_edges(paths, ids):
     add("projects/Arcade_IA/src/ARCADE.CPP", "c", "projects/Arcade_IA/src/NAVIA.CPP", "ARCADE_ROCK_SPAWNED(id)",
         "Hook de resetRock activo solo al incluir el juego desde NAVIA; respawns del curriculum")
     add("tests/test_navia_native.py", "t", "tools/build.py", "test_default_cpp_launch_uses_visual_adapter",
-        "Verifica arranque BGI por defecto, --native optativo y -mm exclusivo")
+        "Prueba historica de arranque BGI y -mm; no acredita el nuevo arranque L/v11")
     add("src/paint_polygons.c", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
         "Incluye el header preparado con alias DOS 8.3")
     add("projects/3D/Cubo/COLOR.CPP", "i", "src/paint_polygons.h", '#include "PPOLY.H"',
@@ -372,7 +377,18 @@ def collect_edges(paths, ids):
         "Reutiliza localizacion del ejecutable DOSBox")
     for source in ("tools/build.py", "projects/Arcade_IA/tools/windows/train_arcade_ai.py", "projects/Arcade_IA/tools/linux/train_arcade_ai.py"):
         add(source, "c", "projects/Arcade_IA/tools/ai/train.py", "ai/train.py",
-            "Ejecuta el entrenador numerico; build.py solo con --native")
+            "Ejecuta el entrenador numerico habitual; --legacy conserva el flujo DOS")
+    add("projects/Arcade_IA/tools/ai/train.py", "c", "projects/Arcade_IA/tools/ai/train_sectors.py", "from projects.Arcade_IA.tools.ai.train_sectors import",
+        "Delega por defecto a L/v11; --native-v9 conserva el entrenador anterior")
+    for module in ("sector_environment", "sector_network", "train"):
+        add("projects/Arcade_IA/tools/ai/train_sectors.py", "i", f"projects/Arcade_IA/tools/ai/{module}.py",
+            f"from projects.Arcade_IA.tools.ai.{module} import", "Usa simulacion, red o servicios comunes del aprendiz central")
+    add("projects/Arcade_IA/tools/ai/sector_environment.py", "i", "projects/Arcade_IA/tools/ai/environment.py",
+        "from projects.Arcade_IA.tools.ai.environment import", "Comparte fisica y reservas con el motor numerico anterior")
+    add("projects/Arcade_IA/tools/ai/sector_network.py", "i", "projects/Arcade_IA/tools/ai/network.py",
+        "from projects.Arcade_IA.tools.ai.network import", "Reutiliza persistencia, softsign y estructuras de memoria")
+    add("projects/Arcade_IA/tools/ai/train_sectors.py", "r", "projects/Arcade_IA/config/navia.ini",
+        "config/navia.ini", "Lee la seccion native11 de parametros compartidos")
     add("projects/Arcade_IA/src/NAVPOL.H", "i", "projects/Arcade_IA/src/NAVFAST.H", '#include "NAVFAST.H"',
         "ARCADE incorpora inferencia continua; NAVIA_LEGACY la excluye por limite de segmento")
     add("projects/Arcade_IA/src/ARCADE.CPP", "c", "projects/Arcade_IA/src/NAVFAST.H", "fastAction()",
@@ -404,7 +420,7 @@ def collect_edges(paths, ids):
     add("tools/build.py", "r", "projects/Arcade_IA/src/NAVIA.CPP", "VSBOX_TRAINING_LOCK",
         "Reconoce la marca optativa y comprueba bloqueo antes de ejecutar el entrenador")
     add("tools/build.py", "c", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
-        "Arranque visual predeterminado, compilacion y supervisor del observador en Windows")
+        "Modo --legacy o compilacion explicita: compilacion y supervisor DOS en Windows")
     add("projects/Arcade_IA/tools/windows/train_arcade_ai.py", "c", "projects/Arcade_IA/tools/windows/live_arcade.py", "projects/Arcade_IA/tools/windows/live_arcade.py",
         "Supervisa el mismo protocolo de cuadros en entrenamiento por comandos y copia de evaluacion")
     add("projects/Arcade_IA/tools/windows/live_arcade.py", "c", "projects/Arcade_IA/src/ARCADE.CPP", "VIEW.EXE --live",
@@ -538,11 +554,15 @@ def build_bundle(date, old_revision=None):
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
+        {"id": "navia_central", "origen": "projects/Arcade_IA/tools/ai/train_sectors.py", "entrada": "[native11] en navia.ini, simulacion L/v11 y --import-model opcional",
+         "regla": "Flujo habitual sin ventanas: SectorBatch comparte fisica numerica, cinco teclas simultaneas, sectores de 45 grados y pickup real. SectorLearner conserva 21 entradas, Q factorizado con valor interno, softsign y cabecera NAVNN09 de 46 bytes. Replay 65536 con etiquetas; SGD medio por lotes, tasa .02 y cuatro ajustes por cada 32 transiciones. Sin compresion de checkpoint; escenas, RNG, replay, objetivo y credito de ajustes reanudables. Paredes/esquiva/punteria/recuperacion: escenas cortas variables, +.25 por objetivo una vez, 25% de reinicios normales desde el inicio y progreso con 80% de aciertos reservados tras 20000 transiciones por fase. Final mixto con 20% de repaso. Evaluacion sin exploracion, histograma de mascaras, impactos, paredes e inversiones. La red L anterior se copia como INITIAL.Q y tambien debe superarse. Puntaje/dificultad siguen ARCADE, cien por roca; el premio espaciado +2 cada diez se conserva aparte. BEST completo y elegible requiere holdout antes de seleccionar L*.Q con NET.CFG y NAVIA.CFG=11; respalda y rechaza escritor DOS vivo. Al finalizar, final_report separa LAST/BEST, validacion/holdout y seleccion del juego; guarda RESULTADO.LOG/json con media, mediana y extremos observados por partida limitada, sin garantizar puntajes futuros. Metricas anteriores o ausentes se marcan sin inventar datos. No se ejecutaron pruebas ni entrenamiento de esta implementacion por peticion del usuario",
+         "salidas": ["projects/Arcade_IA/logs/ai/native11/LAST.npz", "projects/Arcade_IA/logs/ai/native11/BEST.npz", "projects/Arcade_IA/logs/ai/native11/INITIAL.Q", "projects/Arcade_IA/logs/ai/native11/STATUS.json", "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG", "projects/Arcade_IA/logs/ai/native11/RESULTADO.json", "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/config/NAVIA.CFG"],
+         "evidencia": "SectorBatch, Lessons, SectorLearner, ProgressDisplay, train_sectors.train, evaluate, final_report y deploy"},
         {"id": "navia_nativo", "origen": "projects/Arcade_IA/tools/ai/train.py", "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
-         "regla": "Modo explicito --native en build.py o CLI Python, sin DOSBox ni selector; el CPP conserva BGI por defecto. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
+         "regla": "Variante explicita --native-v9, sin DOSBox ni selector; --legacy conserva el CPP visual. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
          "salidas": ["projects/Arcade_IA/logs/ai/native9/LAST.npz", "projects/Arcade_IA/logs/ai/native9/BEST.npz", "projects/Arcade_IA/logs/ai/native9/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native9/STATUS.json", "projects/Arcade_IA/logs/ai/NAVIA9.Q", "projects/Arcade_IA/logs/ai/NAVIA9.VAL", "projects/Arcade_IA/config/NAVIA.CFG"],
          "evidencia": "train, evaluate, promote, Learner, Batch, loadFastModel y fastAction"},
-        {"id": "navia_aprendizaje", "origen": "projects/Arcade_IA/src/NAVIA.CPP", "entrada": "NAVIA DOS predeterminado: rayos, limites, teclas y recompensas del juego",
+        {"id": "navia_aprendizaje", "origen": "projects/Arcade_IA/src/NAVIA.CPP", "entrada": "NAVIA DOS --legacy: rayos, limites, teclas y recompensas del juego",
          "regla": "Hasta 16 ventanas, aprendiz unico con transacciones y actores asincronos. Normal: K/version 10, 21 entradas continuas y cinco teclas independientes; contrato navia_teclas. Red 1..3 capas x 4..16 y parametros [-1,1], objetivo cada 1000 ajustes. train-v8 conserva expresamente C/version 8, 16 entradas/27648 estados/diez acciones, replay 128, lr .0005 y penalizacion inmediata al vaciar; versiones S/B/tabulares siguen aisladas. NET.CFG selecciona lectores; no convierte pesos ni experiencias. V alterna datos/red/valores, Ctrl+V abre observador 2x, MAX dibuja a 2 Hz. Evaluar informa supervivencia, esquivas y balas; episodios no equivalen a calidad",
          "salidas": ["projects/Arcade_IA/logs/ai/NAVIA.Q", "projects/Arcade_IA/logs/ai/NAVIA.BAK", "projects/Arcade_IA/logs/ai/NAVIA.LOG", "projects/Arcade_IA/logs/ai/NAVIA.LCK", "projects/Arcade_IA/logs/ai/STOP.AI", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/logs/ai/C{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/LIVE.REQ", "projects/Arcade_IA/logs/ai/LIVE0.BIN", "projects/Arcade_IA/logs/ai/LIVE1.BIN"],
          "evidencia": "observeState, updateQ, runEpisode, saveLearning, loadLearning y acquireTraining"},
@@ -550,7 +570,7 @@ def build_bundle(date, old_revision=None):
          "regla": "Softsign h(s)=s/(1+abs(s)) despues de cada suma; entradas, activaciones, pesos y sesgos [-1,1]. Retropropagacion usa (1-abs(a))^2. Qn=h(Q/8); objetivo h(r/8+gamma*h_inversa(Qn_siguiente)). DOS actual NAVNN09/version 11/L*.Q; K/version 10 se conserva:  21 entradas, cinco teclas y valor interno factorizado. C/v8 conserva sus 16 entradas y diez acciones; Python NAVNN07/version 9 conserva 32 entradas y diez acciones. Los formatos no se reinterpretan. Coordenadas, tiempos y metricas mantienen unidades",
          "evidencia": "nnNormalize, nnRestore, nnDerivative, softsign, inverse_softsign, neuralTarget y pruebas de gradiente/rango"},
         {"id": "navia_curriculum_visual", "origen": "projects/Arcade_IA/src/NAVIA.CPP", "entrada": "Modelo Q y contador learning.decisions",
-         "regla": "BGI predeterminado; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
+         "regla": "BGI con --legacy; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
          "salidas": ["projects/Arcade_IA/logs/ai/{modelo}.CUR", "projects/Arcade_IA/logs/ai/{modelo}.CUT", "projects/Arcade_IA/logs/ai/{modelo}.CUB"],
          "evidencia": "loadCurriculum, saveCurriculum, curriculumPhase, aiCurriculumRock y checkCurriculum"},
         {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas, Espacio, P, Esc, Enter y tres letras",
@@ -630,7 +650,7 @@ def build_bundle(date, old_revision=None):
     dynamics = {"operaciones": [
         {"origen": "projects/Arcade_IA/src/NAVIA.CPP", "contrato": "navia_teclas", "destino": "Inicio normal y train/train-ui usan L/version 11 con 21 entradas y cinco teclas; NET.CFG selecciona la misma politica en ARCADE"},
         {"origen": "projects/Arcade_IA/tools/windows/live_arcade.py", "contrato": "navia_sesiones_gui", "destino": "SPAWN.REQ reserva sesiones por token, lanza --experience y contrasta DONE/IMPORT/ACK antes de publicar SUMMARY.DAT y GROUP*.json"},
-        {"origen": "tools/build.py", "contrato": "navia_nativo", "destino": "VSBOX_NATIVE_TRAINING y --native explicito delegan a projects/Arcade_IA/tools/ai/train.py antes de buscar DOSBox; aprende por lotes, valida y despliega condicionalmente"},
+        {"origen": "tools/build.py", "contrato": "navia_central", "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_sectors.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"},
         {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
         {"origen": "tools/build.py", "contrato": "rueda_windows", "destino": "tools/windows/mouse_wheel.py instala un hook temporal, filtra rueda por ventana/PID y mantiene la espera del proceso hijo"},
@@ -653,7 +673,7 @@ def build_bundle(date, old_revision=None):
             {"orden": 9, "archivos": ["src/main.c"], "condicion": "Solo si este es el fuente activo", "accion": "Inicializar BGI, cargar y dibujar cinco modelos, esperar tecla y cerrar gráficos", "referencia": "main, loadModel y drawModel"},
             {"orden": 10, "archivos": ["tools/RUN.BAT", "tools/build.py"], "accion": "Añadir OUTPUT a LOG dentro de logs, cerrar DOSBox y comprobar RESULT; stdout/stderr también en logs por run_dosbox", "referencia": "Etiqueta END, run_dosbox y main", "limite": "La marca confirma compilación; no demuestra finalización correcta del programa C si se cerró DOSBox antes"}],
         "variantes": [
-            {"opcion": "NAVIA nativa", "efecto": "El CPP inicia BGI por defecto; --native elige consola sin selector y navia.ini controla el entrenamiento Python; --legacy es alias compatible de DOS"},
+            {"opcion": "NAVIA nativa", "efecto": "El CPP inicia L/v11 numerico sin ventanas; --native es alias, --native-v9 conserva v9 y --legacy abre BGI. Compile/prepare-only conservan Turbo C"},
             {"opcion": "--prepare-only", "efecto": "Prepara BAT y fuente y termina; no busca ni abre DOSBox"},
             {"opcion": "--compile-only", "efecto": "Omite selector y ejecuta RUN.BAT con CHECK; compila sin ejecutar el programa"},
             {"opcion": "--fullscreen / --windowed", "efecto": "Opciones mutuamente excluyentes; omiten selector y fijan el modo sin cambiar FULLSCR.CFG"},
@@ -729,10 +749,10 @@ flowchart TD
     B --> RL["Linux: run_python.sh crea o reutiliza Python local y venv"]
     RW --> W["tools/windows/build.py con environments/windows/venv"]
     RL --> L["tools/linux/build.py con environments/linux/venv"]
-    W --> NN{"NAVIA con --native y sin compile/prepare-only?"}
+    W --> NN{"NAVIA sin --legacy y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NB["LAST y BEST separados; holdout antes de desplegar NAVIA9.Q"]
+    NT --> NB["native11: LAST y BEST separados; holdout antes de seleccionar L*.Q"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
@@ -781,17 +801,30 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
 - ARCADE e IA, recursos, configuracion y datos propios estan en projects/Arcade_IA/.
   Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
-- NAVIA con VSBOX_NATIVE_TRAINING y --native usa projects/Arcade_IA/tools/ai/train.py en Windows y Linux:
-  con --native: consola sin BGI ni DOSBox, escenarios numericos, replay y estado persistentes.
-  El CPP abre BGI por defecto y conserva el selector; NAVIA usa codigo medium (-mm).
-  Empieza con cuatro tandas globales: vacio, amarillos, rojos, indestructibles;
-  4096 decisiones por fase y episodios vacios de 2 s, configurables. Mantiene
-  vacio/tipo en respawns, guarda progreso y luego usa mixto con semilla aleatoria
-  persistida. Las validaciones siguen normales con sus semillas reservadas.
-  projects/Arcade_IA/config/navia.ini controla tandas y validacion. NAVIA9.Q solo se selecciona tras
-  superar holdout; projects/Arcade_IA/config/NAVIA.CFG es local. ARCADE usa NAVFAST.H; Configuracion > IA recarga y muestra el modelo.
-  El uso actual se documenta en projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md.
-- NAVIA DOS predeterminado (tambien --legacy) con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
+- NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py por defecto:
+  train_sectors.py ejecuta L/v11 sin BGI, DOSBox ni selector. Un aprendiz central
+  procesa 128 simulaciones, replay de 65536 y SGD por lotes con frecuencia ligada
+  a transiciones. Paredes, esquiva, punteria y recuperacion progresan por aciertos
+  en escenarios reservados, con reinicios mixtos desde el inicio y repaso posterior.
+  SectorBatch comparte fisica con environment.py; SectorLearner conserva 21 entradas,
+  cinco teclas, valor interno, sectores y cabecera NAVNN09. native11 conserva LAST,
+  BEST, escenas, RNG, replay y metricas de bloqueo, inversiones y teclas. --import-model
+  importa explicitamente L*.Q sin modificar el original. --evaluate y --skills no
+  aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
+  escribe L*.Q, NET.CFG y NAVIA.CFG=11. --native-v9 conserva native9 y su curriculum.
+  projects/Arcade_IA/config/navia.ini separa native11 y training. El uso actual esta
+  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md. Implementacion no ejecutada
+  ni probada por peticion del usuario; el mapa no acredita equivalencia funcional.
+  Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
+  juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
+  habilidades y aprobacion de validacion/holdout. El maximo no es un techo
+  garantizado; las evaluaciones tienen limite de tiempo. Datos antiguos o
+  anteriores al ultimo ajuste se indican como tales, sin inventar extremos.
+  ProgressDisplay redibuja el panel de steps de esta ejecucion, objetivo y
+  porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
+  conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
+  periodicamente cada cinco segundos y al cambiar de estado.
+- NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.
   Cada actor agrupa 100 decisiones entre partidas y prepara otro lote mientras

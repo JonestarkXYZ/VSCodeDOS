@@ -309,17 +309,18 @@ def main() -> int:
     parser.add_argument("--prepare-only", action="store_true", help="Preparar sin abrir DOSBox.")
     training = parser.add_mutually_exclusive_group()
     training.add_argument("--native", action="store_true", help="Entrenar NAVIA con Python, sin interfaz DOS.")
-    training.add_argument("--legacy", action="store_true", help="Alias del modo visual DOS predeterminado de NAVIA.")
+    training.add_argument("--legacy", action="store_true", help="Abrir el entrenador visual DOS historico de NAVIA.")
+    training.add_argument("--native-v9", action="store_true", help="Entrenador numerico v9 anterior, aislado de L/v11.")
     args = parser.parse_args()
     try:
         source = (PROJECT_ROOT / args.source).resolve()
         if (source.is_relative_to(PROJECT_ROOT) and source.is_file() and source.suffix.lower() in ('.c','.cpp') and
-            args.native and not (args.compile_only or args.prepare_only) and
+            not args.legacy and not (args.compile_only or args.prepare_only) and
             re.search(r'^\s*#\s*define\s+VSBOX_NATIVE_TRAINING\s+1\b',
                       source.read_text(encoding='utf-8'),re.MULTILINE)):
             # El entrenamiento nativo no necesita Turbo C, selector ni DOSBox.
             native = runpy.run_path(str(ARCADE_ROOT/'tools/ai/train.py'))
-            return native['main']([])
+            return native['main'](['--native-v9'] if args.native_v9 else [])
         settings = load_settings(PROJECT_ROOT)
         prepare_config(PROJECT_ROOT)
         requested = args.dosbox or os.environ.get("DOSBOX") or settings["dosbox"] or None
