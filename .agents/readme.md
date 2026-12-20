@@ -115,9 +115,7 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
   escribe L*.Q, NET.CFG y NAVIA.CFG=11. --native-v9 conserva native9 y su curriculum.
   projects/Arcade_IA/config/navia.ini separa native11 y training. El uso actual esta
-  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md. Tanda lessons2 de ocho horas
-  iniciada por peticion posterior del usuario, con progreso inicial observado;
-  sin suites ni confirmacion de calidad final o de ocho horas completas.
+  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo
@@ -127,29 +125,39 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
-  lessons2 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
+  lessons4 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
   cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
   no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
   Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
   mediciones consecutivas de todas las habilidades. Ayudas de recompensa solo
-  en entrenamiento de paredes/recuperacion. Migrar lessons1 respalda archivos,
-  conserva pesos/objetivo/RNG/contadores y filtra solo esas muestras del replay.
+  en entrenamiento de paredes/recuperacion. SGD proyectado vincula pesos opuestos
+  y sesgos con margen neutral minimo .02: ningun eje activa ambos sentidos.
+  Conserva quieto y movimientos axiales. Explora solo 18
+  mascaras reales; formato NAVNN09 y lectores de modelos anteriores no cambian.
+  Migrar lessons1..3 respalda checkpoints/informes/feedback, toma politica de BEST
+  compatible o LAST, proyecta y reinicia replay, escenas, curriculum, exploracion,
+  referencias y calibracion. Conserva contadores/RNG de LAST. Requiere evidencia nueva.
+  SGD inicial .005, dos ajustes cada 128 transiciones; evaluacion cada 500000 con
+  32 partidas y 16 por habilidad. Tres regresiones significativas consecutivas
+  recuperan BEST actual del mismo feedback, reducen tasa hasta .0005 y vacian
+  replay. LAST/STATUS/RECOVERY.jsonl conservan tasa, cuenta y evidencia.
   BEST prioriza elegibilidad y dominio; admite mejora de utilidad sin anclarse
   al bloqueo de una politica inmovil, con elegibilidad limitada al 25 %.
   Los fallos del aprendiz conservan tipo/mensaje/traceback en STATUS.error y
   stderr.log antes de restaurar la consola; background captura tambien el inicio.
-  La tanda no completo ocho horas: fallo a los 1118 s por WinError 5 en STATUS.
-  Correccion no ejecutada: replace_file reintenta errores Windows 5/32/33 sin
+  replace_file reintenta errores Windows 5/32/33 sin
   perder atomicidad, compartido por atomic_bytes y Learner.save. Si solo STATUS
   sigue bloqueado, conserva estado en memoria y avisa a lo sumo cada 60 s;
   no aborta aprendizaje ni LAST. Otros errores permanecen visibles.
-  lessons3 incorpora feedback.py: calibra por bloques y rondas reservadas con
+  feedback.py calibra por bloques de 250000 transiciones y rondas reservadas con
   objetivo fijo, cambios acotados y recuperacion de politica si empeora. Vaciar
   replay al cambiar recompensas evita mezclar perfiles; LAST guarda la busqueda.
+  Referencia inicial antes del bloque; pasos propios por factor y cobertura
+  registrada. Aceptar rota de factor; dos rechazos afinan solo ese paso.
   Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
   dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
   FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
-  finales mantienen el perfil sin recalibrar. Revision no ejecutada ni probada.
+  finales mantienen el perfil sin recalibrar. lessons4 no ejecutado ni probado.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

@@ -5,13 +5,13 @@ simulaciones numericas por lotes. No abre DOSBox, selector ni observador grafico
 Los actores DOS y sus ventanas no intervienen. El juego ARCADE conserva su
 ejecucion y selector habituales. Plan: projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md.
 
-El usuario autorizo despues ejecutar lessons2 durante ocho horas. El asistente
-lo inicio en segundo plano y observo progreso durante los primeros minutos;
-no ejecuto suites de pruebas ni verifico ocho horas completas o calidad final.
-Las mediciones de la tanda anterior corresponden a lessons1; no demuestran
-mejoras de esta revision ni equivalencia visual con DOS.
-El contrato actual lessons3 incorpora calibracion de feedback y entrenamiento
-final con coeficientes fijos. Esta incorporacion no se ha ejecutado ni probado.
+La tanda lessons3 del 20 de diciembre completo 28800 segundos y 175199360 pasos
+nuevos. BEST obtuvo 462.5 puntos medios y 52.19 s; la ultima evaluacion 278.125
+puntos y 38.42 s. Los controles verticales se cancelaban en el 70.82 % de las
+decisiones finales. Evaluar consumio 7854 s (27 %). No se aprobo ni desplego.
+Estos son registros de la revision anterior, no resultados de lessons4.
+El contrato actual lessons4 vincula controles opuestos, recupera politicas ante
+regresiones y reduce la frecuencia de medicion. No se ha ejecutado ni probado.
 
 ## Arranque
 
@@ -35,6 +35,8 @@ INITIAL.Q guarda una copia del modelo importado. Si se empieza desde cero y
 NET.CFG ya selecciona una L/v11, guarda esa red como referencia anterior.
 La validacion y el holdout tambien la comparan para rechazar regresiones.
 Cambiar L316.Q por el L*.Q que corresponda si se selecciono otra arquitectura.
+Antes de aprender, lessons4 proyecta las salidas opuestas de la politica nueva;
+INITIAL.Q conserva los pesos originales y su decodificacion anterior.
 
 Para evaluar directamente ese modelo sin entrenarlo ni desplegarlo:
 
@@ -61,7 +63,7 @@ Si falla dentro del aprendizaje, STATUS.json conserva tipo, mensaje y traceback
 en error. stderr.log captura la excepcion antes de restaurar la salida de consola;
 la ejecucion en segundo plano captura tambien errores de inicio y salida.
 
-La tanda solicitada de ocho horas fallo a los 18 min 38 s por WinError 5 al
+Una tanda anterior fallo a los 18 min 38 s por WinError 5 al
 reemplazar STATUS.json, conservando LAST con 59708544 decisiones. No se atribuye
 ese bloqueo a un programa concreto porque el registro no identifica al titular.
 La correccion posterior incorpora ocho intentos de reemplazo atomico en Windows
@@ -106,7 +108,7 @@ escenas guardadas exige conservar ese numero y el resto del contrato entrenable.
 ## Aprendizaje y ejercicios
 
 projects/Arcade_IA/config/navia.ini, seccion [native11], configura el flujo nuevo:
-128 entornos, 65536 experiencias, lote 256 y cuatro ajustes por cada 32
+128 entornos, 65536 experiencias, lote 256 y dos ajustes por cada 128
 transiciones, despues de 4096 transiciones de calentamiento. El muestreo reserva
 parte de cada lote a las habilidades presentes sin recorrer toda la memoria.
 La frecuencia de ajustes depende de experiencias, no del numero de entornos.
@@ -115,8 +117,18 @@ La red conserva L/v11: 21 entradas, cinco teclas W/A/S/D/Espacio y una cabeza
 interna de valor. No agrega entradas, reglas de pilotaje ni un control automatico
 para regresar al centro. Mantiene softsign, Q factorizado, gamma .995, pesos
 [-1,+1] y copia de la red objetivo cada 1000 ajustes. SGD se aplica a la media
-del lote, con tasa inicial .02 configurable: no equivale al SGD online DOS .002
+del lote, con tasa inicial .005 configurable: no equivale al SGD online DOS .002
 en otro orden. Los estados de entrenamiento guardan tambien la memoria y el RNG.
+
+Los pesos de salida W/S y A/D se mantienen opuestos mediante SGD proyectado.
+Sus sesgos comparten un margen negativo minimo .02 y un desplazamiento aprendido:
+la suma de las dos preactivaciones es negativa para cualquier entrada. Como
+softsign conserva el signo, nunca se pulsan ambas direcciones de un eje y existe
+una zona de reposo para quedarse quieto o mover solo el otro eje. Esto elimina
+acciones contradictorias tanto en Python como al exportar al lector DOS
+existente. Espacio sigue siendo independiente. La exploracion usa solamente
+18 combinaciones reales: nueve movimientos con/sin disparo. NAVNN09, L*.Q y
+el decodificador de modelos antiguos conservan su contrato.
 
 | Fase | Encuentro y objetivo |
 | --- | --- |
@@ -147,15 +159,18 @@ proporcional al avance y descontando retrocesos. Recuperacion suma .04 por cada
 12 unidades de acercamiento controlado por la nave, acotado a +/- .04 por step.
 Se mide contra la posicion anterior del pickup: su movimiento automatico no paga,
 ni esperar inmovil. No hay premio por permanecer en el centro. Evaluacion y
-partidas normales no reciben estas ayudas de ejercicio. En lessons3, los
+partidas normales no reciben estas ayudas de ejercicio. En lessons4, los
 multiplicadores de feedback descritos mas abajo se aplican solo al entrenar.
 
-Al reanudar lessons1, primero copia los datos a native11/archive/*-before-lessons2.
-Conserva pesos, objetivo, RNG, contadores y muestras normales/esquiva/punteria.
-Retira del replay solo paredes/recuperacion, porque cambio su recompensa, y
-reinicia esas escenas. El respaldo conserva tambien las muestras retiradas.
-No borra los millones de decisiones aprendidas ni cambia el formato DOS L/v11;
-los candidatos antiguos necesitan evidencia nueva antes de desplegarse.
+Al reanudar lessons1..3, copia checkpoints, informes y feedback a
+native11/archive/*-before-lessons4-stability. Usa pesos/objetivo de BEST si su
+arquitectura y perfil son compatibles; en otro caso conserva LAST. Mantiene los
+contadores historicos y RNG de LAST. Proyecta las salidas, fija la tasa nueva,
+vacia replay y reinicia escenas, exploracion, curriculum, referencias y
+calibracion. Las mediciones antiguas siguen respaldadas y no aprueban la politica
+proyectada. BEST activo se sustituye solo con nuevas mediciones de lessons4;
+el lector de despliegue rechaza entretanto su contrato anterior. No cambia el
+modelo seleccionado en ARCADE ni escribe sobre L*.Q al migrar.
 
 Las recompensas base antes de aplicar los multiplicadores son: dano -2, curacion efectiva
 +1, muerte -5, pared bloqueada -.10 por segundo, vaciado sin recuperar tres
@@ -174,16 +189,14 @@ permite juzgar por si solo la politica determinista.
 
 ## Primero calibracion de feedback, despues entrenamiento final
 
-El flujo lessons3 usa dos fases automaticas. No cambia sensores, fisica, puntaje
-ni la formula de evaluacion para aprobar un feedback. Al reanudar lessons2,
-respalda los datos en native11/archive/*-before-lessons3-feedback y conserva
-pesos, objetivo, memoria y contadores. Un contrato anterior no interpreta este
-checkpoint como si todas sus recompensas siguieran siendo las originales.
+El flujo lessons4 usa dos fases automaticas. No cambia sensores, fisica, puntaje
+ni la formula de evaluacion para aprobar un feedback. El contrato versionado
+impide reutilizar como actuales las mediciones previas a la migracion.
 El controlador esta en projects/Arcade_IA/tools/ai/feedback.py.
 
 ```ini
 feedback_enabled = true
-feedback_steps = 1000000
+feedback_steps = 250000
 feedback_episodes = 24
 feedback_rounds = 3
 feedback_step = 0.10
@@ -193,19 +206,21 @@ feedback_trials = 18
 feedback_hours = 1
 ```
 
-1. Calibracion: entrena un millon de transiciones y mide una referencia en tres
-   rondas de 24 partidas normales, sin exploracion. Despues modifica un solo
-   multiplicador un 10 % y entrena otro bloque antes de comparar. Las semillas
+1. Calibracion: mide el punto de partida en tres rondas de 24 partidas normales,
+   sin exploracion, antes de aprender el primer bloque. Despues modifica un solo
+   multiplicador un 10 % y entrena 250000 transiciones antes de comparar. Las semillas
    300000, 310000 y 320000 son propias del ajuste; validacion y holdout siguen
    separados. Los multiplicadores permanecen entre .5 y 3 y conservan el signo
    de los premios/castigos. Los grupos son pared, impacto, muerte, destruccion,
    curacion, esquiva, municion vacia, disparos y objetivo/ayudas del ejercicio.
 2. Si mejora la utilidad media emparejada por encima de 1.96 errores estandar,
-   conservo los nuevos pesos/objetivo y coeficientes y sigo esa direccion.
+   conservo los nuevos pesos/objetivo y coeficientes y paso al siguiente factor.
    Exijo como minimo 95 % del puntaje y vida anteriores, como maximo dos puntos
    porcentuales adicionales de bloqueo y cinco de mortalidad. Si no cumple,
    recupero la politica aceptada y pruebo la direccion contraria. Tras dos
-   rechazos reduzco el paso y paso a otro coeficiente. Esto es una busqueda
+   rechazos reduzco solo el paso de ese factor y paso al siguiente. Cada factor
+   comienza con 10 %, aunque otros hayan fallado; su siguiente visita afina su
+   propio paso. La cobertura indica cuantos factores se probaron. Esto es una busqueda
    heuristica: el aprendizaje del bloque tambien influye, no prueba causalidad.
 3. Al completar 18 pruebas o una hora activa de calibracion, al siguiente punto
    seguro, fijo el mejor conjunto aceptado y comienzo entrenamiento final desde
@@ -239,11 +254,14 @@ no se ha medido una mejora de pilotaje ni de velocidad con esta implementacion.
 
 ## Evaluacion y modelo del juego
 
-Cada 50000 transiciones se miden partidas normales y las cuatro habilidades.
+Cada 500000 transiciones se miden 32 partidas normales y 16 por habilidad.
+Durante calibracion tambien se miden despues de cada bloque de feedback.
 Las semillas de entrenamiento, validacion, ejercicios y holdout estan separadas.
 El registro incluye impactos, vidas, rocas, puntos, fraccion de tiempo bloqueado
 y cerca de bordes, inversiones, cambios de movimiento, uso de cada tecla y
-distribucion de las 32 mascaras. Estar cerca de un borde se mide, sin castigarlo
+distribucion de las 32 mascaras, fraccion de controles opuestos y tasa efectiva.
+Las 32 posiciones permiten comparar historicos; la nueva exploracion usa 18.
+Estar cerca de un borde se mide, sin castigarlo
 automaticamente cuando es una maniobra valida.
 
 La seleccion compara utilidad emparejada y supervivencia. Utilidad por partida:
@@ -258,6 +276,19 @@ supervivencia. Se priorizan candidatos elegibles y con habilidades confirmadas,
 sin reemplazar uno completo aprobado por otro incompleto. Esta regla practica
 no garantiza generalizacion. Doce evaluaciones sin mejora despues de confirmar
 las habilidades detienen solo las tandas con limite positivo de steps/episodios.
+
+En la fase final se detecta regresion frente a BEST con diferencias emparejadas:
+perdida de utilidad mayor que 1.96 errores estandar, .5 y 25 % de la utilidad de
+referencia, junto con puntos inferiores al 80 %, vida inferior al 90 %, bloqueo
+superior en ocho puntos porcentuales o mas de 10 % de controles contradictorios.
+Tres mediciones consecutivas asi (recovery_patience) recuperan pesos/objetivo
+del BEST de lessons4 y del mismo feedback. Reducen la tasa a la mitad, hasta
+recovery_min_rate=.0005, vacian replay y reinician escenas y confirmaciones de
+habilidades desde el curriculum de BEST. No retroceden contadores, progreso ni
+RNG. Una promocion o una medicion sin regresion reinicia la cuenta de caidas.
+LAST conserva tasa efectiva, contador y ultimo evento; RECOVERY.jsonl registra
+la evidencia. Tras recuperar pesos se invalidan las metricas de la red rechazada.
+No garantiza progreso: es una proteccion ante degradaciones grandes sostenidas.
 
 ```powershell
 .\tools\windows\run_python.ps1 projects/Arcade_IA/tools/windows/train_arcade_ai.py --evaluate 100
@@ -332,6 +363,7 @@ del flujo nuevo los registrara. El informe se imprime tambien en stdout.log.
 En projects/Arcade_IA/logs/ai/native11:
 
 - LAST.npz conserva el aprendiz, replay, RNG, escenas y progreso reanudable.
+- RECOVERY.jsonl registra recuperaciones; LAST/STATUS incluyen tasa efectiva y contador.
 - BEST.npz y BEST.PREV.npz conservan el mejor y el anterior.
 - CANDIDATE.Q y BEST.Q son exportaciones; no seleccionan por si solas el juego.
 - INITIAL.Q conserva la referencia DOS anterior, importada o seleccionada al iniciar.
@@ -354,5 +386,7 @@ mantiene el observador historico y su limite 2x. Los actores calculan trazas
 solo cuando toca dibujar. Los ocho sectores reutilizan geometria de objetos
 dentro de una observacion y la invalidan antes del estado siguiente.
 
-No se ejecutaron pruebas ni entrenamiento de lessons3. Los resultados de la tanda
-lessons2 que fallo no acreditan calidad ni estabilidad del ajuste de feedback.
+No se ejecutaron pruebas, evaluaciones ni entrenamiento de lessons4 durante este
+cambio. Se revisaron fuentes, configuracion y registros anteriores, y se
+actualizaron/verificaron mapa y submapas. La siguiente tanda debe medir su efecto
+real; las mejoras de puntaje, estabilidad y velocidad aun no estan demostradas.

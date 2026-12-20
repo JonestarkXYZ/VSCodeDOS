@@ -1,6 +1,7 @@
 # Python local: environments/windows/venv/Scripts/python.exe (Linux: venv/bin/python).
 """Aprendiz central L/v11: Q factorizado, replay amplio y archivos DOS NAVNN09."""
 from pathlib import Path
+import json
 import struct
 import numpy as np
 from projects.Arcade_IA.tools.ai.network import Learner, atomic_bytes, checksum, softsign, inverse_softsign
@@ -8,6 +9,10 @@ from projects.Arcade_IA.tools.ai.network import Learner, atomic_bytes, checksum,
 F=np.float32
 KEY_HEADER=struct.Struct('<8s8I3H')
 BITS=np.array([1,2,4,8,16],np.int16)
+CONTROL_DEADZONE=F(.02)
+# Nueve movimientos reales, con/sin disparo; nunca explorar teclas que se cancelan.
+LEGAL_MASKS=np.array([vertical|horizontal|shot for shot in (0,16)
+                      for vertical in (0,1,4) for horizontal in (0,2,8)],np.int16)
 
 
 def decode_keys(data):
@@ -28,7 +33,7 @@ def decode_keys(data):
 
 
 class SectorLearner(Learner):
-    """SGD por lotes: conserva el TD y las cinco ventajas de keyFit en NAVKEY.H."""
+    """TD por lotes con controles proyectados; conserva formato e inferencia L/v11."""
     replay_fields=Learner.replay_fields+('lessons',)
 
     def __init__(self,seed=1601,hidden=3,width=16,capacity=65536,rate=.02,version=11):
@@ -48,6 +53,54 @@ class SectorLearner(Learner):
         """Una salida positiva activa su tecla; no compiten entre ellas."""
         return ((values[:,:5]>0)*BITS).sum(axis=1).astype(np.int16)
 
+    def project_controls(self,include_target=False):
+        """Pesos opuestos y margen de reposo; conservar inferencia DOS y movimientos axiales."""
+        groups=(self.weights,self.target) if include_target else (self.weights,)
+        for group in groups:
+            output=group[-1]
+            for positive,negative in ((0,2),(1,3)):
+                difference=(output[positive,:-1]-output[negative,:-1])*F(.5)
+                common=min(-CONTROL_DEADZONE,(output[positive,-1]+output[negative,-1])*F(.5))
+                offset=np.clip((output[positive,-1]-output[negative,-1])*F(.5),-1-common,1+common)
+                output[positive,:-1]=difference; output[negative,:-1]=-difference
+                # Una zona neutral evita convertir cada eje en una eleccion forzosa +/-.
+                output[positive,-1]=common+offset; output[negative,-1]=common-offset
+
+    @staticmethod
+    def projected_output(output):
+        """La suma de preactivaciones de un eje es negativa para cualquier estado."""
+        return all(np.array_equal(output[a,:-1],-output[b,:-1]) and
+                   output[a,-1]+output[b,-1]<=-2*CONTROL_DEADZONE+F(1e-6)
+                   for a,b in ((0,2),(1,3)))
+
+    def controls_projected(self):
+        """Comprobar el contrato de salida sin reinterpretar modelos L/v11 antiguos."""
+        return all(self.projected_output(group[-1]) for group in (self.weights,self.target))
+
+    def restore_policy(self,path,profile=None,factors=None):
+        """Recuperar solo politica/objetivo validados, sin retroceder RNG ni contadores."""
+        with np.load(path,allow_pickle=False) as data:
+            meta=json.loads(str(data['meta'])); extra=meta.get('extra',{})
+            if (meta['format'],meta['hidden'],meta['width'])!=(11,self.hidden,self.width):
+                raise ValueError('Arquitectura de politica de recuperacion incompatible')
+            if profile is not None and extra.get('contract',{}).get('profile')!=profile:
+                raise ValueError('Politica de recuperacion de otro contrato de entrenamiento')
+            if factors is not None and extra.get('feedback',{}).get('accepted_factors')!=factors:
+                raise ValueError('Politica de recuperacion de otro perfil de feedback')
+            stored={group:[data[f'{group}_{i}'] for i in range(len(self.weights))]
+                    for group in ('weights','target')}
+            for group,arrays in stored.items():
+                for current,array in zip(getattr(self,group),arrays):
+                    if (array.shape!=current.shape or not np.isfinite(array).all() or
+                            (np.abs(array)>1).any()):
+                        raise ValueError('Pesos de recuperacion invalidos')
+                if profile is not None and not self.projected_output(arrays[-1]):
+                    raise ValueError('Controles de recuperacion sin vincular')
+            # No modificar la red si uno solo de los parametros del respaldo es invalido.
+            for group,arrays in stored.items():
+                for current,array in zip(getattr(self,group),arrays): current[:]=array
+        return extra
+
     @staticmethod
     def q(values,masks):
         signs=np.where((np.asarray(masks)[:,None]&BITS)!=0,F(1),F(-1))
@@ -58,7 +111,7 @@ class SectorLearner(Learner):
         if np.any(epsilon):
             # Permitir mas exploracion en ejercicios sin cambiar la de partidas normales.
             random=self.rng.random(len(states))<epsilon
-            actions[random]=self.rng.integers(0,32,int(random.sum()))
+            actions[random]=self.rng.choice(LEGAL_MASKS,int(random.sum()))
         return actions
 
     def remember(self,states,actions,rewards,next_states,terminal,lessons=None):
@@ -109,6 +162,8 @@ class SectorLearner(Learner):
         for w,g in zip(self.weights,reversed(gradients)):
             w-=F(self.rate)*np.clip(g,-1,1); np.clip(w,-1,1,out=w)
             if not np.isfinite(w).all(): raise FloatingPointError('Gradiente L/v11 no finito')
+        # SGD proyectado: exportar los mismos pesos garantiza controles compatibles en ARCADE.
+        self.project_controls()
         self.updates+=1
         if self.updates%1000==0: self.target=[w.copy() for w in self.weights]
         return float(np.mean(F(.5)*error*error))

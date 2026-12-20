@@ -49,15 +49,15 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/tools/ai/environment.py": "Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360",
     "projects/Arcade_IA/tools/ai/network.py": "Redes softsign, formatos versionados y persistencia atomica con reintentos Windows",
     "projects/Arcade_IA/tools/ai/train.py": "Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9",
-    "projects/Arcade_IA/tools/ai/train_sectors.py": "L/v11 lessons3: calibra feedback, fija perfil y entrena fase final con parada ordenada",
-    "projects/Arcade_IA/tools/ai/feedback.py": "Busca feedback acotado, recupera politica aceptada y fija coeficientes para entrenamiento final",
+    "projects/Arcade_IA/tools/ai/train_sectors.py": "L/v11 lessons4: migra desde BEST, calibra feedback y recupera regresiones con tasa adaptativa",
+    "projects/Arcade_IA/tools/ai/feedback.py": "Calibracion acotada con pasos por factor, cobertura y politica aceptada recuperable",
     "projects/Arcade_IA/tools/ai/sector_environment.py": "Fisica L/v11, ayudas de ejercicios y repaso adaptativo con habilidades confirmadas",
-    "projects/Arcade_IA/tools/ai/sector_network.py": "Q factorizado L/v11, replay por habilidades, exploracion por fila y cabecera NAVNN09",
+    "projects/Arcade_IA/tools/ai/sector_network.py": "SGD proyectado L/v11, controles vinculados, exploracion legal y recuperacion de politica",
     "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Plan previo del motor L/v11 sin ventanas y alcance sin ejecutar pruebas",
     "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md": "Arranque L/v11, importacion explicita, ejercicios y evaluacion sin exploracion",
     "projects/Arcade_IA/tools/ai/requirements.txt": "Dependencia NumPy fijada para el Python local",
     "projects/Arcade_IA/tools/linux/train_arcade_ai.py": "Entrada Linux al entrenamiento numerico compartido",
-    "projects/Arcade_IA/config/navia.ini": "Limites de steps/horas, lotes, ejercicios y promocion native11; conserva training de v9",
+    "projects/Arcade_IA/config/navia.ini": "Limites native11, SGD, evaluacion, recuperacion y feedback; conserva training de v9",
     "projects/Arcade_IA/docs/RANGO_RED.md": "Contrato de softsign, Q transformado, versiones acotadas y verificacion real",
     "projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md": "Uso vigente, entradas continuas, curriculum y limites de validacion",
     "projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md": "Plan previo al entrenamiento nativo y su contrato DOS",
@@ -390,6 +390,8 @@ def collect_edges(paths, ids):
         "from projects.Arcade_IA.tools.ai.feedback import", "Comparte los nombres de multiplicadores; evaluacion usa todos a uno")
     add("projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "d", "projects/Arcade_IA/tools/ai/feedback.py",
         "projects/Arcade_IA/tools/ai/feedback.py", "Describe calibracion, rangos, recuperacion y perfil fijo para fase final")
+    add("projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "d", "projects/Arcade_IA/config/navia.ini",
+        "projects/Arcade_IA/config/navia.ini", "Explica parametros de aprendizaje, medicion y recuperacion")
     add("projects/Arcade_IA/tools/ai/sector_network.py", "i", "projects/Arcade_IA/tools/ai/network.py",
         "from projects.Arcade_IA.tools.ai.network import", "Reutiliza persistencia, softsign y estructuras de memoria")
     add("projects/Arcade_IA/tools/ai/train_sectors.py", "r", "projects/Arcade_IA/config/navia.ini",
@@ -560,40 +562,35 @@ def build_bundle(date, old_revision=None):
     }
     contracts = {"contratos": [
         {"id": "navia_central", "origen": "projects/Arcade_IA/tools/ai/train_sectors.py", "entrada": "[native11] en navia.ini, simulacion L/v11 y --import-model opcional",
-         "regla": "L/v11 sin ventanas: SectorBatch comparte fisica numerica, cinco teclas, sectores y pickup; "
-                  "SectorLearner conserva 21 entradas, Q factorizado, softsign y NAVNN09 de 46 bytes. Replay 65536; "
-                  "SGD medio .02, cuatro ajustes cada 32 transiciones. LAST sin comprimir conserva escenas, RNG, "
-                  "replay, objetivo y credito. steps=0 usa time_hours=8; ambos cero esperan parada manual. "
-                  "Cuenta regresiva real por ejecucion; Ctrl+C/STOP/tiempo cancelan mediciones y guardan antes del informe. "
-                  "No se aplica paciencia ni se inicia holdout al vencer/parar en modo por tiempo/manual. "
-                  "lessons2 reparte ejercicios por deficit, mantiene 25% de reinicios normales y exploracion de ejercicios "
-                  "al menos .15; exige 80% en dos mediciones consecutivas de todas las habilidades para graduar. "
-                  "Ayudas solo al entrenar paredes/recuperacion, sin premiar esperar ni el arrastre del pickup. "
-                  "Migracion lessons1 respaldada: conserva pesos/objetivo/RNG/contadores y filtra esas dos clases del replay. "
-                  "Partidas normales conservan fisica y cien puntos por roca como ARCADE; feedback escala solo recompensas de aprendizaje. Evaluacion epsilon cero, "
-                  "semillas reservadas, paredes, impactos y mascaras. BEST prioriza elegibilidad/dominio; mejora de utilidad "
-                  "admite bloqueo hasta max(.25, anterior+.02); ser elegible siempre exige bloqueo<=.25 y superar "
-                  "utilidad/supervivencia de referencias, incluida INITIAL.Q. Desplegar exige dominio confirmado y holdout "
-                  "del perfil actual; respalda L*.Q/NET.CFG/NAVIA.CFG=11 y rechaza escritor DOS vivo. RESULTADO.LOG/json "
-                  "y STATUS distinguen LAST/BEST, metricas anteriores, puntajes observados limitados y seleccion real. "
-                  "Los errores del aprendiz guardan tipo, mensaje y traceback en STATUS y stderr antes de restaurar "
-                  "la consola. Por peticion posterior se inicio una tanda real de ocho horas en segundo plano, "
-                  "con progreso inicial observado. Fallo confirmado a los 1118 s por WinError 5 en STATUS.json. "
-                  "Correccion posterior no ejecutada: replace_file reintenta ocho veces errores Windows 5/32/33 "
-                  "(espera total 2.25 s) en atomic_bytes y Learner.save. El bloqueo persistente de STATUS no aborta: "
-                  "conserva estado en memoria, cuenta fallos y reintenta; avisa en stderr como maximo cada 60 s. "
-                  "Otros errores y fallos persistentes de checkpoints siguen visibles. lessons3 no ejecutado: RewardFeedback "
-                  "calibra primero, con bloques de 1000000 muestras, tres rondas de 24 partidas y multiplicadores .5..3, "
-                  "paso .1 y un coeficiente cada vez. Semillas 300000+10000*r, distintas de validacion/holdout. "
-                  "Mejora de utilidad emparejada exige margen 1.96 errores estandar y protege puntos/vida/bloqueo/muertes. "
-                  "Si falla recupera pesos/objetivo aceptados; invierte direccion y reduce paso tras dos rechazos. "
-                  "Cambios de perfil vacian replay; contadores/RNG/escenas siguen avanzando. LAST conserva busqueda y referencia. "
-                  "Tras 18 pruebas o una hora activa fija el mejor perfil probado para la fase final, dentro de las ocho horas "
-                  "totales; reanudar fase final no recalibra. FEEDBACK_BEST.json exporta el perfil; FEEDBACK.jsonl registra "
-                  "decisiones. BEST y despliegue solo admiten fase final. Migrar lessons2 respalda y conserva red/memoria. "
-                  "Sin suites ni nueva tanda; no se garantiza optimo global, causalidad ni mejora de pilotaje",
-         "salidas": ["projects/Arcade_IA/logs/ai/native11/LAST.npz", "projects/Arcade_IA/logs/ai/native11/BEST.npz", "projects/Arcade_IA/logs/ai/native11/INITIAL.Q", "projects/Arcade_IA/logs/ai/native11/STATUS.json", "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG", "projects/Arcade_IA/logs/ai/native11/RESULTADO.json", "projects/Arcade_IA/logs/ai/native11/FEEDBACK.jsonl", "projects/Arcade_IA/logs/ai/native11/FEEDBACK_BEST.json", "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/config/NAVIA.CFG"],
-         "evidencia": "SectorBatch, Lessons, SectorLearner, RewardFeedback, ProgressDisplay, backup_training, migrate_lessons, train_sectors.train, evaluate, final_report y deploy"},
+         "regla": "L/v11 lessons4 sin ventanas: SectorBatch comparte fisica, sectores y pickup; "
+                  "SectorLearner conserva 21 entradas, Q factorizado, softsign y NAVNN09. Proyecta pesos "
+                  "opuestos y sesgos con margen neutral minimo .02; explora 18 mascaras legales. El lector DOS no cambia. "
+                  "Replay 65536, SGD inicial .005 y dos ajustes cada 128 transiciones. Evaluacion cada 500000, "
+                  "32 partidas normales y 16 por habilidad; mide controles opuestos, bloqueo y supervivencia. "
+                  "Tras tres regresiones consecutivas, significativas y mayores al 25% de utilidad (minimo .5), "
+                  "con deterioro de puntos/vida/bloqueo/controles, recupera BEST del mismo contrato y feedback, "
+                  "reduce tasa a la mitad hasta .0005, vacia replay y remide. No retrocede contadores/RNG. "
+                  "LAST/STATUS guardan tasa, recuperaciones y evidencia; RECOVERY.jsonl registra eventos. "
+                  "Migrar lessons1..3 respalda checkpoints/informes/feedback, toma politica de BEST compatible "
+                  "o LAST, proyecta y reinicia replay, curriculum, exploracion, referencias y calibracion. "
+                  "Conserva contadores y RNG de LAST; no despliega candidatos con evidencia anterior. "
+                  "Feedback calibra primero: referencia antes del bloque, 250000 transiciones por prueba, "
+                  "tres rondas de 24 semillas reservadas, multiplicadores .5..3, paso propio por factor y "
+                  "cobertura. Aceptar exige utilidad emparejada sobre 1.96 errores estandar y protege puntos, "
+                  "vida, bloqueo y muertes. Tras aceptar rota; tras dos rechazos reduce solo ese paso. "
+                  "Al cambiar factores recupera politica aceptada si corresponde y vacia replay. "
+                  "Tras 18 pruebas o una hora activa fija el perfil; LAST reanuda fase final sin recalibrar. "
+                  "FEEDBACK.jsonl y FEEDBACK_BEST.json distinguen intentos y perfil elegido. "
+                  "steps=0 usa ocho horas reales; ambos limites cero esperan parada. Ctrl+C/STOP/tiempo "
+                  "cancelan mediciones y guardan antes del informe, sin holdout ni paciencia en modo temporal. "
+                  "Ejercicios por deficit, 25% de reinicios normales y epsilon de ejercicios al menos .15; "
+                  "dominio exige 80% dos mediciones seguidas de todas las habilidades. Ayudas solo en "
+                  "paredes/recuperacion; fisica/puntos/objetivo de evaluacion fijos. BEST exige referencias, "
+                  "elegibilidad y dominio; despliegue requiere holdout y respalda L*.Q/NET.CFG/NAVIA.CFG=11. "
+                  "STATUS bloqueado en Windows no aborta LAST; otros errores siguen visibles. Informes "
+                  "separan LAST/BEST y evidencia anterior. Revision no ejecutada ni probada; no garantiza calidad",
+         "salidas": ["projects/Arcade_IA/logs/ai/native11/LAST.npz", "projects/Arcade_IA/logs/ai/native11/BEST.npz", "projects/Arcade_IA/logs/ai/native11/INITIAL.Q", "projects/Arcade_IA/logs/ai/native11/STATUS.json", "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG", "projects/Arcade_IA/logs/ai/native11/RESULTADO.json", "projects/Arcade_IA/logs/ai/native11/FEEDBACK.jsonl", "projects/Arcade_IA/logs/ai/native11/FEEDBACK_BEST.json", "projects/Arcade_IA/logs/ai/native11/RECOVERY.jsonl", "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/config/NAVIA.CFG"],
+         "evidencia": "SectorBatch, Lessons, SectorLearner.project_controls, SectorLearner.restore_policy, RewardFeedback._advance, ProgressDisplay, migrate_stability, regression, train_sectors.train, evaluate, final_report y deploy"},
         {"id": "navia_nativo", "origen": "projects/Arcade_IA/tools/ai/train.py", "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
          "regla": "Variante explicita --native-v9, sin DOSBox ni selector; --legacy conserva el CPP visual. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
          "salidas": ["projects/Arcade_IA/logs/ai/native9/LAST.npz", "projects/Arcade_IA/logs/ai/native9/BEST.npz", "projects/Arcade_IA/logs/ai/native9/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native9/STATUS.json", "projects/Arcade_IA/logs/ai/NAVIA9.Q", "projects/Arcade_IA/logs/ai/NAVIA9.VAL", "projects/Arcade_IA/config/NAVIA.CFG"],
@@ -849,9 +846,7 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
   escribe L*.Q, NET.CFG y NAVIA.CFG=11. --native-v9 conserva native9 y su curriculum.
   projects/Arcade_IA/config/navia.ini separa native11 y training. El uso actual esta
-  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md. Tanda lessons2 de ocho horas
-  iniciada por peticion posterior del usuario, con progreso inicial observado;
-  sin suites ni confirmacion de calidad final o de ocho horas completas.
+  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo
@@ -861,29 +856,39 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
-  lessons2 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
+  lessons4 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
   cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
   no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
   Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
   mediciones consecutivas de todas las habilidades. Ayudas de recompensa solo
-  en entrenamiento de paredes/recuperacion. Migrar lessons1 respalda archivos,
-  conserva pesos/objetivo/RNG/contadores y filtra solo esas muestras del replay.
+  en entrenamiento de paredes/recuperacion. SGD proyectado vincula pesos opuestos
+  y sesgos con margen neutral minimo .02: ningun eje activa ambos sentidos.
+  Conserva quieto y movimientos axiales. Explora solo 18
+  mascaras reales; formato NAVNN09 y lectores de modelos anteriores no cambian.
+  Migrar lessons1..3 respalda checkpoints/informes/feedback, toma politica de BEST
+  compatible o LAST, proyecta y reinicia replay, escenas, curriculum, exploracion,
+  referencias y calibracion. Conserva contadores/RNG de LAST. Requiere evidencia nueva.
+  SGD inicial .005, dos ajustes cada 128 transiciones; evaluacion cada 500000 con
+  32 partidas y 16 por habilidad. Tres regresiones significativas consecutivas
+  recuperan BEST actual del mismo feedback, reducen tasa hasta .0005 y vacian
+  replay. LAST/STATUS/RECOVERY.jsonl conservan tasa, cuenta y evidencia.
   BEST prioriza elegibilidad y dominio; admite mejora de utilidad sin anclarse
   al bloqueo de una politica inmovil, con elegibilidad limitada al 25 %.
   Los fallos del aprendiz conservan tipo/mensaje/traceback en STATUS.error y
   stderr.log antes de restaurar la consola; background captura tambien el inicio.
-  La tanda no completo ocho horas: fallo a los 1118 s por WinError 5 en STATUS.
-  Correccion no ejecutada: replace_file reintenta errores Windows 5/32/33 sin
+  replace_file reintenta errores Windows 5/32/33 sin
   perder atomicidad, compartido por atomic_bytes y Learner.save. Si solo STATUS
   sigue bloqueado, conserva estado en memoria y avisa a lo sumo cada 60 s;
   no aborta aprendizaje ni LAST. Otros errores permanecen visibles.
-  lessons3 incorpora feedback.py: calibra por bloques y rondas reservadas con
+  feedback.py calibra por bloques de 250000 transiciones y rondas reservadas con
   objetivo fijo, cambios acotados y recuperacion de politica si empeora. Vaciar
   replay al cambiar recompensas evita mezclar perfiles; LAST guarda la busqueda.
+  Referencia inicial antes del bloque; pasos propios por factor y cobertura
+  registrada. Aceptar rota de factor; dos rechazos afinan solo ese paso.
   Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
   dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
   FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
-  finales mantienen el perfil sin recalibrar. Revision no ejecutada ni probada.
+  finales mantienen el perfil sin recalibrar. lessons4 no ejecutado ni probado.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

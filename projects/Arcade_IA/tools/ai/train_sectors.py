@@ -17,7 +17,7 @@ import traceback
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT.parents[1]
-TRAINING_PROFILE='L11-lessons3-feedback-sgd-batch'
+TRAINING_PROFILE='L11-lessons4-projected-stable-sgd'
 
 
 class TrainingStopped(Exception):
@@ -36,7 +36,8 @@ def backup_training(folder,label):
     backup=folder/'archive'/(datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f-before-')+label)
     backup.mkdir(parents=True)
     for name in ('LAST.npz','BEST.npz','BEST.PREV.npz','BEST.Q','CANDIDATE.Q','INITIAL.Q',
-                 'STATUS.json','METRICS.jsonl','RESULTADO.LOG','RESULTADO.json'):
+                 'STATUS.json','METRICS.jsonl','RESULTADO.LOG','RESULTADO.json',
+                 'FEEDBACK.jsonl','FEEDBACK_BEST.json','RECOVERY.jsonl'):
         path=folder/name
         if path.exists(): shutil.copy2(path,backup/name)
     return backup
@@ -55,6 +56,45 @@ def migrate_lessons(learner,meta,folder):
     meta['best_complete']=False; meta['best_eligible']=False
     print(f'Reanudando con lessons2: pesos y contadores conservados; {removed} muestras de ejercicios '
           f'con recompensa anterior retiradas. Respaldo: {backup}',flush=True)
+
+
+def migrate_stability(learner,meta,folder,contract):
+    """Respaldar lessons1..3 y arrancar la revision desde la mejor politica compatible."""
+    import numpy as np
+    backup=backup_training(folder,'lessons4-stability')
+    source='LAST'
+    if (folder/'BEST.npz').exists():
+        # Un BEST ajeno o con otra arquitectura no debe sustituir silenciosamente a LAST.
+        with np.load(folder/'BEST.npz',allow_pickle=False) as archive:
+            best=json.loads(str(archive['meta']))
+        if ((best['hidden'],best['width'])==(learner.hidden,learner.width) and
+                best.get('extra',{}).get('contract',{}).get('profile') in
+                ('L11-lessons1-sgd-batch','L11-lessons2-sgd-batch','L11-lessons3-feedback-sgd-batch')):
+            learner.restore_policy(folder/'BEST.npz'); source='BEST'
+    learner.project_controls(include_target=True)
+    learner.count=0; learner.head=0; learner.rate=contract['rate']
+    # Las metricas anteriores describen otra politica; conservarlas solo en el respaldo.
+    for name in ('feedback','curriculum','recovery'): meta.pop(name,None)
+    meta.update(contract=contract,progress=0,update_credit=0,champion=None,stale=0,
+                baselines=None,skills=None,last_quality=None,quality_decisions=None,
+                best_complete=False,best_eligible=False,
+                migration=dict(source=source,backup=str(backup),profile=TRAINING_PROFILE))
+    print(f'Actualizando a lessons4 desde {source}: controles vinculados, replay y mediciones nuevos; '
+          f'contadores/RNG conservados. Respaldo: {backup}',flush=True)
+
+
+def regression(quality,champion):
+    """Detectar caidas emparejadas relevantes, sin reaccionar a una fluctuacion aislada."""
+    import numpy as np
+    differences=np.asarray(champion['utilities'])-np.asarray(quality['utilities'])
+    loss=float(differences.mean())
+    margin=1.96*float(differences.std(ddof=1))/np.sqrt(len(differences))
+    deterioration=(quality['points']<.8*champion['points'] or
+                   quality['seconds']<.9*champion['seconds'] or
+                   quality['blocked_fraction']>champion['blocked_fraction']+.08 or
+                   quality.get('opposed_fraction',0)>.1)
+    return dict(detected=bool(loss>max(margin,.5,.25*abs(champion['utility'])) and deterioration),
+                utility_loss=loss,uncertainty_margin=float(margin))
 
 
 class ProgressDisplay:
@@ -170,6 +210,8 @@ def evaluate(learner,count=32,first=100000,policy='network',lesson=0,cancel=None
                 reversals=sum(r['reversals'] for r in reports)/decisions,
                 key_fractions=(np.array([r['keys'] for r in reports]).sum(axis=0)/decisions).tolist(),
                 action_histogram=histogram.tolist(),utility=mean('utility'),
+                opposed_fraction=float(sum(value for mask,value in enumerate(histogram)
+                                           if (mask&5)==5 or (mask&10)==10)/decisions),
                 utilities=[r['utility'] for r in reports])
 
 
@@ -201,7 +243,7 @@ def improves(quality,champion):
                 quality['blocked_fraction']<=wall_limit)
 
 
-def final_report(folder,learner,quality,quality_decisions,curriculum,skill_results,baselines,settings,reason,deployment,feedback=None):
+def final_report(folder,learner,quality,quality_decisions,curriculum,skill_results,baselines,settings,reason,deployment,feedback=None,recovery=None):
     """Explicar resultados medidos sin confundir LAST, BEST y la red seleccionada."""
     import numpy as np
     from projects.Arcade_IA.tools.ai.train import write_json
@@ -246,15 +288,20 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
     report=dict(format=1,finished_utc=datetime.now(timezone.utc).isoformat(),reason=reason,
                 verdict=verdict,decisions=learner.decisions,episodes=learner.episodes,
                 feedback=feedback.summary(learner.decisions) if feedback is not None else None,
+                profile=TRAINING_PROFILE,learning_rate=learner.rate,recovery=recovery,
                 current_evaluation=current,evaluated_decisions=quality_decisions,quality=quality,
                 curriculum=snapshot,skills=skill_results,best=best,deployment=deployment,
                 scope='Simulador numerico; partidas con limite de tiempo. No garantiza puntaje futuro en ARCADE.')
     lines=['','RESULTADO FINAL NAVIA L/v11',f'Fin: {reason}',f'Red actual: {verdict}']
+    if recovery is not None:
+        lines.append(f"Recuperaciones por regresion: {recovery['count']}; tasa efectiva: {learner.rate:g}.")
     if feedback is not None:
         summary=report['feedback']
         lines.append(f"Feedback automatico: {summary['accepted']} cambios aceptados, "
                      f"{summary['rejected']} rechazados; ultima decision: {summary['last_outcome']}.")
         lines.append('Fase: '+('entrenamiento final con feedback fijo.' if feedback.phase=='final' else 'calibracion de feedback.'))
+        lines.append(f"Factores explorados: {summary['factors_tested']}/{summary['factors_total']}; "
+                     'el elegido es el mejor probado, no un optimo demostrado.')
         if summary['trial'] is not None:
             lines.append('Prueba de feedback pendiente; puede continuarse desde LAST, sin declararla aprobada.')
 
@@ -274,6 +321,8 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
                      f"tiempo bloqueado en paredes: {metrics['blocked_fraction']:.1%}.")
         if 'time_limit_rate' in metrics:
             lines.append(f"  Partidas que llegan vivas al limite: {metrics['time_limit_rate']:.1%}.")
+        if 'opposed_fraction' in metrics:
+            lines.append(f"  Decisiones con controles opuestos: {metrics['opposed_fraction']:.1%}.")
 
     scores('Ultima evaluacion de LAST' if current else 'Evaluacion anterior de LAST, no del estado final',quality)
     if skill_results:
@@ -323,6 +372,8 @@ def deploy(folder,settings,cancel=None):
     learner,meta=SectorLearner.load(folder/'BEST.npz')
     if meta.get('contract',{}).get('profile')!=TRAINING_PROFILE:
         raise RuntimeError('Reanuda el entrenamiento para medir un candidato con el contrato actual.')
+    if not learner.controls_projected():
+        raise RuntimeError('El candidato no conserva el contrato de controles vinculados.')
     confirmed=meta.get('curriculum',{})
     measurements=meta.get('skills',{})
     if (meta.get('feedback',{}).get('phase')!='final' or
@@ -442,21 +493,26 @@ def train(args,settings,folder):
                       skill_episodes=settings.getint('skill_episodes'),
                       epsilon_start=settings.getfloat('exploration_start'),epsilon_end=settings.getfloat('exploration_end'),
                       epsilon_steps=settings.getint('exploration_steps'),
-                      lesson_exploration=settings.getfloat('lesson_exploration',fallback=.15))
-        previous_contract={k:v for k,v in contract.items() if k!='lesson_exploration'}
-        previous_contract['profile']='L11-lessons1-sgd-batch'
-        migrate=meta.get('contract')==previous_contract
-        upgrade_feedback=meta.get('contract')==dict(contract,profile='L11-lessons2-sgd-batch')
-        if meta.get('contract') is not None and meta['contract']!=contract and not (migrate or upgrade_feedback):
+                      lesson_exploration=settings.getfloat('lesson_exploration',fallback=.15),
+                      recovery_patience=settings.getint('recovery_patience',fallback=3),
+                      recovery_min_rate=settings.getfloat('recovery_min_rate',fallback=.0005))
+        old_profile=meta.get('contract',{}).get('profile')
+        migrate=old_profile in ('L11-lessons1-sgd-batch','L11-lessons2-sgd-batch',
+                               'L11-lessons3-feedback-sgd-batch')
+        if meta.get('contract') is not None and meta['contract']!=contract and not migrate:
             raise ValueError('Configuracion distinta del checkpoint L/v11; usa otra --folder.')
-        if learner.capacity!=contract['capacity'] or learner.rate!=contract['rate']:
-            raise ValueError('Capacidad/tasa distintas del checkpoint; usa otra --folder.')
-        if migrate: migrate_lessons(learner,meta,folder)
-        if upgrade_feedback:
-            backup=backup_training(folder,'lessons3-feedback')
-            print(f'Actualizando feedback: pesos, memoria y contadores conservados. Respaldo: {backup}',flush=True)
-            meta['best_complete']=False; meta['best_eligible']=False
+        if learner.capacity!=contract['capacity']:
+            raise ValueError('Capacidad distinta del checkpoint; usa otra --folder.')
+        if migrate:
+            migrate_stability(learner,meta,folder,contract)
+        elif not contract['recovery_min_rate']<=learner.rate<=contract['rate']:
+            raise ValueError('Tasa efectiva del checkpoint fuera de los limites configurados.')
+        elif not checkpoint.exists():
+            # INITIAL.Q conserva el modelo original; solo la nueva politica se proyecta.
+            learner.project_controls(include_target=True)
         feedback=RewardFeedback(learner,settings,meta.get('feedback'))
+        if not learner.controls_projected():
+            raise ValueError('El checkpoint actual no conserva los controles vinculados.')
         env=SectorBatch(count,seed=settings.getint('seed'),shaping=True)
         env.feedback=dict(feedback.factors)
         curriculum=Lessons(settings.getint('lesson_min_decisions'),settings.getfloat('lesson_success'),
@@ -464,14 +520,12 @@ def train(args,settings,folder):
         if checkpoint.exists():
             if not meta.get('environment'): raise ValueError('Faltan escenas para reanudar LAST.npz')
             env.restore(meta['environment'])
-            if migrate:
-                # Reiniciar solo escenas cuya recompensa se acaba de cambiar.
-                rows=np.flatnonzero((env.lesson==1)|(env.lesson==4))
-                curriculum.reset(env,rows)
+            if migrate: curriculum.reset(env,np.arange(count))
         else: curriculum.reset(env,np.arange(count))
         progress=int(meta.get('progress',0)); credit=int(meta.get('update_credit',0))
         champion=meta.get('champion'); stale=int(meta.get('stale',0))
         best_eligible=bool(meta.get('best_eligible',False))
+        recovery=dict(meta.get('recovery') or dict(count=0,bad_evaluations=0,last_event=None))
         baselines=meta.get('baselines')
         start=learner.decisions; episodes_start=learner.episodes
         limit=start+requested_steps if mode=='steps' else None
@@ -483,7 +537,7 @@ def train(args,settings,folder):
             curriculum.passes=[0]*4; curriculum.scores=[0.]*4
         last_save=time.perf_counter(); last_status=last_save; last_status_warning=None
         feedback_published=False; last_feedback_warning=None
-        job=dict(state='running',pid=os.getpid(),version=11,environments=count,
+        job=dict(state='running',pid=os.getpid(),version=11,profile=TRAINING_PROFILE,environments=count,
                  started_utc=started_utc,headless=True,mode=mode,time_limit_seconds=time_limit)
         stopped=False
 
@@ -508,6 +562,7 @@ def train(args,settings,folder):
                        last_evaluation=last_quality,evaluated_decisions=quality_decisions,
                        curriculum=curriculum.snapshot(),skills=skill_results,
                        feedback=feedback.summary(learner.decisions),
+                       learning_rate=learner.rate,recovery=recovery,
                        exploration=max(contract['epsilon_end'],contract['epsilon_start']-
                                        (contract['epsilon_start']-contract['epsilon_end'])*
                                        min(progress/contract['epsilon_steps'],1)))
@@ -554,6 +609,8 @@ def train(args,settings,folder):
                              f"{job['feedback']['trial_limit']} pruebas; "
                              f"faltan {job['feedback']['steps_remaining']:,} steps" if feedback.phase=='calibration' else
                              'Entrenamiento final: feedback elegido fijo'),
+                            f"Tasa efectiva: {learner.rate:g} | Recuperaciones: {recovery['count']} | "
+                            f"Factores explorados: {job['feedback']['factors_tested']}/{job['feedback']['factors_total']}",
                             measurement],force=force)
 
         def publish_feedback():
@@ -581,6 +638,7 @@ def train(args,settings,folder):
                        baselines=baselines,skills=skill_results,best_complete=meta.get('best_complete',False),
                        best_eligible=best_eligible,
                        feedback=feedback.snapshot(),
+                       recovery=dict(recovery),migration=meta.get('migration'),
                        initial_sha256=meta.get('initial_sha256'),last_quality=last_quality,
                        quality_decisions=quality_decisions)
             learner.save(checkpoint,extra); learner.export(folder/'CANDIDATE.Q'); publish_feedback(); status()
@@ -646,10 +704,12 @@ def train(args,settings,folder):
                         finally:
                             validation_seconds+=time.perf_counter()-begun
                         event=feedback.observe(learner,measured_feedback)
+                    event.update(profile=TRAINING_PROFILE,started_utc=started_utc)
                     env.feedback=dict(feedback.factors); credit=0; loss=None
                     if event['restored']:
                         last_quality=None; quality_decisions=None; skill_results=None
                         curriculum.passes=[0]*4; curriculum.scores=[0.]*4
+                    recovery['bad_evaluations']=0
                     # El guardado final conserva tambien el controlador si falla el registro auxiliar.
                     try:
                         with (folder/'FEEDBACK.jsonl').open('a',encoding='utf-8') as log:
@@ -698,7 +758,39 @@ def train(args,settings,folder):
                     with (folder/'METRICS.jsonl').open('a',encoding='utf-8') as log:
                         log.write(json.dumps(dict(profile=TRAINING_PROFILE,decisions=learner.decisions,
                                                   quality=quality,skills=skill_results,
-                                                  curriculum=curriculum.snapshot(),best=better,eligible=accepted))+'\n')
+                                                  curriculum=curriculum.snapshot(),best=better,eligible=accepted,
+                                                  learning_rate=learner.rate))+'\n')
+                    if feedback.phase=='final' and champion is not None:
+                        evidence=regression(quality,champion)
+                        recovery['bad_evaluations']=(recovery['bad_evaluations']+1
+                                                      if evidence['detected'] and not better else 0)
+                        if recovery['bad_evaluations']>=contract['recovery_patience']:
+                            # Solo el BEST del contrato y feedback actuales es un ancla valida.
+                            restored=learner.restore_policy(folder/'BEST.npz',profile=TRAINING_PROFILE,
+                                                            factors=feedback.accepted)
+                            previous_rate=learner.rate
+                            learner.rate=max(contract['recovery_min_rate'],learner.rate*.5)
+                            learner.count=0; learner.head=0; credit=0; loss=None; stale=0
+                            curriculum=Lessons(settings.getint('lesson_min_decisions'),
+                                               settings.getfloat('lesson_success'),
+                                               settings.getfloat('normal_fraction'),restored['curriculum'])
+                            curriculum.passes=[0]*4
+                            curriculum.reset(env,np.arange(count)); obs=env.inputs()
+                            last_quality=None; quality_decisions=None; skill_results=None
+                            recovery['count']+=1; recovery['bad_evaluations']=0
+                            event=dict(profile=TRAINING_PROFILE,started_utc=started_utc,
+                                       decisions=learner.decisions,source='BEST',evidence=evidence,
+                                       rejected_quality=quality,previous_rate=previous_rate,rate=learner.rate,
+                                       count=recovery['count'])
+                            recovery['last_event']=event
+                            # LAST conserva el evento aunque falle este registro auxiliar.
+                            try:
+                                with (folder/'RECOVERY.jsonl').open('a',encoding='utf-8') as log:
+                                    log.write(json.dumps(event)+'\n')
+                            except OSError as exc:
+                                print(f'AVISO: RECOVERY.jsonl pendiente; recuperacion guardada en LAST. {exc}',
+                                      file=sys.stderr,flush=True)
+                            show('Recuperada politica BEST; tasa reducida',force=True)
                     show('Guardando evaluacion y checkpoint',force=True)
                     save(); last_save=time.perf_counter(); next_evaluation=progress+interval
                     show('Entrenando',force=True)
@@ -744,7 +836,8 @@ def train(args,settings,folder):
                 deployment=dict(state='not_deployed',message=str(exc))
                 print(str(exc),flush=True)
         job['result_report']=final_report(folder,learner,last_quality,quality_decisions,curriculum,
-                                           skill_results,baselines,settings,finish_reason,deployment,feedback)
+                                           skill_results,baselines,settings,finish_reason,deployment,feedback,
+                                           recovery=recovery)
         status()
     return 0
 
@@ -783,12 +876,13 @@ def main(argv=None):
                             ('lesson_min_decisions',1,100000000),('patience',1,1000),('steps',0,1000000000),
                             ('exploration_steps',1,1000000000)):
         if not lower<=training.getint(key)<=upper: parser.error(f'{key}: {lower}..{upper}')
-    for key,default,lower,upper in (('feedback_steps',1000000,1024,1000000000),
+    for key,default,lower,upper in (('feedback_steps',250000,1024,1000000000),
                                    ('feedback_episodes',24,2,256),('feedback_rounds',3,1,8),
-                                   ('feedback_trials',18,1,1000)):
+                                   ('feedback_trials',18,1,1000),('recovery_patience',3,2,100)):
         if not lower<=training.getint(key,fallback=default)<=upper: parser.error(f'{key}: {lower}..{upper}')
     training.getboolean('feedback_enabled',fallback=True)
     if not (0<training.getfloat('learning_rate')<=.1 and 0<training.getfloat('lesson_success')<=1 and
+            0<training.getfloat('recovery_min_rate',fallback=.0005)<=training.getfloat('learning_rate') and
             .1<=training.getfloat('normal_fraction')<=.9 and 5<=training.getfloat('save_seconds')<=3600 and
             0<=training.getfloat('exploration_end')<=training.getfloat('exploration_start')<=1 and
             0<=training.getfloat('lesson_exploration',fallback=.15)<=1 and

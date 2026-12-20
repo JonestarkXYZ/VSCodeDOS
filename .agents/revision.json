@@ -1,10 +1,10 @@
 {
   "estado": "válido",
   "version_formato": "2.0",
-  "actualizado_utc": "2026-12-20T05:04:05+00:00",
+  "actualizado_utc": "2026-12-20T16:09:24+00:00",
   "archivos": 124,
   "conexiones": 422,
-  "simbolos": 2438,
+  "simbolos": 2452,
   "comportamientos": 116,
   "extractores": {
     "c_cpp_lexico": 35,
@@ -20,11 +20,11 @@
   "tipos_simbolo": {
     "alias_tipo": 8,
     "archivo": 124,
-    "atributo": 152,
+    "atributo": 154,
     "bloque_malla": 29,
     "campo": 244,
     "clase": 26,
-    "clave_ini": 59,
+    "clave_ini": 61,
     "clave_json": 191,
     "declaracion_funcion": 13,
     "enum": 3,
@@ -32,14 +32,14 @@
     "funcion": 408,
     "macro": 124,
     "macro_funcion": 13,
-    "metodo": 318,
+    "metodo": 325,
     "miembro_enum": 24,
-    "seccion": 170,
+    "seccion": 171,
     "seccion_ini": 6,
     "struct": 37,
-    "variable": 485
+    "variable": 487
   },
-  "conexiones_entre_simbolos": 2889,
+  "conexiones_entre_simbolos": 2899,
   "evidencias": 422,
   "sha256": "bytes reales del árbol de trabajo",
   "comprobaciones": [

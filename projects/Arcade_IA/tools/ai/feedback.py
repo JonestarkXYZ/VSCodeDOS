@@ -11,7 +11,7 @@ class RewardFeedback:
     """Cambiar un coeficiente por bloque; no cambiar la nota de evaluacion."""
     def __init__(self,learner,settings,saved=None):
         self.enabled=settings.getboolean('feedback_enabled',fallback=True)
-        self.config=dict(steps=settings.getint('feedback_steps',fallback=1000000),
+        self.config=dict(steps=settings.getint('feedback_steps',fallback=250000),
                          episodes=settings.getint('feedback_episodes',fallback=24),
                          rounds=settings.getint('feedback_rounds',fallback=3),
                          step=settings.getfloat('feedback_step',fallback=.1),
@@ -21,17 +21,20 @@ class RewardFeedback:
                          hours=settings.getfloat('feedback_hours',fallback=1.))
         self.accepted={name:1. for name in FACTORS}; self.factors=dict(self.accepted)
         self.coordinate=0; self.direction=1; self.opposite=False; self.step=self.config['step']
+        self.factor_steps={name:self.step for name in FACTORS}
+        self.tested={name:0 for name in FACTORS}
         self.baseline=None; self.anchor=None; self.trial=None; self.rounds=0
         self.accepted_trials=0; self.rejected_trials=0; self.last_event=None
-        self.due_at=learner.decisions+self.config['steps']
+        # Medir el punto de partida antes del primer bloque, sin exigir aprender para evaluarlo.
+        self.due_at=learner.decisions
         self.restored_on_load=False
         self.phase='calibration'; self.calibration_seconds=0.; self.last_clock=time.perf_counter()
         if saved is not None:
-            if saved.get('format')!=1 or saved.get('config')!=self.config:
+            if saved.get('format')!=2 or saved.get('config')!=self.config:
                 raise ValueError('Configuracion de feedback distinta del checkpoint; conservar sus parametros.')
             for name in ('accepted','factors','coordinate','direction','opposite','step','baseline','anchor',
                          'trial','rounds','accepted_trials','rejected_trials','last_event','due_at',
-                         'phase','calibration_seconds'):
+                         'phase','calibration_seconds','factor_steps','tested'):
                 setattr(self,name,saved[name])
             for values in (self.accepted,self.factors):
                 if set(values)!=set(FACTORS) or any(
@@ -43,6 +46,12 @@ class RewardFeedback:
                     (self.trial is not None and self.anchor is None) or
                     self.phase not in ('calibration','final') or self.calibration_seconds<0):
                 raise ValueError('Estado de busqueda de feedback invalido')
+            if (set(self.factor_steps)!=set(FACTORS) or set(self.tested)!=set(FACTORS) or
+                    any(not self.config['step']/8<=value<=self.config['step']
+                        for value in self.factor_steps.values()) or
+                    any(not isinstance(value,int) or value<0 for value in self.tested.values()) or
+                    self.step!=self.factor_steps[FACTORS[self.coordinate]]):
+                raise ValueError('Pasos o cobertura de feedback invalidos')
             if self.anchor is not None:
                 utilities=np.asarray(self.baseline.get('utilities',[]))
                 if (utilities.shape!=(self.config['episodes']*self.config['rounds'],) or
@@ -101,6 +110,14 @@ class RewardFeedback:
         # Contadores, RNG y escenas no retroceden: cuentan el trabajo realmente procesado.
         self._clear_replay(learner)
 
+    def _advance(self,shrink=False):
+        """Cada factor tiene su paso: fallar paredes no vuelve diminuto el ajuste de curacion."""
+        name=FACTORS[self.coordinate]
+        if shrink: self.factor_steps[name]=max(self.config['step']/8,self.step*.5)
+        self.coordinate=(self.coordinate+1)%len(FACTORS)
+        self.direction=1; self.opposite=False
+        self.step=self.factor_steps[FACTORS[self.coordinate]]
+
     def _propose(self,learner):
         name=FACTORS[self.coordinate]; before=self.accepted[name]
         candidate=float(np.clip(before*(1+self.direction*self.step),
@@ -108,9 +125,7 @@ class RewardFeedback:
         if abs(candidate-before)<1e-9:
             if self.opposite:
                 # La otra direccion ya queda fuera del rango; no repetir una prueba rechazada.
-                self.coordinate=(self.coordinate+1)%len(FACTORS)
-                self.direction=1; self.opposite=False
-                self.step=max(self.config['step']/8,self.step*.5)
+                self._advance(shrink=True)
                 return self._propose(learner)
             self.direction=-self.direction
             candidate=float(np.clip(before*(1+self.direction*self.step),
@@ -145,6 +160,7 @@ class RewardFeedback:
             self.baseline=measured; self._capture(learner)
             event['outcome']='reference'
         else:
+            self.tested[self.trial['name']]+=1
             differences=np.asarray(measured['utilities'])-np.asarray(self.baseline['utilities'])
             margin=1.96*float(differences.std(ddof=1))/np.sqrt(len(differences))
             gain=float(differences.mean())
@@ -160,20 +176,20 @@ class RewardFeedback:
             if accepted:
                 self.accepted=dict(self.factors); self.baseline=measured
                 self._capture(learner); self.accepted_trials+=1; self.opposite=False
+                # Recorrer los demas factores antes de refinar una direccion favorable.
+                self._advance()
             else:
                 self._restore(learner); self.rejected_trials+=1; restored=True
                 if not self.opposite:
                     self.direction=-self.direction; self.opposite=True
                 else:
-                    self.coordinate=(self.coordinate+1)%len(FACTORS)
-                    self.direction=1; self.opposite=False
-                    self.step=max(self.config['step']/8,self.step*.5)
+                    self._advance(shrink=True)
         if self.accepted_trials+self.rejected_trials>=self.config['trials'] or self.expired():
             restored=self._finish(learner) or restored
         else:
             self._propose(learner)
         event.update(restored=restored,next_trial=dict(self.trial) if self.trial is not None else None,
-                     phase=self.phase,accepted_factors=dict(self.accepted))
+                     phase=self.phase,accepted_factors=dict(self.accepted),tested=dict(self.tested))
         self.last_event=event
         return event
 
@@ -186,14 +202,16 @@ class RewardFeedback:
                     calibration_time_remaining=max(0,self.config['hours']*3600-self.calibration_seconds)
                     if self.phase=='calibration' and self.config['hours'] else None,
                     trial=self.trial,factors=dict(self.factors),accepted_factors=dict(self.accepted),
+                    tested=dict(self.tested),factors_tested=sum(value>0 for value in self.tested.values()),
+                    factors_total=len(FACTORS),factor_steps=dict(self.factor_steps),
                     baseline={k:v for k,v in (self.baseline or {}).items() if k!='utilities'},
                     last_outcome=(self.last_event or {}).get('outcome'))
 
     def snapshot(self):
         """Guardar tambien la referencia para poder parar/reanudar a mitad de un bloque."""
-        self._tick(); state=dict(format=1,config=dict(self.config))
+        self._tick(); state=dict(format=2,config=dict(self.config))
         for name in ('accepted','factors','coordinate','direction','opposite','step','baseline','anchor',
                      'trial','rounds','accepted_trials','rejected_trials','last_event','due_at',
-                     'phase','calibration_seconds'):
+                     'phase','calibration_seconds','factor_steps','tested'):
             state[name]=getattr(self,name)
         return state

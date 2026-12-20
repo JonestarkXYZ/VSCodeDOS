@@ -159,3 +159,41 @@ entrenamiento final con los coeficientes elegidos fijos. Limitar calibracion a
 incluyen ambas fases. Conservar la mejor politica aceptada para iniciar la fase
 final y escribir FEEDBACK_BEST.json. Al reanudar una fase final no recalibrar.
 "Mejor" significa el mejor de los conjuntos probados, no un optimo garantizado.
+
+## Revision de la tanda completa del 20 de diciembre: lessons4
+
+Evidencia leida, sin ejecutar simulaciones: 28800 s, 175199360 transiciones
+nuevas, 3500 evaluaciones y 7854 s midiendo (27 %). BEST obtuvo 462.5 puntos
+y 52.19 s; la ultima medicion 278.125 puntos y 38.42 s. En esta ultima, el
+70.82 % de acciones combina las dos direcciones verticales opuestas. Los siete
+ajustes completos de feedback fueron rechazados; la busqueda redujo su paso
+global al cambiar de factor y no recorrio todos los coeficientes.
+
+1. Mantener formato NAVNN09, sensores, fisica y decodificador de modelos antiguos.
+   En el aprendiz nuevo proyectar las filas de salida de cada eje a pesos
+   opuestos. Los sesgos comparten un margen negativo minimo .02, conservando
+   un desplazamiento aprendido: no pueden activar ambos sentidos y existe una
+   zona de reposo. La misma red exportada conserva esta propiedad en ARCADE,
+   sin cambiar su lector. Evitar opuestos sin eliminar quieto y movimientos axiales.
+   Explorar solo las 18 combinaciones fisicas (nueve movimientos y disparo).
+2. Versionar entrenamiento como lessons4. Antes de migrar respaldar checkpoints,
+   informes y feedback; recuperar pesos/objetivo de BEST compatible si existe,
+   conservar contadores historicos y RNG de LAST, proyectar controles y vaciar
+   replay. Reiniciar mediciones, referencias y calibracion; no reutilizar como
+   evidencia actual evaluaciones de pesos anteriores a la proyeccion.
+3. Reducir tasa y reutilizacion de muestras por transicion; mantener tasa efectiva
+   en checkpoint. Recuperar pesos/objetivo de BEST actual tras tres evaluaciones
+   consecutivas de regresion significativa, reducir tasa hasta un minimo y
+   vaciar replay. Conservar contadores y registrar recuperaciones en STATUS,
+   checkpoint y registro. No retroceder a candidatos con otro perfil de feedback.
+4. Evaluar cada 500000 transiciones, conservando 32 partidas y 16 por habilidad;
+   no abaratar criterios de aprobacion ni ejecutar holdout al vencer ocho horas.
+   Medir contradicciones de controles y mostrar recuperaciones/tasa efectiva.
+5. Usar bloques de feedback de 250000 transiciones. Cada factor conserva un paso
+   propio; reducirlo solo despues de probar ambas direcciones del mismo factor.
+   Dar una primera vuelta completa antes de afinarlo. Registrar cobertura por
+   factor; no confundir rechazos o ausencia de mejora con un optimo demostrado.
+6. Actualizar guia, mapa principal y submapas mediante publicador/verificador.
+   Revision estatica y de diferencias solamente: sin pruebas, compilacion DOS,
+   evaluaciones ni entrenamiento, segun indicacion del usuario. Hacer commit
+   de fuentes/configuracion/documentacion/mapas, conservando datos entrenados.
