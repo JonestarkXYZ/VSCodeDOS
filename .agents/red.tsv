@@ -59,13 +59,13 @@ F	72	projects/Arcade_IA/src/NAVPAR.H	NAVCOOR6/NAVEXP05 continuo, transacciones y
 F	69	projects/Arcade_IA/src/NAVPOL.H	Sensores y control compartidos; cinco teclas nuevas y acciones antiguas aisladas
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
 F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
-F	130	projects/Arcade_IA/tools/ai/feedback.py	Calibracion acotada con pasos por factor, cobertura y politica aceptada recuperable
+F	130	projects/Arcade_IA/tools/ai/feedback.py	Calibracion reanudable: fase, parametros, avance, pasos por factor y referencias versionadas
 F	84	projects/Arcade_IA/tools/ai/network.py	Redes softsign, formatos versionados y persistencia atomica con reintentos Windows
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
 F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/v11, ayudas de ejercicios y repaso adaptativo con habilidades confirmadas
 F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD proyectado L/v11, controles vinculados, exploracion legal y recuperacion de politica
 F	86	projects/Arcade_IA/tools/ai/train.py	Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9
-F	129	projects/Arcade_IA/tools/ai/train_sectors.py	L/v11 lessons4: migra desde BEST, calibra feedback y recupera regresiones con tasa adaptativa
+F	129	projects/Arcade_IA/tools/ai/train_sectors.py	L/v11 lessons4: conserva feedback al migrar, repara reinicios y recupera regresiones
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
@@ -545,3 +545,5 @@ E	129	i	127
 E	129	i	128
 E	129	i	130
 E	129	r	75
+E	130	c	128
+E	130	i	128

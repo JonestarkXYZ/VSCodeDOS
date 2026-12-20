@@ -63,7 +63,10 @@ def migrate_stability(learner,meta,folder,contract):
     import numpy as np
     backup=backup_training(folder,'lessons4-stability')
     source='LAST'
-    if (folder/'BEST.npz').exists():
+    saved_feedback=meta.get('feedback')
+    pending_trial=bool(saved_feedback and saved_feedback.get('phase')=='calibration' and
+                       saved_feedback.get('trial') is not None)
+    if not pending_trial and (folder/'BEST.npz').exists():
         # Un BEST ajeno o con otra arquitectura no debe sustituir silenciosamente a LAST.
         with np.load(folder/'BEST.npz',allow_pickle=False) as archive:
             best=json.loads(str(archive['meta']))
@@ -73,14 +76,57 @@ def migrate_stability(learner,meta,folder,contract):
             learner.restore_policy(folder/'BEST.npz'); source='BEST'
     learner.project_controls(include_target=True)
     learner.count=0; learner.head=0; learner.rate=contract['rate']
+    if saved_feedback is not None:
+        from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
+        meta['feedback']=RewardFeedback.continue_saved(saved_feedback,learner.decisions,
+                                                       learner.decisions,project=True)
     # Las metricas anteriores describen otra politica; conservarlas solo en el respaldo.
-    for name in ('feedback','curriculum','recovery'): meta.pop(name,None)
+    for name in ('curriculum','recovery'): meta.pop(name,None)
     meta.update(contract=contract,progress=0,update_credit=0,champion=None,stale=0,
                 baselines=None,skills=None,last_quality=None,quality_decisions=None,
                 best_complete=False,best_eligible=False,
-                migration=dict(source=source,backup=str(backup),profile=TRAINING_PROFILE))
+                migration=dict(source=source,backup=str(backup),profile=TRAINING_PROFILE,
+                               feedback_preserved=True))
     print(f'Actualizando a lessons4 desde {source}: controles vinculados, replay y mediciones nuevos; '
           f'contadores/RNG conservados. Respaldo: {backup}',flush=True)
+
+
+def recover_migrated_feedback(learner,meta,folder,settings):
+    """Reparar una sola vez el reinicio de feedback de la primera migracion lessons4."""
+    import numpy as np
+    from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
+    migration=meta.get('migration')
+    if not migration or 'feedback_preserved' in migration: return False
+    current=meta.get('feedback',{})
+    if current.get('phase')!='calibration':
+        # Una busqueda nueva ya terminada tiene prioridad; no retroceder su aprendizaje.
+        migration['feedback_preserved']=True
+        return False
+    original=Path(migration['backup']).resolve()
+    if not original.is_relative_to((folder/'archive').resolve()):
+        raise ValueError('El respaldo de migracion no pertenece al archivo de esta carpeta')
+    with np.load(original/'LAST.npz',allow_pickle=False) as data:
+        previous=json.loads(str(data['meta']))
+    saved=previous.get('extra',{}).get('feedback')
+    if saved is None or saved.get('phase')!='final':
+        # Una calibracion parcial anterior no equivale a un perfil final elegido.
+        migration['feedback_preserved']=True
+        return False
+    backup=backup_training(folder,'feedback-resume')
+    controller=RewardFeedback(learner,settings,current)
+    if controller.anchor is not None:
+        # Conservar la ultima politica aceptada, descartando solo la prueba inconclusa.
+        controller._restore(learner)
+    learner.count=0; learner.head=0
+    meta['feedback']=RewardFeedback.continue_saved(saved,previous['decisions'],learner.decisions,project=True)
+    meta.update(update_credit=0,champion=None,stale=0,skills=None,last_quality=None,
+                quality_decisions=None,best_complete=False,best_eligible=False)
+    if meta.get('curriculum'):
+        meta['curriculum']['scores']=[0.]*4; meta['curriculum']['passes']=[0]*4
+    migration.update(feedback_preserved=True,feedback_source=str(original),feedback_repair_backup=str(backup))
+    print('Feedback final anterior recuperado del respaldo: no se repite la calibracion. '
+          f'Estado previo a la reparacion: {backup}',flush=True)
+    return True
 
 
 def regression(quality,champion):
@@ -300,7 +346,9 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
         lines.append(f"Feedback automatico: {summary['accepted']} cambios aceptados, "
                      f"{summary['rejected']} rechazados; ultima decision: {summary['last_outcome']}.")
         lines.append('Fase: '+('entrenamiento final con feedback fijo.' if feedback.phase=='final' else 'calibracion de feedback.'))
-        lines.append(f"Factores explorados: {summary['factors_tested']}/{summary['factors_total']}; "
+        coverage=(f"{summary['factors_tested']}/{summary['factors_total']}"
+                  if summary['factors_tested'] is not None else 'sin conteo historico por factor')
+        lines.append(f"Factores explorados: {coverage}; "
                      'el elegido es el mejor probado, no un optimo demostrado.')
         if summary['trial'] is not None:
             lines.append('Prueba de feedback pendiente; puede continuarse desde LAST, sin declararla aprobada.')
@@ -510,6 +558,7 @@ def train(args,settings,folder):
         elif not checkpoint.exists():
             # INITIAL.Q conserva el modelo original; solo la nueva politica se proyecta.
             learner.project_controls(include_target=True)
+        feedback_repaired=recover_migrated_feedback(learner,meta,folder,settings)
         feedback=RewardFeedback(learner,settings,meta.get('feedback'))
         if not learner.controls_projected():
             raise ValueError('El checkpoint actual no conserva los controles vinculados.')
@@ -520,7 +569,7 @@ def train(args,settings,folder):
         if checkpoint.exists():
             if not meta.get('environment'): raise ValueError('Faltan escenas para reanudar LAST.npz')
             env.restore(meta['environment'])
-            if migrate: curriculum.reset(env,np.arange(count))
+            if migrate or feedback_repaired: curriculum.reset(env,np.arange(count))
         else: curriculum.reset(env,np.arange(count))
         progress=int(meta.get('progress',0)); credit=int(meta.get('update_credit',0))
         champion=meta.get('champion'); stale=int(meta.get('stale',0))
@@ -599,6 +648,8 @@ def train(args,settings,folder):
             measurement=(f"Ultima evaluacion (D={quality_decisions}): puntos={quality['points']:.1f} "
                          f"vida={quality['seconds']:.1f}s pared={quality['blocked_fraction']:.1%}"
                          if quality else 'Ultima evaluacion: pendiente')
+            coverage=(f"{job['feedback']['factors_tested']}/{job['feedback']['factors_total']}"
+                      if job['feedback']['factors_tested'] is not None else 'sin conteo historico')
             display.update([f'NAVIA L/v11 | {phase}',step,
                             timer,
                             f"Total historico: {learner.decisions:,} decisiones | {learner.episodes:,} episodios",
@@ -610,7 +661,7 @@ def train(args,settings,folder):
                              f"faltan {job['feedback']['steps_remaining']:,} steps" if feedback.phase=='calibration' else
                              'Entrenamiento final: feedback elegido fijo'),
                             f"Tasa efectiva: {learner.rate:g} | Recuperaciones: {recovery['count']} | "
-                            f"Factores explorados: {job['feedback']['factors_tested']}/{job['feedback']['factors_total']}",
+                            f"Factores explorados: {coverage}",
                             measurement],force=force)
 
         def publish_feedback():
@@ -620,8 +671,11 @@ def train(args,settings,folder):
             try:
                 write_json(folder/'FEEDBACK_BEST.json',dict(format=1,profile=TRAINING_PROFILE,
                            factors=dict(feedback.accepted),quality=feedback.baseline,
+                           historical_quality=feedback.historical_baseline,
                            search=feedback.summary(learner.decisions),config=feedback.config,
-                           scope=('Mejor conjunto probado; evaluacion fija, sin garantia de optimo global.'
+                           scope=('Perfil final conservado; referencia historica de otro contrato, sin aprobacion actual.'
+                                  if feedback.historical_baseline is not None and feedback.baseline is None else
+                                  'Mejor conjunto probado; evaluacion fija, sin garantia de optimo global.'
                                   if feedback.baseline is not None else 'Feedback base sin calibracion completa.')))
             except OSError as exc:
                 now=time.perf_counter()
@@ -645,6 +699,9 @@ def train(args,settings,folder):
 
         print(f'NAVIA L/v11: {count} simulaciones numericas, un aprendiz, replay {learner.capacity}.',flush=True)
         print('Sin ventanas. Ctrl+C guarda; --status consulta; --stop solicita parada.',flush=True)
+        print(f"Feedback {'reanudado' if meta.get('feedback') else 'nuevo'}: fase {feedback.phase}; "
+              f"{feedback.accepted_trials+feedback.rejected_trials}/{feedback.config['trials']} pruebas; "
+              f"tiempo activo conservado {duration(feedback.calibration_seconds)}.",flush=True)
         if deadline is not None: print(f'Limite real de esta ejecucion: {duration(time_limit)}; guardado al vencer.',flush=True)
         obs=env.inputs()
         try:
@@ -657,6 +714,15 @@ def train(args,settings,folder):
                     initial=evaluate(reference,contract['validation'],cancel=cancelled)
                     initial['policy']='previous_model'; measured.append(initial)
                 baselines=measured
+            if feedback.reference_pending and not feedback.expired():
+                show('Actualizando referencia de feedback; bloque conservado',force=True)
+                begun=time.perf_counter()
+                try:
+                    feedback.refresh_reference(learner,lambda:[
+                        evaluate(learner,feedback.config['episodes'],first=300000+index*10000,cancel=cancelled)
+                        for index in range(feedback.config['rounds'])])
+                finally:
+                    validation_seconds+=time.perf_counter()-begun
             show('Entrenando',force=True)
             while limit is None or learner.decisions<limit:
                 now=time.perf_counter()

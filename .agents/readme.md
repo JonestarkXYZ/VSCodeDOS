@@ -135,8 +135,14 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Conserva quieto y movimientos axiales. Explora solo 18
   mascaras reales; formato NAVNN09 y lectores de modelos anteriores no cambian.
   Migrar lessons1..3 respalda checkpoints/informes/feedback, toma politica de BEST
-  compatible o LAST, proyecta y reinicia replay, escenas, curriculum, exploracion,
-  referencias y calibracion. Conserva contadores/RNG de LAST. Requiere evidencia nueva.
+  compatible o LAST (si hay prueba de feedback pendiente conserva LAST), proyecta
+  y reinicia replay, escenas, curriculum, exploracion y referencias del juego.
+  Conserva contadores/RNG de LAST y fase/factores/tiempo/avance del feedback.
+  Al convertir format1 a format2 conserva parametros guardados y bloque restante;
+  remide solo el ancla si cambia la proyeccion. No reutiliza metricas antiguas.
+  recover_migrated_feedback repara una sola vez el reinicio de la primera migracion:
+  bajo bloqueo, respalda y recupera feedback final del LAST del respaldo registrado
+  si el actual sigue calibrando. Conserva politica aceptada actual; marca trazabilidad.
   SGD inicial .005, dos ajustes cada 128 transiciones; evaluacion cada 500000 con
   32 partidas y 16 por habilidad. Tres regresiones significativas consecutivas
   recuperan BEST actual del mismo feedback, reducen tasa hasta .0005 y vacian
@@ -157,7 +163,8 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
   dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
   FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
-  finales mantienen el perfil sin recalibrar. lessons4 no ejecutado ni probado.
+  finales mantienen el perfil sin recalibrar. Los defaults del INI inicializan
+  busquedas nuevas; al reanudar manda LAST. Correccion de reanudacion no ejecutada.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

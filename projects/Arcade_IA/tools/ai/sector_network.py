@@ -56,15 +56,18 @@ class SectorLearner(Learner):
     def project_controls(self,include_target=False):
         """Pesos opuestos y margen de reposo; conservar inferencia DOS y movimientos axiales."""
         groups=(self.weights,self.target) if include_target else (self.weights,)
-        for group in groups:
-            output=group[-1]
-            for positive,negative in ((0,2),(1,3)):
-                difference=(output[positive,:-1]-output[negative,:-1])*F(.5)
-                common=min(-CONTROL_DEADZONE,(output[positive,-1]+output[negative,-1])*F(.5))
-                offset=np.clip((output[positive,-1]-output[negative,-1])*F(.5),-1-common,1+common)
-                output[positive,:-1]=difference; output[negative,:-1]=-difference
-                # Una zona neutral evita convertir cada eje en una eleccion forzosa +/-.
-                output[positive,-1]=common+offset; output[negative,-1]=common-offset
+        for group in groups: self.project_output(group[-1])
+
+    @staticmethod
+    def project_output(output):
+        """La migracion de anclas usa exactamente la proyeccion del aprendiz."""
+        for positive,negative in ((0,2),(1,3)):
+            difference=(output[positive,:-1]-output[negative,:-1])*F(.5)
+            common=min(-CONTROL_DEADZONE,(output[positive,-1]+output[negative,-1])*F(.5))
+            offset=np.clip((output[positive,-1]-output[negative,-1])*F(.5),-1-common,1+common)
+            output[positive,:-1]=difference; output[negative,:-1]=-difference
+            # Una zona neutral evita convertir cada eje en una eleccion forzosa +/-.
+            output[positive,-1]=common+offset; output[negative,-1]=common-offset
 
     @staticmethod
     def projected_output(output):

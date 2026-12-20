@@ -11,7 +11,8 @@ puntos y 38.42 s. Los controles verticales se cancelaban en el 70.82 % de las
 decisiones finales. Evaluar consumio 7854 s (27 %). No se aprobo ni desplego.
 Estos son registros de la revision anterior, no resultados de lessons4.
 El contrato actual lessons4 vincula controles opuestos, recupera politicas ante
-regresiones y reduce la frecuencia de medicion. No se ha ejecutado ni probado.
+regresiones y reduce la frecuencia de medicion. La correccion posterior de
+reanudacion del feedback no se ha ejecutado ni probado.
 
 ## Arranque
 
@@ -166,8 +167,12 @@ Al reanudar lessons1..3, copia checkpoints, informes y feedback a
 native11/archive/*-before-lessons4-stability. Usa pesos/objetivo de BEST si su
 arquitectura y perfil son compatibles; en otro caso conserva LAST. Mantiene los
 contadores historicos y RNG de LAST. Proyecta las salidas, fija la tasa nueva,
-vacia replay y reinicia escenas, exploracion, curriculum, referencias y
-calibracion. Las mediciones antiguas siguen respaldadas y no aprueban la politica
+vacia replay y reinicia escenas, exploracion, curriculum y referencias del juego.
+Conserva el feedback guardado: fase, factores, tiempo activo, pruebas, direccion
+y transiciones restantes. Una calibracion finalizada no vuelve a empezar.
+Si habia una prueba pendiente conserva LAST en lugar de BEST; proyecta tambien
+la politica aceptada y remide solo su referencia antes de continuar ese bloque.
+Las mediciones antiguas siguen respaldadas y no aprueban la politica
 proyectada. BEST activo se sustituye solo con nuevas mediciones de lessons4;
 el lector de despliegue rechaza entretanto su contrato anterior. No cambia el
 modelo seleccionado en ARCADE ni escribe sobre L*.Q al migrar.
@@ -244,8 +249,22 @@ automatico al reanudar lee LAST, que incluye ese mismo perfil, no requiere copia
 valores a mano. Si no se completo ninguna comparacion, conserva el feedback base
 y lo indica. El mejor es el mejor de los probados, no un optimo garantizado.
 feedback_enabled=false fija el ultimo perfil aceptado y omite nuevas busquedas;
-si habia una prueba pendiente, recupera su politica aceptada. Conservar los otros
-parametros de feedback al reanudar para no mezclar protocolos de comparacion.
+si habia una prueba pendiente, recupera su politica aceptada. Los parametros
+se leen de LAST al reanudar: los valores del INI inicializan solamente
+busquedas nuevas. Cambiar defaults no elimina una calibracion ni su avance.
+
+La primera migracion lessons4 eliminaba el feedback de lessons3. Si ese arranque
+ya ocurrio y LAST sigue calibrando, el siguiente inicio consulta el LAST del
+respaldo registrado en migration.backup. Si alli habia fase final, respalda el
+estado actual, descarta solo su prueba inconclusa, conserva la politica aceptada
+actual y recupera los coeficientes/fase/contadores de la calibracion terminada.
+Marca feedback_preserved en LAST para hacerlo una sola vez. Si la busqueda nueva
+ya termino, no retrocede su resultado. La reparacion se hace al iniciar bajo
+el bloqueo del aprendiz; no modifica archivos de un proceso en ejecucion.
+El mensaje inicial indica fase reanudada y pruebas/tiempo activo conservados.
+El formato anterior no tenia conteo por factor: se indica como historico no
+registrado. FEEDBACK_BEST separa quality actual de historical_quality anterior;
+conservar los coeficientes no aprueba automaticamente una politica nueva.
 
 Los numeros durante calibracion corresponden a pruebas. No hay promocion de
 BEST ni despliegue desde esa fase. La aprobacion final sigue exigiendo todas las
@@ -386,7 +405,7 @@ mantiene el observador historico y su limite 2x. Los actores calculan trazas
 solo cuando toca dibujar. Los ocho sectores reutilizan geometria de objetos
 dentro de una observacion y la invalidan antes del estado siguiente.
 
-No se ejecutaron pruebas, evaluaciones ni entrenamiento de lessons4 durante este
-cambio. Se revisaron fuentes, configuracion y registros anteriores, y se
+No se ejecutaron pruebas, evaluaciones ni entrenamiento durante esta correccion
+de reanudacion. Se revisaron fuentes, configuracion y checkpoints, y se
 actualizaron/verificaron mapa y submapas. La siguiente tanda debe medir su efecto
 real; las mejoras de puntaje, estabilidad y velocidad aun no estan demostradas.

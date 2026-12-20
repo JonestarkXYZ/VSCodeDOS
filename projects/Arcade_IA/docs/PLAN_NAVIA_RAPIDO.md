@@ -197,3 +197,25 @@ global al cambiar de factor y no recorrio todos los coeficientes.
    Revision estatica y de diferencias solamente: sin pruebas, compilacion DOS,
    evaluaciones ni entrenamiento, segun indicacion del usuario. Hacer commit
    de fuentes/configuracion/documentacion/mapas, conservando datos entrenados.
+
+## Reanudacion de feedback sin reiniciar por una migracion
+
+El arranque observado de lessons4 tiene fase calibration, mientras el LAST de
+su respaldo before-lessons4-stability conserva phase=final y siete pruebas
+rechazadas tras una hora. migrate_stability eliminaba feedback junto con las
+mediciones. Corregir antes de modificar el controlador:
+
+- Conservar coeficientes, fase, contadores, tiempo activo, coordenada/direccion
+  y transiciones restantes de la prueba al convertir feedback format1 a format2.
+  Usar parametros de busqueda guardados, sin reiniciar por los nuevos defaults.
+- Final sigue final. Calibracion pendiente conserva LAST y su prueba, en lugar
+  de tomar BEST ajeno a ella. Proyectar tambien su politica aceptada; si cambia
+  el contrato de acciones, remedir solo la referencia antes de continuar el
+  bloque restante. No comparar con metricas de pesos previos a la proyeccion.
+- Reparar una sola vez la migracion ya realizada, usando su ruta de respaldo:
+  si ese checkpoint tenia final y el actual sigue calibrando por el reinicio,
+  recuperar politica aceptada actual, feedback final anterior y contadores.
+  Respaldar antes; vaciar replay e invalidar mediciones de la prueba descartada.
+- Guardar trazabilidad dentro de LAST y explicar fase/progreso al arrancar.
+  No tocar checkpoints del proceso abierto ni detenerlo desde esta revision.
+  Actualizar guia, mapas/submapas y commit. Sin ejecutar entrenamiento ni pruebas.

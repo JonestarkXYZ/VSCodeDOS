@@ -1,6 +1,7 @@
 # Python local: environments/windows/venv/Scripts/python.exe (Linux: venv/bin/python).
 """Busqueda gradual de recompensas con evaluacion fija y politica recuperable."""
 from __future__ import annotations
+import copy
 import numpy as np
 import time
 
@@ -9,6 +10,36 @@ FACTORS=('wall','hit','death','kill','heal','dodge','empty','shot','lesson')
 
 class RewardFeedback:
     """Cambiar un coeficiente por bloque; no cambiar la nota de evaluacion."""
+    @staticmethod
+    def continue_saved(saved,source_decisions,decisions,project=False):
+        """Convertir el estado guardado, conservando fase, busqueda y resto del bloque."""
+        if saved.get('format') not in (1,2):
+            raise ValueError('Formato de feedback guardado desconocido')
+        state=copy.deepcopy(saved)
+        state['due_at']=decisions+max(0,state['due_at']-source_decisions)
+        if state['format']==1:
+            state['factor_steps']={name:state['config']['step'] for name in FACTORS}
+            state['factor_steps'][FACTORS[state['coordinate']]]=state['step']
+            state['tested']={name:0 for name in FACTORS}
+            # El protocolo anterior no guardaba el conteo por factor dentro de LAST.
+            state['coverage_known']=False
+        state['format']=2
+        state.setdefault('reference_pending',False)
+        if project and state['baseline'] is not None:
+            state['historical_baseline']=copy.deepcopy(state['baseline'])
+            if state['phase']=='calibration':
+                from projects.Arcade_IA.tools.ai.sector_network import SectorLearner
+                for group in ('weights','target'):
+                    output=np.asarray(state['anchor'][group][-1],dtype=np.float32)
+                    SectorLearner.project_output(output)
+                    state['anchor'][group][-1]=output.tolist()
+                # La busqueda sigue donde iba; solo la referencia de la nueva politica se remide.
+                state['reference_pending']=True
+            else:
+                state['baseline']=None; state['anchor']=None
+                state['reference_pending']=False
+        return state
+
     def __init__(self,learner,settings,saved=None):
         self.enabled=settings.getboolean('feedback_enabled',fallback=True)
         self.config=dict(steps=settings.getint('feedback_steps',fallback=250000),
@@ -19,6 +50,17 @@ class RewardFeedback:
                          maximum=settings.getfloat('feedback_max',fallback=3.),
                          trials=settings.getint('feedback_trials',fallback=18),
                          hours=settings.getfloat('feedback_hours',fallback=1.))
+        if saved is not None:
+            # El INI inicializa busquedas nuevas; reanudar usa los parametros de LAST.
+            if saved.get('format')!=2 or set(saved.get('config',{}))!=set(self.config):
+                raise ValueError('Configuracion de feedback guardada incompleta')
+            self.config=dict(saved['config'])
+        if not (1024<=self.config['steps']<=1000000000 and 2<=self.config['episodes']<=256 and
+                1<=self.config['rounds']<=8 and .01<=self.config['step']<=.25 and
+                .1<=self.config['minimum']<=1<=self.config['maximum']<=10 and
+                self.config['minimum']<self.config['maximum'] and 1<=self.config['trials']<=1000 and
+                0<=self.config['hours']<=8760):
+            raise ValueError('Parametros de feedback guardados fuera de rango')
         self.accepted={name:1. for name in FACTORS}; self.factors=dict(self.accepted)
         self.coordinate=0; self.direction=1; self.opposite=False; self.step=self.config['step']
         self.factor_steps={name:self.step for name in FACTORS}
@@ -28,14 +70,15 @@ class RewardFeedback:
         # Medir el punto de partida antes del primer bloque, sin exigir aprender para evaluarlo.
         self.due_at=learner.decisions
         self.restored_on_load=False
+        self.reference_pending=False; self.historical_baseline=None; self.coverage_known=True
         self.phase='calibration'; self.calibration_seconds=0.; self.last_clock=time.perf_counter()
         if saved is not None:
-            if saved.get('format')!=2 or saved.get('config')!=self.config:
-                raise ValueError('Configuracion de feedback distinta del checkpoint; conservar sus parametros.')
             for name in ('accepted','factors','coordinate','direction','opposite','step','baseline','anchor',
                          'trial','rounds','accepted_trials','rejected_trials','last_event','due_at',
                          'phase','calibration_seconds','factor_steps','tested'):
                 setattr(self,name,saved[name])
+            for name in ('reference_pending','historical_baseline','coverage_known'):
+                setattr(self,name,saved.get(name,getattr(self,name)))
             for values in (self.accepted,self.factors):
                 if set(values)!=set(FACTORS) or any(
                         not self.config['minimum']<=value<=self.config['maximum'] for value in values.values()):
@@ -69,7 +112,26 @@ class RewardFeedback:
             self._restore(learner); self.factors=dict(self.accepted); self.trial=None
             self.due_at=learner.decisions+self.config['steps']
             self.restored_on_load=True
-        if not self.enabled: self.phase='final'
+        if not self.enabled:
+            self.phase='final'
+            if self.reference_pending:
+                self.historical_baseline=self.baseline; self.baseline=None; self.anchor=None
+                self.reference_pending=False
+
+    def refresh_reference(self,learner,measure):
+        """Remedir el ancla sin entrenar ni perder el candidato/replay de una prueba pendiente."""
+        if not self.reference_pending: return
+        candidate={group:[array.copy() for array in getattr(learner,group)]
+                   for group in ('weights','target')}
+        try:
+            for group in ('weights','target'):
+                for current,stored in zip(getattr(learner,group),self.anchor[group]): current[:]=stored
+            reports=measure()
+        finally:
+            # Ctrl+C o vencimiento tambien restauran la prueba original antes de guardar LAST.
+            for group in ('weights','target'):
+                for current,stored in zip(getattr(learner,group),candidate[group]): current[:]=stored
+        self.baseline=self.combine(reports); self.reference_pending=False
 
     def _tick(self):
         """Contar solo tiempo activo de calibracion; una pausa entre tandas no consume horas."""
@@ -140,6 +202,10 @@ class RewardFeedback:
         self._tick(); restored=False
         if self.trial is not None and self.factors!=self.accepted:
             self._restore(learner); restored=True
+        if self.reference_pending:
+            # Si vence el presupuesto antes de remedir, no publicar la referencia antigua como actual.
+            self.historical_baseline=self.baseline; self.baseline=None; self.anchor=None
+            self.reference_pending=False
         self.factors=dict(self.accepted); self.trial=None; self.phase='final'
         return restored
 
@@ -153,6 +219,7 @@ class RewardFeedback:
 
     def observe(self,learner,reports):
         """Aceptar mejora emparejada; si falla, recuperar pesos y explorar otra direccion."""
+        if self.reference_pending: raise ValueError('Falta actualizar la referencia de feedback migrada')
         measured=self.combine(reports); self.rounds+=1; restored=False
         event=dict(round=self.rounds,decisions=learner.decisions,measured=measured,
                    trial=dict(self.trial) if self.trial is not None else None)
@@ -202,9 +269,13 @@ class RewardFeedback:
                     calibration_time_remaining=max(0,self.config['hours']*3600-self.calibration_seconds)
                     if self.phase=='calibration' and self.config['hours'] else None,
                     trial=self.trial,factors=dict(self.factors),accepted_factors=dict(self.accepted),
-                    tested=dict(self.tested),factors_tested=sum(value>0 for value in self.tested.values()),
+                    tested=dict(self.tested),factors_tested=sum(value>0 for value in self.tested.values())
+                    if self.coverage_known else None,
                     factors_total=len(FACTORS),factor_steps=dict(self.factor_steps),
+                    coverage_known=self.coverage_known,reference_pending=self.reference_pending,
+                    config=dict(self.config),
                     baseline={k:v for k,v in (self.baseline or {}).items() if k!='utilities'},
+                    historical_baseline={k:v for k,v in (self.historical_baseline or {}).items() if k!='utilities'},
                     last_outcome=(self.last_event or {}).get('outcome'))
 
     def snapshot(self):
@@ -212,6 +283,7 @@ class RewardFeedback:
         self._tick(); state=dict(format=2,config=dict(self.config))
         for name in ('accepted','factors','coordinate','direction','opposite','step','baseline','anchor',
                      'trial','rounds','accepted_trials','rejected_trials','last_event','due_at',
-                     'phase','calibration_seconds','factor_steps','tested'):
+                     'phase','calibration_seconds','factor_steps','tested','reference_pending',
+                     'historical_baseline','coverage_known'):
             state[name]=getattr(self,name)
         return state
