@@ -17,7 +17,7 @@ import traceback
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT.parents[1]
-TRAINING_PROFILE='L11-lessons2-sgd-batch'
+TRAINING_PROFILE='L11-lessons3-feedback-sgd-batch'
 
 
 class TrainingStopped(Exception):
@@ -31,14 +31,20 @@ def duration(seconds):
     return f'{hours:02d}:{minutes:02d}:{seconds:02d}'
 
 
-def migrate_lessons(learner,meta,folder):
-    """Conservar la red y respaldar lessons1 antes de cambiar sus recompensas."""
-    backup=folder/'archive'/datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f-before-lessons2')
+def backup_training(folder,label):
+    """Respaldar el estado existente antes de actualizar un contrato de entrenamiento."""
+    backup=folder/'archive'/(datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f-before-')+label)
     backup.mkdir(parents=True)
     for name in ('LAST.npz','BEST.npz','BEST.PREV.npz','BEST.Q','CANDIDATE.Q','INITIAL.Q',
                  'STATUS.json','METRICS.jsonl','RESULTADO.LOG','RESULTADO.json'):
         path=folder/name
         if path.exists(): shutil.copy2(path,backup/name)
+    return backup
+
+
+def migrate_lessons(learner,meta,folder):
+    """Conservar la red y respaldar lessons1 antes de cambiar sus recompensas."""
+    backup=backup_training(folder,'lessons2')
     import numpy as np
     # Solo paredes/recuperacion cambian de recompensa. Las demas muestras siguen validas.
     keep=np.flatnonzero((learner.lessons[:learner.count]!=1)&(learner.lessons[:learner.count]!=4))
@@ -195,7 +201,7 @@ def improves(quality,champion):
                 quality['blocked_fraction']<=wall_limit)
 
 
-def final_report(folder,learner,quality,quality_decisions,curriculum,skill_results,baselines,settings,reason,deployment):
+def final_report(folder,learner,quality,quality_decisions,curriculum,skill_results,baselines,settings,reason,deployment,feedback=None):
     """Explicar resultados medidos sin confundir LAST, BEST y la red seleccionada."""
     import numpy as np
     from projects.Arcade_IA.tools.ai.train import write_json
@@ -204,6 +210,8 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
     current=bool(quality is not None and quality_decisions==learner.decisions)
     if not current:
         verdict='SIN EVALUACION DEL ULTIMO ESTADO'
+    elif feedback is not None and feedback.phase!='final':
+        verdict='CALIBRACION DE FEEDBACK PENDIENTE; ENTRENAMIENTO FINAL AUN NO INICIADO'
     elif not curriculum.complete:
         verdict=f"APRENDIZAJE PENDIENTE: fase {snapshot['name']}"
     elif not eligible(quality,baselines):
@@ -237,10 +245,18 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
             best=dict(read_error=str(exc))
     report=dict(format=1,finished_utc=datetime.now(timezone.utc).isoformat(),reason=reason,
                 verdict=verdict,decisions=learner.decisions,episodes=learner.episodes,
+                feedback=feedback.summary(learner.decisions) if feedback is not None else None,
                 current_evaluation=current,evaluated_decisions=quality_decisions,quality=quality,
                 curriculum=snapshot,skills=skill_results,best=best,deployment=deployment,
                 scope='Simulador numerico; partidas con limite de tiempo. No garantiza puntaje futuro en ARCADE.')
     lines=['','RESULTADO FINAL NAVIA L/v11',f'Fin: {reason}',f'Red actual: {verdict}']
+    if feedback is not None:
+        summary=report['feedback']
+        lines.append(f"Feedback automatico: {summary['accepted']} cambios aceptados, "
+                     f"{summary['rejected']} rechazados; ultima decision: {summary['last_outcome']}.")
+        lines.append('Fase: '+('entrenamiento final con feedback fijo.' if feedback.phase=='final' else 'calibracion de feedback.'))
+        if summary['trial'] is not None:
+            lines.append('Prueba de feedback pendiente; puede continuarse desde LAST, sin declararla aprobada.')
 
     def scores(label,metrics):
         if not metrics:
@@ -266,7 +282,7 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
     if best and 'read_error' not in best:
         holdout=best['holdout']
         if not best['current_rules']:
-            best_verdict='PENDIENTE: candidato anterior a las reglas lessons2'
+            best_verdict='PENDIENTE: candidato anterior al contrato de entrenamiento actual'
         elif not best['curriculum_complete']:
             best_verdict='PENDIENTE: no completo las habilidades'
         elif not best['eligible']:
@@ -306,10 +322,11 @@ def deploy(folder,settings,cancel=None):
     if cancel is not None and cancel(): raise TrainingStopped()
     learner,meta=SectorLearner.load(folder/'BEST.npz')
     if meta.get('contract',{}).get('profile')!=TRAINING_PROFILE:
-        raise RuntimeError('Reanuda el entrenamiento para medir un candidato con las reglas lessons2.')
+        raise RuntimeError('Reanuda el entrenamiento para medir un candidato con el contrato actual.')
     confirmed=meta.get('curriculum',{})
     measurements=meta.get('skills',{})
-    if (not meta.get('eligible') or not meta.get('curriculum_complete') or
+    if (meta.get('feedback',{}).get('phase')!='final' or
+            not meta.get('eligible') or not meta.get('curriculum_complete') or
             not confirmed.get('complete') or
             any(measurements.get(name,{}).get('success_rate',0)<settings.getfloat('lesson_success')
                 for name in ('paredes','esquiva','punteria','recuperacion'))):
@@ -359,6 +376,7 @@ def train(args,settings,folder):
     import numpy as np
     from projects.Arcade_IA.tools.ai.sector_network import SectorLearner
     from projects.Arcade_IA.tools.ai.sector_environment import SectorBatch,Lessons
+    from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
     from projects.Arcade_IA.tools.ai.train import writer,orderly_interrupts,write_json
     with writer(folder),orderly_interrupts() as stop_requested,ProgressDisplay() as display:
         started=time.perf_counter()
@@ -428,12 +446,19 @@ def train(args,settings,folder):
         previous_contract={k:v for k,v in contract.items() if k!='lesson_exploration'}
         previous_contract['profile']='L11-lessons1-sgd-batch'
         migrate=meta.get('contract')==previous_contract
-        if meta.get('contract') is not None and meta['contract']!=contract and not migrate:
+        upgrade_feedback=meta.get('contract')==dict(contract,profile='L11-lessons2-sgd-batch')
+        if meta.get('contract') is not None and meta['contract']!=contract and not (migrate or upgrade_feedback):
             raise ValueError('Configuracion distinta del checkpoint L/v11; usa otra --folder.')
         if learner.capacity!=contract['capacity'] or learner.rate!=contract['rate']:
             raise ValueError('Capacidad/tasa distintas del checkpoint; usa otra --folder.')
         if migrate: migrate_lessons(learner,meta,folder)
+        if upgrade_feedback:
+            backup=backup_training(folder,'lessons3-feedback')
+            print(f'Actualizando feedback: pesos, memoria y contadores conservados. Respaldo: {backup}',flush=True)
+            meta['best_complete']=False; meta['best_eligible']=False
+        feedback=RewardFeedback(learner,settings,meta.get('feedback'))
         env=SectorBatch(count,seed=settings.getint('seed'),shaping=True)
+        env.feedback=dict(feedback.factors)
         curriculum=Lessons(settings.getint('lesson_min_decisions'),settings.getfloat('lesson_success'),
                            settings.getfloat('normal_fraction'),meta.get('curriculum'))
         if checkpoint.exists():
@@ -453,7 +478,11 @@ def train(args,settings,folder):
         interval=settings.getint('evaluate_every'); next_evaluation=progress+interval
         compute_seconds=0.; validation_seconds=0.; loss=None; skill_results=meta.get('skills')
         last_quality=meta.get('last_quality'); quality_decisions=meta.get('quality_decisions')
+        if feedback.restored_on_load:
+            last_quality=None; quality_decisions=None; skill_results=None
+            curriculum.passes=[0]*4; curriculum.scores=[0.]*4
         last_save=time.perf_counter(); last_status=last_save; last_status_warning=None
+        feedback_published=False; last_feedback_warning=None
         job=dict(state='running',pid=os.getpid(),version=11,environments=count,
                  started_utc=started_utc,headless=True,mode=mode,time_limit_seconds=time_limit)
         stopped=False
@@ -478,6 +507,7 @@ def train(args,settings,folder):
                        validation_seconds=validation_seconds,last_loss=loss,champion=champion,
                        last_evaluation=last_quality,evaluated_decisions=quality_decisions,
                        curriculum=curriculum.snapshot(),skills=skill_results,
+                       feedback=feedback.summary(learner.decisions),
                        exploration=max(contract['epsilon_end'],contract['epsilon_start']-
                                        (contract['epsilon_start']-contract['epsilon_end'])*
                                        min(progress/contract['epsilon_steps'],1)))
@@ -520,16 +550,40 @@ def train(args,settings,folder):
                             f"{job['decisions_per_second']:.0f} decisiones/s | Replay: {learner.count:,} / {learner.capacity:,}",
                             f"Exploracion: {job['exploration']:.1%} (ejercicios {job['lesson_exploration']:.1%}) | "
                             f"Fase: {job['curriculum']['name']}",
+                            (f"Calibrando feedback: {job['feedback']['accepted']+job['feedback']['rejected']}/"
+                             f"{job['feedback']['trial_limit']} pruebas; "
+                             f"faltan {job['feedback']['steps_remaining']:,} steps" if feedback.phase=='calibration' else
+                             'Entrenamiento final: feedback elegido fijo'),
                             measurement],force=force)
+
+        def publish_feedback():
+            """Publicar el perfil elegido; si esta bloqueado, LAST conserva los mismos datos."""
+            nonlocal feedback_published,last_feedback_warning
+            if feedback.phase!='final' or feedback_published: return
+            try:
+                write_json(folder/'FEEDBACK_BEST.json',dict(format=1,profile=TRAINING_PROFILE,
+                           factors=dict(feedback.accepted),quality=feedback.baseline,
+                           search=feedback.summary(learner.decisions),config=feedback.config,
+                           scope=('Mejor conjunto probado; evaluacion fija, sin garantia de optimo global.'
+                                  if feedback.baseline is not None else 'Feedback base sin calibracion completa.')))
+            except OSError as exc:
+                now=time.perf_counter()
+                if last_feedback_warning is None or now-last_feedback_warning>=60:
+                    print(f'AVISO: FEEDBACK_BEST.json pendiente de publicar; conservado en LAST. {exc}',
+                          file=sys.stderr,flush=True)
+                    last_feedback_warning=now
+            else:
+                feedback_published=True
 
         def save():
             extra=dict(contract=contract,curriculum=curriculum.snapshot(),environment=env.snapshot(),
                        progress=progress,update_credit=credit,champion=champion,stale=stale,
                        baselines=baselines,skills=skill_results,best_complete=meta.get('best_complete',False),
                        best_eligible=best_eligible,
+                       feedback=feedback.snapshot(),
                        initial_sha256=meta.get('initial_sha256'),last_quality=last_quality,
                        quality_decisions=quality_decisions)
-            learner.save(checkpoint,extra); learner.export(folder/'CANDIDATE.Q'); status()
+            learner.save(checkpoint,extra); learner.export(folder/'CANDIDATE.Q'); publish_feedback(); status()
 
         print(f'NAVIA L/v11: {count} simulaciones numericas, un aprendiz, replay {learner.capacity}.',flush=True)
         print('Sin ventanas. Ctrl+C guarda; --status consulta; --stop solicita parada.',flush=True)
@@ -577,6 +631,34 @@ def train(args,settings,folder):
                 compute_seconds+=time.perf_counter()-begun
                 if cancelled():
                     stopped=finish_reason!='limite de tiempo'; break
+                if feedback.ready(learner.decisions):
+                    show('Evaluando ajuste de feedback',force=True)
+                    if feedback.expired():
+                        event=feedback.finish(learner)
+                    else:
+                        begun=time.perf_counter()
+                        try:
+                            # 300000..370000 estan separados de validacion/habilidades/holdout.
+                            measured_feedback=[evaluate(learner,feedback.config['episodes'],
+                                                        first=300000+index*10000,cancel=cancelled)
+                                               for index in range(feedback.config['rounds'])]
+                            if cancelled(): raise TrainingStopped()
+                        finally:
+                            validation_seconds+=time.perf_counter()-begun
+                        event=feedback.observe(learner,measured_feedback)
+                    env.feedback=dict(feedback.factors); credit=0; loss=None
+                    if event['restored']:
+                        last_quality=None; quality_decisions=None; skill_results=None
+                        curriculum.passes=[0]*4; curriculum.scores=[0.]*4
+                    # El guardado final conserva tambien el controlador si falla el registro auxiliar.
+                    try:
+                        with (folder/'FEEDBACK.jsonl').open('a',encoding='utf-8') as log:
+                            log.write(json.dumps(event)+'\n')
+                    except OSError as exc:
+                        print(f'AVISO: no se pudo escribir FEEDBACK.jsonl; la busqueda se conserva en LAST. {exc}',
+                              file=sys.stderr,flush=True)
+                    save(); last_save=time.perf_counter(); next_evaluation=progress
+                    show('Entrenando',force=True)
                 ending=((limit is not None and learner.decisions>=limit) or
                         bool(args.episodes and learner.episodes-episodes_start>=args.episodes))
                 if progress>=next_evaluation or ending:
@@ -601,13 +683,15 @@ def train(args,settings,folder):
                     # Priorizar candidatos aptos sin sobrescribir uno ya aprobado con otro incompleto.
                     rank=(complete and accepted,accepted)
                     previous_rank=(previous_complete and best_eligible,best_eligible)
-                    better=(rank>previous_rank or (rank==previous_rank and improves(quality,champion)))
+                    better=(feedback.phase=='final' and
+                            (rank>previous_rank or (rank==previous_rank and improves(quality,champion))))
                     if better:
                         champion=quality; stale=0; best_eligible=accepted
                         if (folder/'BEST.npz').exists(): shutil.copy2(folder/'BEST.npz',folder/'BEST.PREV.npz')
                         learner.save(folder/'BEST.npz',dict(quality=quality,eligible=accepted,
                                                            curriculum_complete=complete,contract=contract,
                                                            curriculum=curriculum.snapshot(),skills=skill_results,
+                                                           feedback=feedback.summary(learner.decisions),
                                                            initial_sha256=meta.get('initial_sha256')))
                         learner.export(folder/'BEST.Q'); meta['best_complete']=complete
                     else: stale+=1
@@ -619,7 +703,7 @@ def train(args,settings,folder):
                     save(); last_save=time.perf_counter(); next_evaluation=progress+interval
                     show('Entrenando',force=True)
                     bounded=(mode=='steps' or (mode=='episodes' and bool(args.episodes)))
-                    if bounded and curriculum.complete and stale>=settings.getint('patience'):
+                    if bounded and feedback.phase=='final' and curriculum.complete and stale>=settings.getint('patience'):
                         finish_reason='sin mejora medida en las ultimas evaluaciones'
                         break
                 now=time.perf_counter()
@@ -660,7 +744,7 @@ def train(args,settings,folder):
                 deployment=dict(state='not_deployed',message=str(exc))
                 print(str(exc),flush=True)
         job['result_report']=final_report(folder,learner,last_quality,quality_decisions,curriculum,
-                                           skill_results,baselines,settings,finish_reason,deployment)
+                                           skill_results,baselines,settings,finish_reason,deployment,feedback)
         status()
     return 0
 
@@ -699,11 +783,20 @@ def main(argv=None):
                             ('lesson_min_decisions',1,100000000),('patience',1,1000),('steps',0,1000000000),
                             ('exploration_steps',1,1000000000)):
         if not lower<=training.getint(key)<=upper: parser.error(f'{key}: {lower}..{upper}')
+    for key,default,lower,upper in (('feedback_steps',1000000,1024,1000000000),
+                                   ('feedback_episodes',24,2,256),('feedback_rounds',3,1,8),
+                                   ('feedback_trials',18,1,1000)):
+        if not lower<=training.getint(key,fallback=default)<=upper: parser.error(f'{key}: {lower}..{upper}')
+    training.getboolean('feedback_enabled',fallback=True)
     if not (0<training.getfloat('learning_rate')<=.1 and 0<training.getfloat('lesson_success')<=1 and
             .1<=training.getfloat('normal_fraction')<=.9 and 5<=training.getfloat('save_seconds')<=3600 and
             0<=training.getfloat('exploration_end')<=training.getfloat('exploration_start')<=1 and
             0<=training.getfloat('lesson_exploration',fallback=.15)<=1 and
-            0<=training.getfloat('time_hours',fallback=0)<=8760):
+            0<=training.getfloat('time_hours',fallback=0)<=8760 and
+            .01<=training.getfloat('feedback_step',fallback=.1)<=.25 and
+            .1<=training.getfloat('feedback_min',fallback=.5)<=1<=training.getfloat('feedback_max',fallback=3)<=10 and
+            training.getfloat('feedback_min',fallback=.5)<training.getfloat('feedback_max',fallback=3) and
+            0<=training.getfloat('feedback_hours',fallback=1)<=8760):
         parser.error('Tasa, curriculum, guardado, tiempo o exploracion fuera de rango')
     if max(training.getint('batch_size'),training.getint('warmup_decisions'))>training.getint('replay_capacity'):
         parser.error('Replay menor que lote o calentamiento')

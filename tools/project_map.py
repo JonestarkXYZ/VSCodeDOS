@@ -49,7 +49,8 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/tools/ai/environment.py": "Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360",
     "projects/Arcade_IA/tools/ai/network.py": "Redes softsign, formatos versionados y persistencia atomica con reintentos Windows",
     "projects/Arcade_IA/tools/ai/train.py": "Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9",
-    "projects/Arcade_IA/tools/ai/train_sectors.py": "Aprendiz L/v11 lessons2, tiempo limite, parada ordenada, migracion e informe de calidad",
+    "projects/Arcade_IA/tools/ai/train_sectors.py": "L/v11 lessons3: calibra feedback, fija perfil y entrena fase final con parada ordenada",
+    "projects/Arcade_IA/tools/ai/feedback.py": "Busca feedback acotado, recupera politica aceptada y fija coeficientes para entrenamiento final",
     "projects/Arcade_IA/tools/ai/sector_environment.py": "Fisica L/v11, ayudas de ejercicios y repaso adaptativo con habilidades confirmadas",
     "projects/Arcade_IA/tools/ai/sector_network.py": "Q factorizado L/v11, replay por habilidades, exploracion por fila y cabecera NAVNN09",
     "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Plan previo del motor L/v11 sin ventanas y alcance sin ejecutar pruebas",
@@ -380,11 +381,15 @@ def collect_edges(paths, ids):
             "Ejecuta el entrenador numerico habitual; --legacy conserva el flujo DOS")
     add("projects/Arcade_IA/tools/ai/train.py", "c", "projects/Arcade_IA/tools/ai/train_sectors.py", "from projects.Arcade_IA.tools.ai.train_sectors import",
         "Delega por defecto a L/v11; --native-v9 conserva el entrenador anterior")
-    for module in ("sector_environment", "sector_network", "train"):
+    for module in ("sector_environment", "sector_network", "train", "feedback"):
         add("projects/Arcade_IA/tools/ai/train_sectors.py", "i", f"projects/Arcade_IA/tools/ai/{module}.py",
             f"from projects.Arcade_IA.tools.ai.{module} import", "Usa simulacion, red o servicios comunes del aprendiz central")
     add("projects/Arcade_IA/tools/ai/sector_environment.py", "i", "projects/Arcade_IA/tools/ai/environment.py",
         "from projects.Arcade_IA.tools.ai.environment import", "Comparte fisica y reservas con el motor numerico anterior")
+    add("projects/Arcade_IA/tools/ai/sector_environment.py", "i", "projects/Arcade_IA/tools/ai/feedback.py",
+        "from projects.Arcade_IA.tools.ai.feedback import", "Comparte los nombres de multiplicadores; evaluacion usa todos a uno")
+    add("projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "d", "projects/Arcade_IA/tools/ai/feedback.py",
+        "projects/Arcade_IA/tools/ai/feedback.py", "Describe calibracion, rangos, recuperacion y perfil fijo para fase final")
     add("projects/Arcade_IA/tools/ai/sector_network.py", "i", "projects/Arcade_IA/tools/ai/network.py",
         "from projects.Arcade_IA.tools.ai.network import", "Reutiliza persistencia, softsign y estructuras de memoria")
     add("projects/Arcade_IA/tools/ai/train_sectors.py", "r", "projects/Arcade_IA/config/navia.ini",
@@ -565,7 +570,7 @@ def build_bundle(date, old_revision=None):
                   "al menos .15; exige 80% en dos mediciones consecutivas de todas las habilidades para graduar. "
                   "Ayudas solo al entrenar paredes/recuperacion, sin premiar esperar ni el arrastre del pickup. "
                   "Migracion lessons1 respaldada: conserva pesos/objetivo/RNG/contadores y filtra esas dos clases del replay. "
-                  "Partidas normales conservan recompensas y cien puntos por roca como ARCADE. Evaluacion epsilon cero, "
+                  "Partidas normales conservan fisica y cien puntos por roca como ARCADE; feedback escala solo recompensas de aprendizaje. Evaluacion epsilon cero, "
                   "semillas reservadas, paredes, impactos y mascaras. BEST prioriza elegibilidad/dominio; mejora de utilidad "
                   "admite bloqueo hasta max(.25, anterior+.02); ser elegible siempre exige bloqueo<=.25 y superar "
                   "utilidad/supervivencia de referencias, incluida INITIAL.Q. Desplegar exige dominio confirmado y holdout "
@@ -577,9 +582,18 @@ def build_bundle(date, old_revision=None):
                   "Correccion posterior no ejecutada: replace_file reintenta ocho veces errores Windows 5/32/33 "
                   "(espera total 2.25 s) en atomic_bytes y Learner.save. El bloqueo persistente de STATUS no aborta: "
                   "conserva estado en memoria, cuenta fallos y reintenta; avisa en stderr como maximo cada 60 s. "
-                  "Otros errores y fallos persistentes de checkpoints siguen visibles; sin suites ni nueva tanda",
-         "salidas": ["projects/Arcade_IA/logs/ai/native11/LAST.npz", "projects/Arcade_IA/logs/ai/native11/BEST.npz", "projects/Arcade_IA/logs/ai/native11/INITIAL.Q", "projects/Arcade_IA/logs/ai/native11/STATUS.json", "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG", "projects/Arcade_IA/logs/ai/native11/RESULTADO.json", "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/config/NAVIA.CFG"],
-         "evidencia": "SectorBatch, Lessons, SectorLearner, ProgressDisplay, migrate_lessons, train_sectors.train, evaluate, final_report y deploy"},
+                  "Otros errores y fallos persistentes de checkpoints siguen visibles. lessons3 no ejecutado: RewardFeedback "
+                  "calibra primero, con bloques de 1000000 muestras, tres rondas de 24 partidas y multiplicadores .5..3, "
+                  "paso .1 y un coeficiente cada vez. Semillas 300000+10000*r, distintas de validacion/holdout. "
+                  "Mejora de utilidad emparejada exige margen 1.96 errores estandar y protege puntos/vida/bloqueo/muertes. "
+                  "Si falla recupera pesos/objetivo aceptados; invierte direccion y reduce paso tras dos rechazos. "
+                  "Cambios de perfil vacian replay; contadores/RNG/escenas siguen avanzando. LAST conserva busqueda y referencia. "
+                  "Tras 18 pruebas o una hora activa fija el mejor perfil probado para la fase final, dentro de las ocho horas "
+                  "totales; reanudar fase final no recalibra. FEEDBACK_BEST.json exporta el perfil; FEEDBACK.jsonl registra "
+                  "decisiones. BEST y despliegue solo admiten fase final. Migrar lessons2 respalda y conserva red/memoria. "
+                  "Sin suites ni nueva tanda; no se garantiza optimo global, causalidad ni mejora de pilotaje",
+         "salidas": ["projects/Arcade_IA/logs/ai/native11/LAST.npz", "projects/Arcade_IA/logs/ai/native11/BEST.npz", "projects/Arcade_IA/logs/ai/native11/INITIAL.Q", "projects/Arcade_IA/logs/ai/native11/STATUS.json", "projects/Arcade_IA/logs/ai/native11/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native11/RESULTADO.LOG", "projects/Arcade_IA/logs/ai/native11/RESULTADO.json", "projects/Arcade_IA/logs/ai/native11/FEEDBACK.jsonl", "projects/Arcade_IA/logs/ai/native11/FEEDBACK_BEST.json", "projects/Arcade_IA/logs/ai/L{hidden}{width:02d}.Q", "projects/Arcade_IA/logs/ai/NET.CFG", "projects/Arcade_IA/config/NAVIA.CFG"],
+         "evidencia": "SectorBatch, Lessons, SectorLearner, RewardFeedback, ProgressDisplay, backup_training, migrate_lessons, train_sectors.train, evaluate, final_report y deploy"},
         {"id": "navia_nativo", "origen": "projects/Arcade_IA/tools/ai/train.py", "entrada": "projects/Arcade_IA/config/navia.ini y estados numericos de ARCADE",
          "regla": "Variante explicita --native-v9, sin DOSBox ni selector; --legacy conserva el CPP visual. Un aprendiz con 16 entornos, 32 entradas y rayos de 180 (v5/7 conservan 360), Double DQN/Adam y replay 32768. Curriculum global persistente: vacio, solo amarillos, solo rojos, solo blindados; cada fase recoge curriculum_steps=4096 decisiones redondeadas al lote. El vacio usa episodios de 2 s, no respawns ni bonus por esperar; conserva sensores libres y telemetria real. Los tipos se mantienen al reaparecer. Despues solo partidas normales con semilla del sistema guardada una vez. LAST guarda fase/progreso, escenas, RNG, objetivo, replay y optimizador; continuaciones antiguas inician una vez la fase vacia sin borrar pesos. Validacion/holdout siguen normales y reservados. Paciencia y despliegue automatico solo tras las cuatro fases. NAVNN07/version 9, softsign, pesos/sesgos [-1,1] y objetivo h(r/8+gamma*h_inversa(Qn)). native9 separa los datos antiguos; entrenamiento rechaza versiones 5/7. Configuracion > IA recarga; lectores 5/7 conservan 360 unidades",
          "salidas": ["projects/Arcade_IA/logs/ai/native9/LAST.npz", "projects/Arcade_IA/logs/ai/native9/BEST.npz", "projects/Arcade_IA/logs/ai/native9/METRICS.jsonl", "projects/Arcade_IA/logs/ai/native9/STATUS.json", "projects/Arcade_IA/logs/ai/NAVIA9.Q", "projects/Arcade_IA/logs/ai/NAVIA9.VAL", "projects/Arcade_IA/config/NAVIA.CFG"],
@@ -863,6 +877,13 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   perder atomicidad, compartido por atomic_bytes y Learner.save. Si solo STATUS
   sigue bloqueado, conserva estado en memoria y avisa a lo sumo cada 60 s;
   no aborta aprendizaje ni LAST. Otros errores permanecen visibles.
+  lessons3 incorpora feedback.py: calibra por bloques y rondas reservadas con
+  objetivo fijo, cambios acotados y recuperacion de politica si empeora. Vaciar
+  replay al cambiar recompensas evita mezclar perfiles; LAST guarda la busqueda.
+  Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
+  dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
+  FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
+  finales mantienen el perfil sin recalibrar. Revision no ejecutada ni probada.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

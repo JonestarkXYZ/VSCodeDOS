@@ -2,6 +2,7 @@
 """Fisica numerica L/v11, sectores de 45 grados y encuentros dirigidos."""
 import numpy as np
 from projects.Arcade_IA.tools.ai.environment import Batch, F, swept
+from projects.Arcade_IA.tools.ai.feedback import FACTORS
 
 DIRECTIONS=np.array([[-.707107,.707107],[0,1],[.707107,.707107],[-1,0],
                      [1,0],[-.707107,-.707107],[.707107,-.707107],[0,-1]],dtype=F)
@@ -13,6 +14,7 @@ class SectorBatch(Batch):
     def __init__(self,count=128,seed=1601,max_seconds=60,independent=False,shaping=False):
         # Reutilizar reservas/colisiones del motor anterior sin reinterpretar sus sensores.
         self.shaping=shaping  # Ayudas de recompensa exclusivas de ejercicios de entrenamiento.
+        self.feedback={name:1. for name in FACTORS}  # Evaluacion conserva siempre estos valores iniciales.
         super().__init__(count,seed,max_seconds,independent=independent,version=9)
         self.version=11
         self.life=np.zeros((count,3),F)
@@ -132,7 +134,7 @@ class SectorBatch(Batch):
         self.life_active[rows]=True
 
     def step(self,actions):
-        """Recompensa DOS normal; los ejercicios anaden un unico premio por objetivo."""
+        """Recompensas base escalables; fisica y metricas no dependen del feedback."""
         actions=np.asarray(actions,np.int16)
         if actions.shape!=(self.n,) or ((actions<0)|(actions>31)).any():
             raise ValueError('Mascaras de teclas invalidas')
@@ -140,6 +142,7 @@ class SectorBatch(Batch):
         old_kills=self.kills.copy(); old_shots=self.shots.copy()
         old_dodges=self.dodges.copy(); old_hits=self.hits.copy(); old_gains=self.gains.copy()
         previous=self.last.copy(); reward=np.zeros(self.n,F)
+        factors=self.feedback
         if self.shaping:
             ship_before=self.ship.copy(); life_before=self.life.copy()
             life_was_active=self.life_active.copy()
@@ -156,21 +159,21 @@ class SectorBatch(Batch):
             waiting=self.empty_pending&(~self.empty_charged)&live
             self.empty_clock+=waiting*F(.02)
             charged=waiting&(self.empty_clock>=F(1.99999))
-            reward[charged]-=F(.25); self.empty_charged[charged]=True
+            reward[charged]-=F(.25*factors['empty']); self.empty_charged[charged]=True
             blocked=live&((((actions&10)==2)&(self.ship[:,0]<=F(-107.99)))|
                           (((actions&10)==8)&(self.ship[:,0]>=F(107.99)))|
                           (((actions&5)==1)&(self.ship[:,2]>=F(99.99)))|
                           (((actions&5)==4)&(self.ship[:,2]<=F(-19.99))))
-            self.blocked_seconds+=blocked*F(.02); reward-=blocked*F(.002)
+            self.blocked_seconds+=blocked*F(.02); reward-=blocked*F(.002*factors['wall'])
             edge=live&((np.abs(self.ship[:,0])>96)|(self.ship[:,2]<-8)|(self.ship[:,2]>88))
             self.near_edge_seconds+=edge*F(.02)
         done=(self.lives==0)|(self.ticks>=self.episode_ticks)
-        reward+=(self.shots-old_shots)*F(.0001)+(self.kills-old_kills)*F(.02)
+        reward+=(self.shots-old_shots)*F(.0001*factors['shot'])+(self.kills-old_kills)*F(.02*factors['kill'])
         # Los puntos y la dificultad siguen ARCADE (100/roca). La recompensa
         # espaciada del entrenador DOS se conserva separada: +2 cada diez rocas.
-        reward+=((self.kills//10)-(old_kills//10))*F(2)+(self.dodges-old_dodges)*F(.05)
-        reward-=(self.lives==0)*running*F(5)+(self.hits-old_hits)*F(2)
-        reward+=(self.gains-old_gains)*F(1)-(self.shots-old_shots)*(~aimed)*F(.02)
+        reward+=((self.kills//10)-(old_kills//10))*F(2*factors['kill'])+(self.dodges-old_dodges)*F(.05*factors['dodge'])
+        reward-=(self.lives==0)*running*F(5*factors['death'])+(self.hits-old_hits)*F(2*factors['hit'])
+        reward+=(self.gains-old_gains)*F(factors['heal'])-(self.shots-old_shots)*(~aimed)*F(.02*factors['shot'])
         if self.shaping:
             # Pagar progreso controlado por la nave, nunca esperar ni el arrastre del pickup.
             wall_margin=lambda ship:np.minimum(
@@ -178,12 +181,12 @@ class SectorBatch(Batch):
                 np.where(self.wall_start[:,1]>0,100-ship[:,2],
                          np.where(self.wall_start[:,1]<0,ship[:,2]+20,16)))
             gain=np.clip(wall_margin(self.ship),0,16)-np.clip(wall_margin(ship_before),0,16)
-            reward+=np.where((self.lesson==1)&running,F(.08/16)*gain,F(0))
+            reward+=np.where((self.lesson==1)&running,F(.08/16*factors['lesson'])*gain,F(0))
             # Mantener fijo el objetivo anterior excluye su movimiento automatico.
             before=np.linalg.norm((life_before-ship_before)[:,[0,2]],axis=1)
             after=np.linalg.norm((life_before-self.ship)[:,[0,2]],axis=1)
             reward+=np.where((self.lesson==4)&life_was_active&running,
-                             F(.04)*np.clip((before-after)/F(12),-1,1),F(0))
+                             F(.04*factors['lesson'])*np.clip((before-after)/F(12),-1,1),F(0))
         # Cada objetivo se paga una vez. No hay premio por permanecer en el centro.
         margin_x=np.where(self.wall_start[:,0]>0,108-self.ship[:,0],self.ship[:,0]+108)
         margin_z=np.where(self.wall_start[:,1]>0,100-self.ship[:,2],self.ship[:,2]+20)
@@ -191,7 +194,7 @@ class SectorBatch(Batch):
         achieved=((self.lesson==1)&escaped)|((self.lesson==2)&(self.dodges>0)&(self.hits==0))|\
                  ((self.lesson==3)&(self.kills>0))|((self.lesson==4)&(self.gains>0))
         newly=achieved&(~self.success)&running
-        reward[newly]+=F(.25); self.success|=achieved
+        reward[newly]+=F(.25*factors['lesson']); self.success|=achieved
         done|=self.success&(self.lesson!=0)
         # Terminar un ejercicio evita acumular premios artificiales de su escena.
         self.episode_ticks[self.success&(self.lesson!=0)]=self.ticks[self.success&(self.lesson!=0)]

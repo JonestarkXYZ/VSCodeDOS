@@ -143,6 +143,13 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   perder atomicidad, compartido por atomic_bytes y Learner.save. Si solo STATUS
   sigue bloqueado, conserva estado en memoria y avisa a lo sumo cada 60 s;
   no aborta aprendizaje ni LAST. Otros errores permanecen visibles.
+  lessons3 incorpora feedback.py: calibra por bloques y rondas reservadas con
+  objetivo fijo, cambios acotados y recuperacion de politica si empeora. Vaciar
+  replay al cambiar recompensas evita mezclar perfiles; LAST guarda la busqueda.
+  Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
+  dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
+  FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
+  finales mantienen el perfil sin recalibrar. Revision no ejecutada ni probada.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

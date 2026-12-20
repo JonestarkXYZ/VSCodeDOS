@@ -88,12 +88,12 @@
 {"origen": 24, "tipo": "w", "destino": 15, "archivo": "tools/generate_trig_lut.py", "linea": 97, "motivo": "Escribe la tabla generada"}
 {"origen": 25, "tipo": "c", "destino": 23, "archivo": "tools/linux/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 26, "tipo": "c", "destino": 29, "archivo": "tools/linux/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
-{"origen": 27, "tipo": "c", "destino": 117, "archivo": "tools/project_map.py", "linea": 225, "motivo": "Carga el extractor documental separado sin ejecutar fuentes del proyecto"}
-{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 109, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 119, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 125, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 126, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 130, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "c", "destino": 117, "archivo": "tools/project_map.py", "linea": 226, "motivo": "Carga el extractor documental separado sin ejecutar fuentes del proyecto"}
+{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 110, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 120, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 126, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 127, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 131, "motivo": "Lee este archivo para validar conexiones declaradas"}
 {"origen": 29, "tipo": "r", "destino": 20, "archivo": "tools/setup_turboc3.py", "linea": 23, "motivo": "Instala el BAT propio dentro del toolchain"}
 {"origen": 30, "tipo": "c", "destino": 23, "archivo": "tools/windows/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 31, "tipo": "c", "destino": 29, "archivo": "tools/windows/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
@@ -396,23 +396,27 @@
 {"origen": 123, "tipo": "c", "destino": 120, "archivo": "tests/fixtures/SECTEST.CPP", "linea": 23, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
 {"origen": 123, "tipo": "i", "destino": 65, "archivo": "tests/fixtures/SECTEST.CPP", "linea": 2, "motivo": "Ejercita sectores, eventos reales, Q y protocolos compatibles"}
 {"origen": 124, "tipo": "r", "destino": 123, "archivo": "tests/test_navia_sensors.py", "linea": 29, "motivo": "Compila la regresion L/v11 y verifica checkpoint y contrato de sensores"}
-{"origen": 125, "tipo": "d", "destino": 23, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 281, "motivo": "Referencia documental a ruta existente"}
-{"origen": 125, "tipo": "d", "destino": 44, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 98, "motivo": "Referencia documental a ruta existente"}
-{"origen": 125, "tipo": "d", "destino": 65, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 16, "motivo": "Referencia documental a ruta existente"}
-{"origen": 125, "tipo": "d", "destino": 68, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 25, "motivo": "Referencia documental a ruta existente"}
-{"origen": 125, "tipo": "d", "destino": 75, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 106, "motivo": "Referencia documental a ruta existente"}
-{"origen": 125, "tipo": "d", "destino": 87, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 99, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 23, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 351, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 44, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 100, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 65, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 18, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 68, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 27, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 75, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 108, "motivo": "Referencia documental a ruta existente"}
+{"origen": 125, "tipo": "d", "destino": 87, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 101, "motivo": "Referencia documental a ruta existente"}
 {"origen": 125, "tipo": "d", "destino": 126, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 6, "motivo": "Referencia documental a ruta existente"}
-{"origen": 127, "tipo": "c", "destino": 83, "archivo": "projects/Arcade_IA/tools/ai/sector_environment.py", "linea": 121, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 125, "tipo": "d", "destino": 130, "archivo": "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md", "linea": 182, "motivo": "Referencia documental a ruta existente"}
+{"origen": 127, "tipo": "c", "destino": 83, "archivo": "projects/Arcade_IA/tools/ai/sector_environment.py", "linea": 123, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
 {"origen": 127, "tipo": "i", "destino": 83, "archivo": "projects/Arcade_IA/tools/ai/sector_environment.py", "linea": 4, "motivo": "Comparte fisica y reservas con el motor numerico anterior"}
+{"origen": 127, "tipo": "i", "destino": 130, "archivo": "projects/Arcade_IA/tools/ai/sector_environment.py", "linea": 5, "motivo": "Comparte los nombres de multiplicadores; evaluacion usa todos a uno"}
 {"origen": 128, "tipo": "c", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/sector_network.py", "linea": 24, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
 {"origen": 128, "tipo": "i", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/sector_network.py", "linea": 6, "motivo": "Reutiliza persistencia, softsign y estructuras de memoria"}
-{"origen": 129, "tipo": "c", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 296, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 129, "tipo": "c", "destino": 86, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 295, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 129, "tipo": "c", "destino": 127, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 128, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 129, "tipo": "c", "destino": 128, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 307, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 129, "tipo": "i", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 202, "motivo": "Import Python resuelto a archivo propio existente"}
-{"origen": 129, "tipo": "i", "destino": 86, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 201, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
-{"origen": 129, "tipo": "i", "destino": 127, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 124, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
-{"origen": 129, "tipo": "i", "destino": 128, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 303, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
-{"origen": 129, "tipo": "r", "destino": 75, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 680, "motivo": "Lee la seccion native11 de parametros compartidos"}
+{"origen": 129, "tipo": "c", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 312, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 129, "tipo": "c", "destino": 86, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 311, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 129, "tipo": "c", "destino": 127, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 134, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 129, "tipo": "c", "destino": 128, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 323, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 129, "tipo": "c", "destino": 130, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 459, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 129, "tipo": "i", "destino": 84, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 208, "motivo": "Import Python resuelto a archivo propio existente"}
+{"origen": 129, "tipo": "i", "destino": 86, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 207, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
+{"origen": 129, "tipo": "i", "destino": 127, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 130, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
+{"origen": 129, "tipo": "i", "destino": 128, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 319, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
+{"origen": 129, "tipo": "i", "destino": 130, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 379, "motivo": "Usa simulacion, red o servicios comunes del aprendiz central"}
+{"origen": 129, "tipo": "r", "destino": 75, "archivo": "projects/Arcade_IA/tools/ai/train_sectors.py", "linea": 764, "motivo": "Lee la seccion native11 de parametros compartidos"}

@@ -125,3 +125,37 @@ ese archivo informativo no debe abortar aprendizaje ni guardado de LAST.
 Mantener fallos de checkpoints y otros errores visibles; no escribir archivos
 de destino a medias ni ocultar errores de disco. Actualizar guia y mapa.
 No iniciar otra tanda ni ejecutar suites durante esta revision de resultados.
+
+## Ajuste automatico acotado del feedback
+
+Solicitud: entrenar bloques de muestras, evaluar varias rondas y ajustar poco
+a poco feedback positivo/negativo segun mejore la politica. Implementar sin
+iniciar entrenamiento ni suites durante esta modificacion.
+
+- Mantener fisica, sensores, puntaje y utilidad de evaluacion fijos. Usar semillas
+  de ajuste separadas de validacion y holdout, epsilon cero y comparaciones
+  emparejadas; exigir mejora de utilidad y proteger puntos, vida, bloqueo y muertes.
+- Bloques iniciales de 1000000 transiciones; tres rondas de 24 partidas. Ajustar
+  un multiplicador cada vez un 10 %, en rango 0.5..3, conservando el signo de
+  todas las recompensas y penalizaciones. Son parametros configurables en INI.
+- Capturar pesos/objetivo aceptados. Si mejora, aceptar y seguir esa direccion;
+  si no, recuperar la politica aceptada y probar direccion contraria. Tras dos
+  rechazos, reducir el paso y cambiar de coeficiente. Contadores de trabajo no
+  retroceden; las escenas/RNG siguen avanzando y las habilidades se remiden.
+- Cada cambio de feedback o recuperacion vacia replay: sus recompensas escalares
+  no se pueden reinterpretar como si se hubieran calculado con otros coeficientes.
+  No borrar pesos ni contadores existentes al incorporar el ajuste al checkpoint.
+- Guardar busqueda, limites, coeficientes y politica aceptada dentro de LAST,
+  incluso en Ctrl+C durante una prueba. Mostrar resumen en STATUS/panel/informe
+  y registrar decisiones de busqueda en FEEDBACK.jsonl. BEST conserva evidencia
+  de los coeficientes usados y sigue requiriendo habilidades y holdout intactos.
+- Distinguir esta busqueda heuristica de una demostracion causal o garantia de
+  mejora: aprender durante el bloque tambien influye en el resultado observado.
+  El ajuste tiene coste de evaluacion y no puede prometer mas velocidad bruta.
+
+Aclaracion del usuario: ejecutar primero calibracion del feedback y despues
+entrenamiento final con los coeficientes elegidos fijos. Limitar calibracion a
+18 pruebas o una hora activa, lo que ocurra primero; las ocho horas totales
+incluyen ambas fases. Conservar la mejor politica aceptada para iniciar la fase
+final y escribir FEEDBACK_BEST.json. Al reanudar una fase final no recalibrar.
+"Mejor" significa el mejor de los conjuntos probados, no un optimo garantizado.

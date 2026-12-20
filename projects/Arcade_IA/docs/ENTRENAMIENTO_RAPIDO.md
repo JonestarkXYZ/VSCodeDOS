@@ -10,6 +10,8 @@ lo inicio en segundo plano y observo progreso durante los primeros minutos;
 no ejecuto suites de pruebas ni verifico ocho horas completas o calidad final.
 Las mediciones de la tanda anterior corresponden a lessons1; no demuestran
 mejoras de esta revision ni equivalencia visual con DOS.
+El contrato actual lessons3 incorpora calibracion de feedback y entrenamiento
+final con coeficientes fijos. Esta incorporacion no se ha ejecutado ni probado.
 
 ## Arranque
 
@@ -145,7 +147,8 @@ proporcional al avance y descontando retrocesos. Recuperacion suma .04 por cada
 12 unidades de acercamiento controlado por la nave, acotado a +/- .04 por step.
 Se mide contra la posicion anterior del pickup: su movimiento automatico no paga,
 ni esperar inmovil. No hay premio por permanecer en el centro. Evaluacion y
-partidas normales conservan las recompensas anteriores.
+partidas normales no reciben estas ayudas de ejercicio. En lessons3, los
+multiplicadores de feedback descritos mas abajo se aplican solo al entrenar.
 
 Al reanudar lessons1, primero copia los datos a native11/archive/*-before-lessons2.
 Conserva pesos, objetivo, RNG, contadores y muestras normales/esquiva/punteria.
@@ -154,7 +157,7 @@ reinicia esas escenas. El respaldo conserva tambien las muestras retiradas.
 No borra los millones de decisiones aprendidas ni cambia el formato DOS L/v11;
 los candidatos antiguos necesitan evidencia nueva antes de desplegarse.
 
-Las partidas normales conservan la recompensa DOS: dano -2, curacion efectiva
+Las recompensas base antes de aplicar los multiplicadores son: dano -2, curacion efectiva
 +1, muerte -5, pared bloqueada -.10 por segundo, vaciado sin recuperar tres
 balas -.25 tras dos segundos, esquiva real +.05 y roca +.02. Cada diez rocas
 dan +2 de recompensa de entrenamiento. El puntaje visible sube cien por roca,
@@ -168,6 +171,71 @@ descubriendo acciones despues de una tanda larga. Importar un contador DOS alto
 no salta la etapa inicial de exploracion.
 Evaluar y jugar usan cero exploracion: observar acciones de entrenamiento no
 permite juzgar por si solo la politica determinista.
+
+## Primero calibracion de feedback, despues entrenamiento final
+
+El flujo lessons3 usa dos fases automaticas. No cambia sensores, fisica, puntaje
+ni la formula de evaluacion para aprobar un feedback. Al reanudar lessons2,
+respalda los datos en native11/archive/*-before-lessons3-feedback y conserva
+pesos, objetivo, memoria y contadores. Un contrato anterior no interpreta este
+checkpoint como si todas sus recompensas siguieran siendo las originales.
+El controlador esta en projects/Arcade_IA/tools/ai/feedback.py.
+
+```ini
+feedback_enabled = true
+feedback_steps = 1000000
+feedback_episodes = 24
+feedback_rounds = 3
+feedback_step = 0.10
+feedback_min = 0.5
+feedback_max = 3.0
+feedback_trials = 18
+feedback_hours = 1
+```
+
+1. Calibracion: entrena un millon de transiciones y mide una referencia en tres
+   rondas de 24 partidas normales, sin exploracion. Despues modifica un solo
+   multiplicador un 10 % y entrena otro bloque antes de comparar. Las semillas
+   300000, 310000 y 320000 son propias del ajuste; validacion y holdout siguen
+   separados. Los multiplicadores permanecen entre .5 y 3 y conservan el signo
+   de los premios/castigos. Los grupos son pared, impacto, muerte, destruccion,
+   curacion, esquiva, municion vacia, disparos y objetivo/ayudas del ejercicio.
+2. Si mejora la utilidad media emparejada por encima de 1.96 errores estandar,
+   conservo los nuevos pesos/objetivo y coeficientes y sigo esa direccion.
+   Exijo como minimo 95 % del puntaje y vida anteriores, como maximo dos puntos
+   porcentuales adicionales de bloqueo y cinco de mortalidad. Si no cumple,
+   recupero la politica aceptada y pruebo la direccion contraria. Tras dos
+   rechazos reduzco el paso y paso a otro coeficiente. Esto es una busqueda
+   heuristica: el aprendizaje del bloque tambien influye, no prueba causalidad.
+3. Al completar 18 pruebas o una hora activa de calibracion, al siguiente punto
+   seguro, fijo el mejor conjunto aceptado y comienzo entrenamiento final desde
+   esa politica. Una prueba inconclusa no sustituye a la aceptada. Con time_hours=8,
+   ambas fases comparten las ocho horas; la fase final usa el resto. No se busca
+   mas feedback en esa carpeta al reanudar la fase final. feedback_hours=0 quita
+   solo el limite horario de calibracion; sigue vigente el limite de pruebas.
+
+Cada cambio de coeficientes o recuperacion de politica vacia replay porque sus
+recompensas escalares pertenecen al perfil anterior. Se conserva la politica
+aceptada; los contadores de muestras, episodios y actualizaciones no retroceden,
+pues cuentan trabajo realizado incluso en pruebas descartadas. Tras recuperar
+pesos se invalidan las mediciones de la politica descartada y se remiden habilidades.
+Al terminar la calibracion no vuelve a cambiar el feedback durante el aprendizaje
+final. La validacion sigue ejecutandose y BEST se selecciona solo en esa fase.
+
+LAST guarda fase, coeficientes, referencia, prueba pendiente y politica aceptada.
+Ctrl+C conserva todo eso para continuar. FEEDBACK.jsonl registra los intentos;
+FEEDBACK_BEST.json exporta el perfil elegido y su medicion de referencia. El uso
+automatico al reanudar lee LAST, que incluye ese mismo perfil, no requiere copiar
+valores a mano. Si no se completo ninguna comparacion, conserva el feedback base
+y lo indica. El mejor es el mejor de los probados, no un optimo garantizado.
+feedback_enabled=false fija el ultimo perfil aceptado y omite nuevas busquedas;
+si habia una prueba pendiente, recupera su politica aceptada. Conservar los otros
+parametros de feedback al reanudar para no mezclar protocolos de comparacion.
+
+Los numeros durante calibracion corresponden a pruebas. No hay promocion de
+BEST ni despliegue desde esa fase. La aprobacion final sigue exigiendo todas las
+habilidades y holdout con criterios fijos. Calibrar consume tiempo de evaluacion;
+no se ha medido una mejora de pilotaje ni de velocidad con esta implementacion.
 
 ## Evaluacion y modelo del juego
 
@@ -271,6 +339,8 @@ En projects/Arcade_IA/logs/ai/native11:
 - RESULTADO.LOG y RESULTADO.json conservan el resumen de la ultima tanda;
   --status tambien incluye ese resultado al terminar.
 - HOLDOUT-*.json conserva la evidencia de despliegue por checksum.
+- FEEDBACK.jsonl conserva las decisiones de calibracion; FEEDBACK_BEST.json el
+  conjunto elegido, tambien guardado en LAST para la fase final y reanudaciones.
 
 El replay L se guarda sin comprimir, aproximadamente 12 MB de matrices a plena
 capacidad, mas escenas y metadatos. Evita dedicar CPU a compresion; el guardado
@@ -284,5 +354,5 @@ mantiene el observador historico y su limite 2x. Los actores calculan trazas
 solo cuando toca dibujar. Los ocho sectores reutilizan geometria de objetos
 dentro de una observacion y la invalidan antes del estado siguiente.
 
-No se ejecutaron suites de pruebas de lessons2. Ver progreso inicial no acredita
-ocho horas sin errores ni mejora de pilotaje; revisar las mediciones al terminar.
+No se ejecutaron pruebas ni entrenamiento de lessons3. Los resultados de la tanda
+lessons2 que fallo no acreditan calidad ni estabilidad del ajuste de feedback.
