@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import time
 import numpy as np
 
 INPUTS, ACTIONS = 32, 10
@@ -21,13 +22,26 @@ def inverse_softsign(values):
     return values/np.maximum(np.float32(1e-6),1-np.abs(values))
 
 
+def replace_file(temporary,path):
+    """Mantener atomicidad y tolerar bloqueos breves de archivos en Windows."""
+    for attempt in range(8):
+        try:
+            os.replace(temporary,path)
+            return
+        except OSError as exc:
+            # No reintentar errores de disco ni ocultar permisos persistentes.
+            if os.name!='nt' or getattr(exc,'winerror',None) not in (5,32,33) or attempt==7:
+                raise
+            time.sleep(min(.05*2**attempt,.5))
+
+
 def atomic_bytes(path, data):
     """Un lector ve la version previa o la nueva, nunca un archivo a medio escribir."""
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
     temporary=path.with_name(path.name+'.tmp')
     with temporary.open('wb') as stream:
         stream.write(data); stream.flush(); os.fsync(stream.fileno())
-    os.replace(temporary,path)
+    replace_file(temporary,path)
 
 
 def checksum(data):
@@ -169,7 +183,7 @@ class Learner:
             # Replay L/v11 sin comprimir: el guardado no dedica CPU a comprimir megabytes.
             save_npz=np.savez if self.version==11 else np.savez_compressed
             save_npz(stream,**arrays); stream.flush(); os.fsync(stream.fileno())
-        os.replace(temporary,path)
+        replace_file(temporary,path)
 
     @classmethod
     def load(cls, path):

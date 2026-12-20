@@ -10,8 +10,9 @@ LESSONS=('normal','paredes','esquiva','punteria','recuperacion')
 
 class SectorBatch(Batch):
     """Cada fila es una partida independiente; no hay ventanas ni reloj de pared."""
-    def __init__(self,count=128,seed=1601,max_seconds=60,independent=False):
+    def __init__(self,count=128,seed=1601,max_seconds=60,independent=False,shaping=False):
         # Reutilizar reservas/colisiones del motor anterior sin reinterpretar sus sensores.
+        self.shaping=shaping  # Ayudas de recompensa exclusivas de ejercicios de entrenamiento.
         super().__init__(count,seed,max_seconds,independent=independent,version=9)
         self.version=11
         self.life=np.zeros((count,3),F)
@@ -139,6 +140,9 @@ class SectorBatch(Batch):
         old_kills=self.kills.copy(); old_shots=self.shots.copy()
         old_dodges=self.dodges.copy(); old_hits=self.hits.copy(); old_gains=self.gains.copy()
         previous=self.last.copy(); reward=np.zeros(self.n,F)
+        if self.shaping:
+            ship_before=self.ship.copy(); life_before=self.life.copy()
+            life_was_active=self.life_active.copy()
         rel=self.rock-self.ship[:,None,:]
         aimed=(self.active&(self.kind!=2)&(rel[:,:,2]>19)&(rel[:,:,2]<650)&
                (np.abs(rel[:,:,0])<=self.radius+F(2.5))).any(axis=1)
@@ -167,6 +171,19 @@ class SectorBatch(Batch):
         reward+=((self.kills//10)-(old_kills//10))*F(2)+(self.dodges-old_dodges)*F(.05)
         reward-=(self.lives==0)*running*F(5)+(self.hits-old_hits)*F(2)
         reward+=(self.gains-old_gains)*F(1)-(self.shots-old_shots)*(~aimed)*F(.02)
+        if self.shaping:
+            # Pagar progreso controlado por la nave, nunca esperar ni el arrastre del pickup.
+            wall_margin=lambda ship:np.minimum(
+                np.where(self.wall_start[:,0]!=0,108-self.wall_start[:,0]*ship[:,0],16),
+                np.where(self.wall_start[:,1]>0,100-ship[:,2],
+                         np.where(self.wall_start[:,1]<0,ship[:,2]+20,16)))
+            gain=np.clip(wall_margin(self.ship),0,16)-np.clip(wall_margin(ship_before),0,16)
+            reward+=np.where((self.lesson==1)&running,F(.08/16)*gain,F(0))
+            # Mantener fijo el objetivo anterior excluye su movimiento automatico.
+            before=np.linalg.norm((life_before-ship_before)[:,[0,2]],axis=1)
+            after=np.linalg.norm((life_before-self.ship)[:,[0,2]],axis=1)
+            reward+=np.where((self.lesson==4)&life_was_active&running,
+                             F(.04)*np.clip((before-after)/F(12),-1,1),F(0))
         # Cada objetivo se paga una vez. No hay premio por permanecer en el centro.
         margin_x=np.where(self.wall_start[:,0]>0,108-self.ship[:,0],self.ship[:,0]+108)
         margin_z=np.where(self.wall_start[:,1]>0,100-self.ship[:,2],self.ship[:,2]+20)
@@ -200,39 +217,51 @@ class SectorBatch(Batch):
 
 
 class Lessons:
-    """Progresar por acierto medido; mezclar partidas normales desde la primera tanda."""
+    """Repasar segun deficit y confirmar todas las habilidades antes de graduarse."""
     def __init__(self,minimum=20000,threshold=.8,mixed=.25,saved=None):
         self.minimum=minimum; self.threshold=threshold; self.mixed=mixed
         self.stage=0; self.decisions=0
+        self.scores=[0.]*4; self.passes=[0]*4
         if saved is not None:
             if any(saved.get(k)!=getattr(self,k) for k in ('minimum','threshold','mixed')):
                 raise ValueError('El curriculum guardado usa otros parametros; elige otra --folder')
             self.stage=int(saved['stage']); self.decisions=int(saved['decisions'])
             if not 0<=self.stage<=4 or self.decisions<0: raise ValueError('Progreso de ejercicios invalido')
+            self.scores=list(saved.get('scores',self.scores)); self.passes=list(saved.get('passes',self.passes))
+            if (len(self.scores)!=4 or len(self.passes)!=4 or
+                    any(not 0<=score<=1 for score in self.scores) or
+                    any(not isinstance(value,int) or not 0<=value<=2 for value in self.passes)):
+                raise ValueError('Mediciones de habilidades invalidas')
+
+    @property
+    def complete(self):
+        """Un hito historico no acredita habilidades que volvieron a empeorar."""
+        return self.stage==4 and all(value>=2 for value in self.passes)
 
     def reset(self,env,rows):
         rows=np.asarray(rows,dtype=int)
         labels=np.zeros(len(rows),np.int8)
-        if self.stage<4:
-            exercise=env.rng.random(len(rows))>=self.mixed
-            labels[exercise]=self.stage+1
-            # Repetir habilidades anteriores para que no desaparezcan de la memoria.
-            review=exercise&(env.rng.random(len(rows))<.2)
-            labels[review]=env.rng.integers(1,self.stage+2,int(review.sum()))
-        else:
-            review=env.rng.random(len(rows))<.2
-            labels[review]=env.rng.integers(1,5,int(review.sum()))
+        # Antes de graduarse mantener la cuota normal; ante regresion volver al repaso.
+        exercise=env.rng.random(len(rows))>=(.8 if self.complete else self.mixed)
+        unlocked=min(4,self.stage+1)
+        weights=np.maximum(.25,self.threshold-np.asarray(self.scores[:unlocked]))
+        if self.stage<4 and self.scores[self.stage]<self.threshold:
+            weights[self.stage]+=.5
+        labels[exercise]=env.rng.choice(np.arange(1,unlocked+1),int(exercise.sum()),p=weights/weights.sum())
         env.reset(rows,lessons=labels)
 
     def consider(self,results):
+        self.scores=[float(results[name]['success_rate']) for name in LESSONS[1:]]
+        self.passes=[min(2,value+1) if score>=self.threshold else 0
+                     for value,score in zip(self.passes,self.scores)]
         if self.stage>=4 or self.decisions<self.minimum: return False
-        current=results[LESSONS[self.stage+1]]
-        # Epsilon cero, posiciones reservadas y al menos el umbral de acierto.
-        if current['success_rate']>=self.threshold:
+        # La ultima fase requiere tambien mantener las anteriores, no solo recuperar vida.
+        if self.passes[self.stage]>=2 and (self.stage<3 or all(value>=2 for value in self.passes)):
             self.stage+=1; self.decisions=0; return True
         return False
 
     def snapshot(self):
         return dict(minimum=self.minimum,threshold=self.threshold,mixed=self.mixed,
-                    stage=self.stage,decisions=self.decisions,
+                    stage=self.stage,decisions=self.decisions,scores=list(self.scores),
+                    passes=list(self.passes),complete=self.complete,
                     name=LESSONS[self.stage+1] if self.stage<4 else 'mixto_con_repaso')

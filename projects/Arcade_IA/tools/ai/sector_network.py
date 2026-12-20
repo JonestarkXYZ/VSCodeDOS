@@ -55,7 +55,8 @@ class SectorLearner(Learner):
 
     def actions_for(self,states,epsilon=0):
         actions=self.masks(self.forward(states))
-        if epsilon:
+        if np.any(epsilon):
+            # Permitir mas exploracion en ejercicios sin cambiar la de partidas normales.
             random=self.rng.random(len(states))<epsilon
             actions[random]=self.rng.integers(0,32,int(random.sum()))
         return actions

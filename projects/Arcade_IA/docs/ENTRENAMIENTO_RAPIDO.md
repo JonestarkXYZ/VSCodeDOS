@@ -1,13 +1,15 @@
 # NAVIA L/v11 sin ventanas
 
 El flujo habitual entrena en Python/NumPy: un aprendiz central procesa 128
-simulaciones numericas por lotes. No abre DOSBox, selector, paneles ni observador.
+simulaciones numericas por lotes. No abre DOSBox, selector ni observador grafico.
 Los actores DOS y sus ventanas no intervienen. El juego ARCADE conserva su
 ejecucion y selector habituales. Plan: projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md.
 
-Esta implementacion no se ha ejecutado, compilado ni probado por peticion del
-usuario. La velocidad, la paridad DOS y el comportamiento quedan por confirmar.
-No se atribuyen al flujo nuevo las mediciones anteriores del entrenador v9.
+El usuario autorizo despues ejecutar lessons2 durante ocho horas. El asistente
+lo inicio en segundo plano y observo progreso durante los primeros minutos;
+no ejecuto suites de pruebas ni verifico ocho horas completas o calidad final.
+Las mediciones de la tanda anterior corresponden a lessons1; no demuestran
+mejoras de esta revision ni equivalencia visual con DOS.
 
 ## Arranque
 
@@ -46,10 +48,52 @@ Continuar despues desde LAST, consultar y detener ordenadamente:
 .\tools\windows\run_python.ps1 projects/Arcade_IA/tools/windows/train_arcade_ai.py --stop
 ```
 
-Ctrl+C guarda entre lotes. --background ejecuta sin ventana adicional y conserva
-stdout.log/stderr.log. --episodes N cuenta episodios adicionales agregados de
-todas las simulaciones; --episodes 0 continua hasta parada o falta de mejora.
---steps cuenta transiciones adicionales y redondea al lote de entornos.
+Ctrl+C solicita parada entre lotes y tambien durante evaluaciones; guarda LAST.npz
+con pesos, objetivo, memoria, RNG, escenas y contadores antes de imprimir el
+informe. Esperar a que termine el guardado y vuelva el prompt. No reinicia la red.
+Cerrar la terminal a la fuerza o cortar energia no equivale a Ctrl+C: en ese caso
+se recupera el ultimo guardado periodico, configurado cada sesenta segundos.
+--background ejecuta sin ventana adicional y conserva stdout.log/stderr.log;
+detenerlo desde otra consola con --stop.
+Si falla dentro del aprendizaje, STATUS.json conserva tipo, mensaje y traceback
+en error. stderr.log captura la excepcion antes de restaurar la salida de consola;
+la ejecucion en segundo plano captura tambien errores de inicio y salida.
+
+La tanda solicitada de ocho horas fallo a los 18 min 38 s por WinError 5 al
+reemplazar STATUS.json, conservando LAST con 59708544 decisiones. No se atribuye
+ese bloqueo a un programa concreto porque el registro no identifica al titular.
+La correccion posterior incorpora ocho intentos de reemplazo atomico en Windows
+para errores 5/32/33, con espera total maxima de 2.25 s. JSON, exportaciones y
+checkpoints usan el mismo mecanismo. Los demas errores siguen propagandose.
+Si STATUS permanece bloqueado, el aprendiz continua, reintenta en el siguiente
+refresco y avisa en stderr como maximo una vez por minuto; status_write_failures
+cuenta los intentos fallidos y status_write_pending marca publicacion pendiente.
+Los errores persistentes al guardar checkpoints no se ocultan. Esta correccion
+no se ha ejecutado ni probado en otra tanda durante la revision de resultados.
+
+--steps N positivo cuenta transiciones adicionales y redondea al lote de entornos.
+Con steps=0 en [native11], o --steps 0, time_hours limita el tiempo real de esta
+ejecucion. La configuracion preparada es:
+
+```ini
+[native11]
+steps = 0
+time_hours = 8
+save_seconds = 60
+```
+
+Cuenta carga, simulacion, evaluacion y guardados. Al vencer solicita parada y
+guarda; el ultimo guardado/informe pueden prolongarse unos segundos. La cuenta
+regresiva aparece en la consola. time_hours=0 significa sin limite automatico:
+parar con Ctrl+C o --stop. Reanudar inicia un presupuesto nuevo de horas, sin
+borrar el aprendizaje acumulado. Con steps positivo, time_hours no interviene.
+
+--episodes N tiene prioridad: cuenta episodios adicionales agregados de todas
+las simulaciones e ignora steps/time_hours. --episodes 0 continua hasta parada.
+El modo por tiempo o sin limite ignora la paciencia para no terminar antes de
+las ocho horas; los limites positivos conservan la parada por falta de mejora.
+Al parar por peticion/tiempo no se inicia holdout ni se despliega sin validarlo:
+--deploy permite solicitarlo despues, si el candidato completo es elegible.
 
 Linux utiliza tools/linux/run_python.sh y la entrada
 projects/Arcade_IA/tools/linux/train_arcade_ai.py con los mismos argumentos.
@@ -88,10 +132,27 @@ para empezar a ver el juego completo. Las proporciones son de reinicios, no de
 transiciones: los episodios normales duran mas.
 
 Cada habilidad necesita al menos 20000 transiciones globales en su fase y
-80 % de aciertos en 16 encuentros reservados sin exploracion. Si no alcanza el
-umbral permanece en esa fase; terminar una tanda --steps no demuestra dominio.
+80 % de aciertos en 16 encuentros reservados sin exploracion, en dos mediciones
+consecutivas. El repaso se reparte entre habilidades disponibles segun su deficit
+observado, con refuerzo de la fase actual si aun falla. La graduacion exige que
+las cuatro habilidades mantengan esas dos mediciones; si luego alguna empeora,
+vuelve a aumentar el repaso y no se declara dominio actual. Terminar una tanda
+--steps no demuestra dominio.
+
 Los objetivos del ejercicio pagan +.25 una sola vez y terminan esa escena.
-No hay recompensa por permanecer en el centro ni por mover continuamente.
+Solo al entrenar paredes se suma .08 por recuperar las 16 unidades de margen,
+proporcional al avance y descontando retrocesos. Recuperacion suma .04 por cada
+12 unidades de acercamiento controlado por la nave, acotado a +/- .04 por step.
+Se mide contra la posicion anterior del pickup: su movimiento automatico no paga,
+ni esperar inmovil. No hay premio por permanecer en el centro. Evaluacion y
+partidas normales conservan las recompensas anteriores.
+
+Al reanudar lessons1, primero copia los datos a native11/archive/*-before-lessons2.
+Conserva pesos, objetivo, RNG, contadores y muestras normales/esquiva/punteria.
+Retira del replay solo paredes/recuperacion, porque cambio su recompensa, y
+reinicia esas escenas. El respaldo conserva tambien las muestras retiradas.
+No borra los millones de decisiones aprendidas ni cambia el formato DOS L/v11;
+los candidatos antiguos necesitan evidencia nueva antes de desplegarse.
 
 Las partidas normales conservan la recompensa DOS: dano -2, curacion efectiva
 +1, muerte -5, pared bloqueada -.10 por segundo, vaciado sin recuperar tres
@@ -101,8 +162,10 @@ como ARCADE, para que aumente la dificultad con las mismas unidades del juego;
 el viejo NAVIA DOS subia cien cada diez. Disparo +.0001 y disparo sin oportunidad -.02.
 El limite de episodio es terminal, igual que el entrenador L/v11 DOS.
 
-La exploracion del nuevo aprendizaje baja por transiciones nuevas de 35 % a
-3 % en 500000 decisiones. Importar un contador DOS alto no salta esa etapa.
+La exploracion normal baja por transiciones nuevas de 35 % a 3 % en 500000
+decisiones. Los ejercicios tienen un suelo lesson_exploration=.15 para seguir
+descubriendo acciones despues de una tanda larga. Importar un contador DOS alto
+no salta la etapa inicial de exploracion.
 Evaluar y jugar usan cero exploracion: observar acciones de entrenamiento no
 permite juzgar por si solo la politica determinista.
 
@@ -119,9 +182,14 @@ La seleccion compara utilidad emparejada y supervivencia. Utilidad por partida:
 rocas + .2*segundos - 5*muere - .5*impactos - .2*segundos_bloqueado.
 Se requiere mejora mayor que 1.96 errores estandar de diferencias, o 25 % menos
 inversiones sin perder mas de 5 % de utilidad. Se tolera como maximo 5 % menos
-supervivencia y dos puntos porcentuales mas de bloqueo. Esta regla practica no
-garantiza generalizacion. Doce evaluaciones sin mejora despues de completar las
-habilidades detienen la tanda.
+supervivencia. Una mejora significativa de utilidad admite bloqueo hasta el
+mayor entre 25 % y el bloqueo anterior mas dos puntos porcentuales; una mejora
+solo de estabilidad mantiene el margen de dos puntos. Ser elegible exige siempre
+bloqueo <=25 %, mejor utilidad que todas las referencias y al menos 90 % de su
+supervivencia. Se priorizan candidatos elegibles y con habilidades confirmadas,
+sin reemplazar uno completo aprobado por otro incompleto. Esta regla practica
+no garantiza generalizacion. Doce evaluaciones sin mejora despues de confirmar
+las habilidades detienen solo las tandas con limite positivo de steps/episodios.
 
 ```powershell
 .\tools\windows\run_python.ps1 projects/Arcade_IA/tools/windows/train_arcade_ai.py --evaluate 100
@@ -158,7 +226,9 @@ usa una sola linea. Las filas largas se recortan al ancho de la terminal.
 - Estado: entrenando, evaluando la red, evaluando habilidades o guardando.
 
 Con --episodes N se muestran los steps realizados y el avance N de episodios;
-con --episodes 0 se indica sin limite y no se inventa un porcentaje. Cada lote
+con --episodes 0 se indica sin limite y no se inventa un porcentaje. Con steps=0
+y time_hours positivo, el porcentaje corresponde al tiempo y se muestran horas,
+minutos y segundos restantes; ambos limites a cero indican parada manual. Cada lote
 contiene varias decisiones: el contador puede superar ligeramente el objetivo
 al completar el ultimo lote. Durante una evaluacion los steps no avanzan.
 
@@ -166,7 +236,9 @@ stdout.log conserva texto normal aproximadamente cada cinco segundos y en los
 cambios de estado, sin codigos de redibujado. En segundo plano o con stdout
 redirigido se usa tambien texto normal. STATUS.json y --status incluyen
 steps_completed, steps_target, episodes_this_run, episodes_target,
-progress_percent y phase. El nuevo panel aparece al iniciar la siguiente
+progress_percent, phase, mode, time_limit_seconds, elapsed_seconds y
+time_remaining_seconds. Durante evaluaciones tambien se comprueba la parada y
+se actualiza la cuenta regresiva una vez por segundo. El nuevo panel aparece al iniciar la siguiente
 ejecucion del entrenador; un proceso ya abierto mantiene el codigo que cargo.
 
 ## Archivos y modos conservados
@@ -212,5 +284,5 @@ mantiene el observador historico y su limite 2x. Los actores calculan trazas
 solo cuando toca dibujar. Los ocho sectores reutilizan geometria de objetos
 dentro de una observacion y la invalidan antes del estado siguiente.
 
-No se ejecutaron pruebas ni mediciones del nuevo flujo. La compatibilidad
-funcional, el rendimiento real y el pilotaje deben comprobarse por el usuario.
+No se ejecutaron suites de pruebas de lessons2. Ver progreso inicial no acredita
+ocho horas sin errores ni mejora de pilotaje; revisar las mediciones al terminar.

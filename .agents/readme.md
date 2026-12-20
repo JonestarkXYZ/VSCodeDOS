@@ -115,8 +115,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
   escribe L*.Q, NET.CFG y NAVIA.CFG=11. --native-v9 conserva native9 y su curriculum.
   projects/Arcade_IA/config/navia.ini separa native11 y training. El uso actual esta
-  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md. Implementacion no ejecutada
-  ni probada por peticion del usuario; el mapa no acredita equivalencia funcional.
+  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md. Tanda lessons2 de ocho horas
+  iniciada por peticion posterior del usuario, con progreso inicial observado;
+  sin suites ni confirmacion de calidad final o de ocho horas completas.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo
@@ -126,6 +127,22 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
+  lessons2 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
+  cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
+  no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
+  Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
+  mediciones consecutivas de todas las habilidades. Ayudas de recompensa solo
+  en entrenamiento de paredes/recuperacion. Migrar lessons1 respalda archivos,
+  conserva pesos/objetivo/RNG/contadores y filtra solo esas muestras del replay.
+  BEST prioriza elegibilidad y dominio; admite mejora de utilidad sin anclarse
+  al bloqueo de una politica inmovil, con elegibilidad limitada al 25 %.
+  Los fallos del aprendiz conservan tipo/mensaje/traceback en STATUS.error y
+  stderr.log antes de restaurar la consola; background captura tambien el inicio.
+  La tanda no completo ocho horas: fallo a los 1118 s por WinError 5 en STATUS.
+  Correccion no ejecutada: replace_file reintenta errores Windows 5/32/33 sin
+  perder atomicidad, compartido por atomic_bytes y Learner.save. Si solo STATUS
+  sigue bloqueado, conserva estado en memoria y avisa a lo sumo cada 60 s;
+  no aborta aprendizaje ni LAST. Otros errores permanecen visibles.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

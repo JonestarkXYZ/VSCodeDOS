@@ -70,3 +70,58 @@ hay limite. Separar el redibujado de consola del registro de texto cada cinco
 segundos. En salidas redirigidas o ejecucion en segundo plano, escribir texto
 normal sin controles de terminal. Conservar el informe final y los checkpoints.
 No ejecutar pruebas ni entrenamientos durante este cambio.
+
+## Siguiente tanda: ocho horas y recuperacion de habilidades
+
+1. Aceptar steps=0 en native11 y --steps: sin limite de decisiones. Usar
+   time_hours=8 para limitar por tiempo real de esta ejecucion, incluidos carga,
+   evaluacion y guardado; time_hours=0 significa parada manual. Los pasos
+   positivos y --episodes conservan sus limites. Mostrar cuenta regresiva.
+   En modo por tiempo/manual, la paciencia no debe finalizar antes la tanda.
+2. Atender Ctrl+C, --stop y vencimiento tambien durante evaluaciones. Conservar
+   solo grupos completos de mediciones; guardar LAST atomico antes del informe.
+   No iniciar holdout al detenerse por peticion o vencimiento del tiempo.
+3. Reemplazar la barrera relativa que anclaba BEST a una red casi inmovil:
+   permitir mejoras de utilidad con limite absoluto de bloqueo del 25 %,
+   conservando supervivencia, comparaciones emparejadas y holdout. Dar prioridad
+   a candidatos elegibles y con habilidades confirmadas, sin degradar uno aprobado.
+4. Repartir ejercicios por deficit observado y exigir dos mediciones consecutivas
+   satisfactorias de todas las habilidades antes de declarar dominio. Reforzar
+   exploracion de ejercicios sin introducirla en evaluacion ni ARCADE.
+5. Anadir senales cortas solo en entrenamiento: recuperar margen de pared y mover
+   la nave hacia el pickup. Esperar inmovil o el movimiento del pickup no pagan.
+   Conservar reglas, sensores y recompensas de partidas normales L/v11.
+6. Versionar las reglas como lessons2. Al reanudar lessons1, respaldar archivos,
+   conservar pesos, objetivo, RNG y contadores, y retirar del replay unicamente
+   las experiencias de paredes/recuperacion cuya recompensa cambio. Reiniciar
+   esas escenas y exigir evidencia nueva para desplegar; no convertir formatos DOS.
+7. Actualizar guia, configuracion y mapa. No ejecutar pruebas, compilaciones,
+   evaluaciones ni entrenamiento: el usuario realizara la comprobacion.
+
+## Parada inesperada y ejecucion solicitada de ocho horas
+
+El usuario autoriza ahora iniciar NAVIA durante ocho horas. La tanda anterior
+guardo state=failed a los 147 segundos, con tiempo restante; no fue un limite.
+Registrar excepcion y traceback dentro de la redireccion de stderr y en STATUS,
+conservar el guardado final, y reanudar en segundo plano con captura permanente
+de stdout/stderr. Revisar el error real si se repite, corregirlo y confirmar que
+el proceso progresa con limite de 28800 segundos antes de terminar el chat.
+No iniciar suites de pruebas ni compilaciones; esta es la ejecucion solicitada.
+El proceso en segundo plano supero el millon de steps adicionales y los 147 s
+del fallo anterior, sin excepciones registradas durante esa observacion inicial.
+La causa exacta de la excepcion anterior no quedo registrada y no se atribuye
+sin evidencia. La captura nueva permitira diagnosticar cualquier recurrencia.
+
+## Fallo confirmado al revisar la tanda
+
+El registro identifica PermissionError/WinError 5 al reemplazar STATUS.json.tmp
+por STATUS.json desde cancelled/show/status. La tanda duro 1118 segundos y
+guardo LAST con 59708544 decisiones; no completo ocho horas.
+Antes de la proxima ejecucion: incorporar reintentos acotados para reemplazos
+atomicos bloqueados por Windows (errores 5/32/33), comunes a JSON, modelos y
+checkpoints. Si solo STATUS sigue bloqueado, conservar el estado en memoria,
+avisar en stderr con frecuencia acotada y reintentar en el siguiente refresco;
+ese archivo informativo no debe abortar aprendizaje ni guardado de LAST.
+Mantener fallos de checkpoints y otros errores visibles; no escribir archivos
+de destino a medias ni ocultar errores de disco. Actualizar guia y mapa.
+No iniciar otra tanda ni ejecutar suites durante esta revision de resultados.
