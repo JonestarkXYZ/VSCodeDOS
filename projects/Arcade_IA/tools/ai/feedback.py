@@ -260,6 +260,17 @@ class RewardFeedback:
         self.last_event=event
         return event
 
+    def adopt_final(self,factors):
+        """Adoptar un ajuste contrastado sin reabrir ni borrar la calibracion inicial."""
+        if self.phase!='final' or set(factors)!=set(FACTORS) or any(
+                not self.config['minimum']<=value<=self.config['maximum'] for value in factors.values()):
+            raise ValueError('Solo se puede adaptar un feedback final dentro de sus limites')
+        if factors!=self.accepted:
+            if self.baseline is not None: self.historical_baseline=self.baseline
+            # La referencia de otra politica no acredita este conjunto nuevo.
+            self.baseline=None; self.anchor=None; self.reference_pending=False
+            self.accepted=dict(factors); self.factors=dict(factors); self.trial=None
+
     def summary(self,decisions):
         """Resumen pequeno para consola/STATUS, sin duplicar matrices de la politica."""
         self._tick()

@@ -232,16 +232,20 @@ class Lessons:
         self.minimum=minimum; self.threshold=threshold; self.mixed=mixed
         self.stage=0; self.decisions=0
         self.scores=[0.]*4; self.passes=[0]*4
+        self.practice_boost=[0.]*4  # Refuerzo acotado; ninguna habilidad pierde su cuota base.
         if saved is not None:
             if any(saved.get(k)!=getattr(self,k) for k in ('minimum','threshold','mixed')):
                 raise ValueError('El curriculum guardado usa otros parametros; elige otra --folder')
             self.stage=int(saved['stage']); self.decisions=int(saved['decisions'])
             if not 0<=self.stage<=4 or self.decisions<0: raise ValueError('Progreso de ejercicios invalido')
             self.scores=list(saved.get('scores',self.scores)); self.passes=list(saved.get('passes',self.passes))
+            self.practice_boost=list(saved.get('practice_boost',self.practice_boost))
             if (len(self.scores)!=4 or len(self.passes)!=4 or
                     any(not 0<=score<=1 for score in self.scores) or
                     any(not isinstance(value,int) or not 0<=value<=2 for value in self.passes)):
                 raise ValueError('Mediciones de habilidades invalidas')
+            if len(self.practice_boost)!=4 or any(not 0<=value<=3 for value in self.practice_boost):
+                raise ValueError('Refuerzo de ejercicios invalido')
 
     @property
     def complete(self):
@@ -256,6 +260,7 @@ class Lessons:
         # Practicar tambien las demas habilidades evita perderlas mientras una fase se atasca.
         unlocked=4
         weights=np.maximum(.25,self.threshold-np.asarray(self.scores[:unlocked]))
+        weights+=np.asarray(self.practice_boost)
         if self.stage<4 and self.scores[self.stage]<self.threshold:
             weights[self.stage]+=.5
         labels[exercise]=env.rng.choice(np.arange(1,unlocked+1),int(exercise.sum()),p=weights/weights.sum())
@@ -274,5 +279,5 @@ class Lessons:
     def snapshot(self):
         return dict(minimum=self.minimum,threshold=self.threshold,mixed=self.mixed,
                     stage=self.stage,decisions=self.decisions,scores=list(self.scores),
-                    passes=list(self.passes),complete=self.complete,
+                    passes=list(self.passes),practice_boost=list(self.practice_boost),complete=self.complete,
                     name=LESSONS[self.stage+1] if self.stage<4 else 'mixto_con_repaso')

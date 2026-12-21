@@ -37,6 +37,42 @@
         "reveal": "always",
         "panel": "shared"
       }
+    },
+    {
+      "label": "NAVIA: entrenar (tiempo del INI)",
+      "type": "process",
+      "command": "bash",
+      "args": [
+        "${workspaceFolder}/tools/linux/run_python.sh",
+        "${workspaceFolder}/projects/Arcade_IA/tools/ai/train.py",
+        "--steps",
+        "0"
+      ],
+      "windows": {
+        "command": "powershell",
+        "args": [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-File",
+          "${workspaceFolder}/tools/windows/run_python.ps1",
+          "${workspaceFolder}/projects/Arcade_IA/tools/ai/train.py",
+          "--steps",
+          "0"
+        ]
+      },
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "runOptions": {
+        "instanceLimit": 1
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      }
     }
   ]
 }

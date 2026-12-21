@@ -122,10 +122,13 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   garantizado; las evaluaciones tienen limite de tiempo. Datos antiguos o
   anteriores al ultimo ajuste se indican como tales, sin inventar extremos.
   ProgressDisplay redibuja el panel de steps de esta ejecucion, objetivo y
-  porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
+  porcentaje, limitado al alto/ancho de la terminal y con colores solo en ANSI.
+  Prioriza tiempo, step y feedback elegido o ajuste pendiente; separa el total
+  historico y marca evaluacion/guardado. Reanudar feedback final no recalibra.
+  NAVIA FINALIZADO queda al final tras guardar LAST e informe. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
-  lessons5 admite steps=0 y time_hours (INI actual una hora, 0 para parada manual),
+  lessons5 admite steps=0 y time_hours (INI actual ocho horas, 0 para parada manual),
   cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
   no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
   Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
@@ -171,11 +174,24 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   replay al cambiar recompensas evita mezclar perfiles; LAST guarda la busqueda.
   Referencia inicial antes del bloque; pasos propios por factor y cobertura
   registrada. Aceptar rota de factor; dos rechazos afinan solo ese paso.
-  Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
+  Tras 18 pruebas o una hora activa conserva coeficientes para entrenamiento final,
   dentro del presupuesto de tiempo de la ejecucion. FEEDBACK_BEST.json conserva el elegido;
   FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
   finales mantienen el perfil sin recalibrar. Los defaults del INI inicializan
-  busquedas nuevas; al reanudar manda LAST. lessons5 no ejecutado ni probado.
+  busquedas nuevas; al reanudar manda LAST.
+  adaptive.py vigila estancamiento de la fase final: tres mediciones y 1500000
+  pasos refuerzan la habilidad debil; si persiste, prueba una tasa o factor 10%.
+  Base/control/candidato parten de pesos, replay, RNG, escenas y curriculum iguales;
+  si cambia feedback, vacia replay en ambas ramas. Entrena 250000 pasos por rama,
+  mide bancos reservados para ajuste (32 normales y 32 por habilidad) y conserva
+  candidato que mejora emparejado sin perder dominio o limites de juego; en caso
+  contrario usa control seguro o base. No consume holdout para ajustar. LAST guarda
+  format1 del controlador y referencias a ramas atomicas; Ctrl+C/tiempo reanuda la
+  prueba parcial. Confirma seleccion y pesos juntos y despues retira ramas propias.
+  INI actual: maximo 96 comparaciones y menor de 1.2 horas/15% del limite por ejecucion.
+  ADAPTIVE.jsonl registra evidencia; STATUS/panel/informe separan trabajo auxiliar.
+  Feedback elegido cambia solo tras aprobar comparacion, sin repetir calibracion;
+  renueva SKILLS si cambia de factores. lessons5/adaptacion no ejecutados ni probados.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

@@ -252,3 +252,57 @@ siempre 0 %, ultima politica sin movimiento 81.86 %, ocho vueltas al mismo BEST.
 5. Actualizar guia, mapas y submapas, publicar/verificar y hacer segundo commit.
    No ejecutar suites, compilaciones, simulaciones, evaluaciones ni entrenamiento.
    Conservar time_hours=1 elegido por el usuario; medir resultados en su siguiente tanda.
+
+## Panel visible y finalizacion explicita
+
+STATUS conserva la cuenta regresiva, pero el panel de once filas ignora el alto
+de la terminal. La tanda de una hora termino y guardo LAST y RESULTADO; el usuario
+no distingue el cierre. El feedback guardado sigue final: 18 rechazos y nueve
+coeficientes en 1. Conservar los cambios de color locales ya presentes.
+
+1. Limitar el panel al alto disponible y reservar la fila del cursor. Priorizar
+   tiempo, steps y feedback. Conservar todos los detalles sin ANSI en el log.
+2. Mostrar coeficientes elegidos, aceptaciones/rechazos y ajuste activo, si existe.
+   No reiniciar calibracion. Distinguir guardado en curso de cierre completado.
+3. Actualizar guia y mapas/submapas; revision estatica sin pruebas ni ejecuciones
+   del entrenador. No modificar checkpoints, modelos ni configuracion horaria.
+
+## Adaptacion continua ante estancamiento
+
+Solicitud: alternar bloques de aprendizaje, evaluacion y ajustes conservados o
+revertidos, sin depender de revisar manualmente cada tanda. Mantener contratos
+DOS, fisica y feedback inicial reanudable; no ejecutar pruebas ni entrenamiento.
+
+1. Anadir un controlador versionado independiente en LAST, compatible con
+   lessons5 existentes. Usar evaluaciones periodicas para detectar varias
+   mediciones sin avance; primero reforzar ejercicios debiles sin eliminar repaso.
+2. Si persiste el estancamiento, comparar control y candidato desde el mismo
+   checkpoint completo: pesos/objetivo, replay, RNG, escenas y curriculum.
+   Entrenar igual numero de transiciones y con igual exploracion; cambiar solo
+   tasa o un factor de feedback. Si cambia feedback, vaciar replay en ambas
+   ramas. Mantener contadores de trabajo auxiliar separados de la trayectoria
+   principal y no confundirlos con pasos validados del aprendiz guardado.
+3. Evaluar base y ambas ramas sin exploracion en semillas de ajuste separadas
+   de validacion, calibracion inicial y holdout. Exigir progreso emparejado y
+   conservar habilidades dominadas, vida, puntaje y bloqueo con limites fijos.
+   Aceptar candidato si supera control; si falla, continuar control seguro;
+   si ambos empeoran, conservar base. Nunca ajustar criterios para aprobar.
+4. Guardar ramas atomicamente y registrar su identidad/estado antes de avanzar.
+   Ctrl+C o limite horario conserva el experimento parcial y LAST; reanudar
+   continua ese punto. Acotar intentos y tiempo auxiliar por ejecucion; agotar
+   ese presupuesto cancela la prueba con seleccion segura y sigue aprendizaje.
+5. Publicar decisiones, pasos auxiliares, coeficiente/tasa en prueba y presupuesto
+   en STATUS, panel, ADAPTIVE.jsonl e informe. Adoptar feedback no repite su
+   calibracion inicial y renueva anclas incompatibles solo tras medir de nuevo.
+6. Documentar opciones INI y limites; actualizar mapa y submapas. Revision
+   estatica y publicacion/verificacion del mapa, sin suites ni simulaciones.
+
+## Tanda autorizada de ocho horas desde VSCode
+
+El usuario solicita commit y ejecucion real, sin suites de pruebas. Configurar
+steps=0/time_hours=8 y ampliar el presupuesto adaptativo a 1.2 horas (15% del
+total), con hasta 96 comparaciones. Todo cuenta dentro de las ocho horas.
+Crear tarea dedicada de VSCode usando el lanzador Python local, actualizar
+guia/mapas, hacer commit y ejecutar esa tarea en una terminal del editor.
+Verificar STATUS, PID y avance de steps/cuenta regresiva antes de finalizar;
+no cerrar el proceso ni esperar a completar la tanda en esta conversacion.

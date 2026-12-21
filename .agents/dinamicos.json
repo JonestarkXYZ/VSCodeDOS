@@ -16,6 +16,11 @@
       "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_sectors.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"
     },
     {
+      "origen": "projects/Arcade_IA/tools/ai/adaptive.py",
+      "contrato": "navia_central",
+      "destino": "native11/ADAPT-{id}-{side}.npz conserva base/control/candidate hasta confirmar seleccion en LAST; ADAPTIVE.jsonl conserva intervenciones y mediciones"
+    },
+    {
       "origen": ".vscode/tasks.json",
       "contrato": "python_local",
       "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"

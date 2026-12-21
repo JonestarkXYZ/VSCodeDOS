@@ -14,6 +14,13 @@ un ancla separada de habilidades. Esta revision no se ha ejecutado ni probado.
 
 ## Arranque
 
+Presentacion de terminal: aplicar colores ANSI al panel de progreso existente,
+con titulo y rendimiento en cian, avance y aciertos en verde, tiempos y ancla
+en amarillo, y fases en magenta. Recortar las filas antes de colorearlas y
+restablecer el color en cada fila. Conservar el texto de los registros y la
+salida sin colores cuando la terminal no admita ANSI. El cambio solo afecta
+la presentacion; no modifica entrenamiento, modelos ni configuracion.
+
 Desde la raiz de VSBOX, abrir projects/Arcade_IA/src/NAVIA.CPP y pulsar
 Ctrl+Shift+B inicia o reanuda logs/ai/native11 dentro de Arcade_IA. Sin un estado
 nativo previo empieza una red nueva; no carga ni borra silenciosamente L316.Q.
@@ -81,7 +88,7 @@ ejecucion. La configuracion preparada es:
 ```ini
 [native11]
 steps = 0
-time_hours = 1
+time_hours = 8
 save_seconds = 60
 ```
 
@@ -90,6 +97,12 @@ guarda; el ultimo guardado/informe pueden prolongarse unos segundos. La cuenta
 regresiva aparece en la consola. time_hours=0 significa sin limite automatico:
 parar con Ctrl+C o --stop. Reanudar inicia un presupuesto nuevo de horas, sin
 borrar el aprendizaje acumulado. Con steps positivo, time_hours no interviene.
+
+En VSCode, Terminal > Ejecutar tarea > NAVIA: entrenar (tiempo del INI) abre
+una terminal dedicada usando el Python local. Esta tarea fuerza --steps 0 y
+respeta time_hours; actualmente ocho horas para simulacion, evaluacion y ajustes
+incluidos. Al vencer guarda el aprendizaje y escribe el informe. Mantener VSCode
+abierto y el equipo encendido para completar la tanda.
 
 --episodes N tiene prioridad: cuenta episodios adicionales agregados de todas
 las simulaciones e ignora steps/time_hours. --episodes 0 continua hasta parada.
@@ -244,8 +257,9 @@ feedback_hours = 1
 3. Al completar 18 pruebas o una hora activa de calibracion, al siguiente punto
    seguro, fijo el mejor conjunto aceptado y comienzo entrenamiento final desde
    esa politica. Una prueba inconclusa no sustituye a la aceptada. Con time_hours=8,
-   ambas fases comparten las ocho horas; la fase final usa el resto. No se busca
-   mas feedback en esa carpeta al reanudar la fase final. feedback_hours=0 quita
+   ambas fases comparten las ocho horas; la fase final usa el resto. No se reinicia
+   la calibracion inicial al reanudar la fase final. Los ajustes posteriores
+   pertenecen al controlador adaptativo descrito abajo. feedback_hours=0 quita
    solo el limite horario de calibracion; sigue vigente el limite de pruebas.
 
 Cada cambio de coeficientes o recuperacion de politica vacia replay porque sus
@@ -284,6 +298,85 @@ Los numeros durante calibracion corresponden a pruebas. No hay promocion de
 BEST ni despliegue desde esa fase. La aprobacion final sigue exigiendo todas las
 habilidades y holdout con criterios fijos. Calibrar consume tiempo de evaluacion;
 no se ha medido una mejora de pilotaje ni de velocidad con esta implementacion.
+
+## Adaptacion continua al detectar estancamiento
+
+Despues de la calibracion inicial, el controlador adaptive format1 vigila las
+evaluaciones normales cada evaluate_every (500000 decisiones). Los pesos siguen
+aprendiendo por SGD; el controlador modifica la practica y prueba configuraciones,
+sin tocar sensores, fisica, objetivos de evaluacion ni lector DOS. Los checkpoints
+lessons5 existentes se reanudan con sus pesos y feedback, sin migrarlos ni borrarlos.
+
+```ini
+adaptive_enabled = true
+adaptive_patience = 3
+adaptive_cooldown_steps = 1500000
+adaptive_steps = 250000
+adaptive_episodes = 32
+adaptive_trials = 96
+adaptive_step = 0.10
+adaptive_hours = 1.2
+adaptive_time_fraction = 0.15
+```
+
+Primero registra una referencia. Tres mediciones sin avance y al menos 1500000
+decisiones desde la intervencion anterior refuerzan la habilidad mas debil: suma
+.75 a su peso de practica, hasta 3, sin quitar la cuota base de las otras ni la
+de partidas normales. Si persiste el estancamiento durante otro bloque de espera,
+programa una comparacion. El refuerzo disminuye cuando se mide progreso.
+
+Cada comparacion guarda la base completa y entrena dos ramas desde los mismos
+pesos/objetivo, RNG, escenas, replay, curriculum, exploracion y credito de SGD.
+Control usa la configuracion elegida; candidato cambia solo la tasa o un factor
+de feedback un 10%, con limites originales. Si cambia una recompensa, ambas ramas
+inician con replay vacio para no favorecer al control con experiencias anteriores.
+Cada rama entrena adaptive_steps, redondeados al lote de entornos. Una de cada tres
+propuestas ajusta tasa; las demas exploran factores relacionados con la habilidad
+mas debil. feedback_enabled=false limita las propuestas a tasa y cancela una
+comparacion de feedback pendiente, conservando su base.
+
+Se miden base/control/candidato sin exploracion: 32 partidas normales y 32 por
+habilidad en cada caso. Los bancos rotan entre 96 grupos: normales desde
+400000+grupo*512 y habilidades desde 600000+grupo*512+habilidad*60000. No usan
+semillas de calibracion inicial, validacion normal, habilidades normales ni
+holdout. Las diferencias por episodio se comparan con 1.96 errores estandar;
+es una regla heuristica, no una garantia estadistica tras multiples intentos.
+
+El candidato debe mejorar frente al control, conservar >=80% en cada habilidad
+dominada al comenzar y no retroceder en el rango de habilidades. Frente a base y
+control, puntos y vida no pueden caer mas del 10%, muertes no aumentan mas de cinco
+puntos porcentuales y bloqueo no supera max(25%, referencia+2 puntos porcentuales).
+Si el rango de habilidades es igual, la utilidad tampoco puede disminuir.
+Solo una mejora emparejada de habilidad o utilidad permite adoptar el cambio.
+Si el candidato falla, se conserva el control cuando cumple esos limites frente
+a base; si tampoco es seguro, permanece la base. Adoptar una rama incorpora su
+replay, escenas y RNG; un feedback nuevo invalida el ancla SKILLS anterior y exige
+medir y confirmar otra. Las mediciones de ajuste no sustituyen validacion/holdout.
+
+El presupuesto por ejecucion es el menor entre adaptive_hours y
+adaptive_time_fraction del limite horario. El INI para esta tanda de ocho horas
+admite hasta 72 minutos (15% del total) y 96 comparaciones. En modo manual/steps
+rige solo adaptive_hours. adaptive_trials limita las comparaciones por ejecucion,
+contando una pendiente al reanudar. Al agotar presupuesto se conserva un control
+seguro ya medido o la base y continua el entrenamiento principal. No se inician
+comparaciones con un objetivo positivo de episodios ni si los steps disponibles
+no alcanzan para una rama; un limite nuevo insuficiente cancela la pendiente.
+
+Ctrl+C, STOP o vencimiento horario guardan LAST y la rama parcial. Al reanudar,
+se completa primero la comparacion; una medicion interrumpida se repite completa.
+Una prueba parcial conserva sus parametros; entre pruebas se aplican los del INI.
+adaptive_enabled=false impide nuevas comparaciones, pero completa una pendiente.
+El paso entre decision y adopcion queda registrado en LAST: un cierre en ese punto
+no declara aplicado un cambio cuyos pesos aun no se hayan incorporado.
+
+STATUS y el panel muestran fase, estancamiento, cambios, propuesta y steps de rama.
+ADAPTIVE.jsonl registra intervenciones y las tres mediciones; LAST conserva todo
+el controlador. ADAPT-{id}-{base|control|candidate}.npz conserva ramas pendientes;
+se retiran despues de confirmar la seleccion en LAST para no acumular cientos de
+megabytes por tanda. El informe separa transiciones de comparaciones y las que
+se incorporaron a la trayectoria principal: estas ultimas tambien estan dentro
+del contador principal y no se suman dos veces. No se ha ejecutado ni probado
+este controlador; su mejora real debe comprobarse en las tandas del usuario.
 
 ## Evaluacion y modelo del juego
 
@@ -365,6 +458,15 @@ entre lotes, sin acumular los mensajes periodicos en la terminal interactiva.
 Redibuja sus propias filas; el historial anterior de la consola se conserva.
 En Windows habilita los controles de terminal cuando estan disponibles; si no,
 usa una sola linea. Las filas largas se recortan al ancho de la terminal.
+El panel tambien se limita al alto disponible, reservando una fila para el
+cursor. Prioriza tiempo restante, step y feedback; los detalles que no caben
+siguen disponibles en stdout.log y STATUS.json. Conserva los colores del panel
+sin introducirlos en el registro.
+
+El feedback muestra coeficientes elegidos y pruebas aceptadas/rechazadas. Si
+la calibracion sigue pendiente, muestra el factor probado, valor anterior/nuevo,
+steps del bloque restantes y tiempo de calibracion, si tiene limite. Si ya
+termino, indica feedback elegido guardado; reanudar no reinicia la calibracion.
 
 - Step: decisiones individuales de esta ejecucion / objetivo y porcentaje.
 - Total historico: decisiones y episodios acumulados, incluidas tandas anteriores.
@@ -386,6 +488,11 @@ progress_percent, phase, mode, time_limit_seconds, elapsed_seconds y
 time_remaining_seconds. Durante evaluaciones tambien se comprueba la parada y
 se actualiza la cuenta regresiva una vez por segundo. El nuevo panel aparece al iniciar la siguiente
 ejecucion del entrenador; un proceso ya abierto mantiene el codigo que cargo.
+Tras guardar el aprendizaje y escribir el informe aparece una ultima linea
+NAVIA FINALIZADO, con el motivo de parada y la ruta de LAST.npz. El estado
+finished en STATUS.json confirma finalizacion normal; stopped indica una parada
+solicitada. La finalizacion no implica que la red este aprobada para ARCADE:
+el informe conserva por separado ese resultado.
 
 ## Archivos y modos conservados
 
