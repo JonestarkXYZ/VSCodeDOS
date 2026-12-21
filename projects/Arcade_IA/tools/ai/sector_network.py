@@ -41,6 +41,8 @@ class SectorLearner(Learner):
         super().__init__(seed=seed,hidden=hidden,width=width,capacity=capacity,rate=rate,version=version)
         self.lessons=np.zeros(capacity,np.int8)
         self.dos_rng=123456789
+        self.wall_guidance=0.  # El contrato del entrenador activa esta ayuda, no el lector DOS.
+        self.last_guidance_loss=None
         # Inicializacion del contrato DOS: capas ocultas aleatorias, salidas cero.
         for w in self.weights[:-1]:
             w[:,:-1]=self.rng.uniform(-np.sqrt(3/(w.shape[1]-1)),np.sqrt(3/(w.shape[1]-1)),w[:,:-1].shape)
@@ -143,6 +145,14 @@ class SectorLearner(Learner):
         self.rng.shuffle(indices)
         return indices
 
+    @staticmethod
+    def wall_targets(states):
+        """Objetivo de entrenamiento derivado solo de las posiciones que observa la red."""
+        x=-states[:,16]*F(108); z=(states[:,18]+F(1))*F(60)-F(20)
+        inward=np.column_stack((z<F(-4),x>F(92),z>F(84),x<F(-92)))
+        # El eje con margen recuperado queda neutral; no se ensena a disparar en paredes.
+        return np.where(inward,F(.25),F(-.25))
+
     def fit(self,batch=256):
         if self.count<batch: return None
         idx=self.sample(batch); future=self.next[idx]
@@ -155,6 +165,14 @@ class SectorLearner(Learner):
         delta=np.empty_like(values)
         delta[:,:5]=error[:,None]*signs*F(.1)*np.square(1-np.abs(values[:,:5]))
         delta[:,5]=error*F(.5)*np.square(1-np.abs(values[:,5]))
+        self.last_guidance_loss=None
+        walls=self.lessons[idx]==1
+        if self.wall_guidance and walls.any():
+            # Senal directa para escapar del minimo local de inmovilidad, solo en estas muestras.
+            residual=values[walls,:4]-self.wall_targets(self.states[idx[walls]])
+            delta[walls,:4]+=F(self.wall_guidance)*residual*np.square(1-np.abs(values[walls,:4]))
+            self.last_guidance_loss=float(F(.5)*np.mean(residual*residual))
+        np.clip(delta,-1,1,out=delta)
         gradients=[]
         for layer in range(len(self.weights)-1,-1,-1):
             a=activations[layer]; gradient=np.empty_like(self.weights[layer])

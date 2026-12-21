@@ -125,28 +125,39 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   porcentaje; separa el total historico y marca evaluacion/guardado. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
-  lessons4 admite steps=0 y time_hours (8 por defecto, 0 para parada manual),
+  lessons5 admite steps=0 y time_hours (INI actual una hora, 0 para parada manual),
   cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
   no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
   Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
   mediciones consecutivas de todas las habilidades. Ayudas de recompensa solo
-  en entrenamiento de paredes/recuperacion. SGD proyectado vincula pesos opuestos
+  al aprender; fallar ejercicios cuesta .5 y cada decision .005. Esquinas
+  reconocen progreso por eje. Los cuatro ejercicios estan disponibles desde el
+  inicio, manteniendo cuota normal y prioridad por deficit/fase. SGD proyectado vincula pesos opuestos
   y sesgos con margen neutral minimo .02: ningun eje activa ambos sentidos.
   Conserva quieto y movimientos axiales. Explora solo 18
   mascaras reales; formato NAVNN09 y lectores de modelos anteriores no cambian.
-  Migrar lessons1..3 respalda checkpoints/informes/feedback, toma politica de BEST
-  compatible o LAST (si hay prueba de feedback pendiente conserva LAST), proyecta
-  y reinicia replay, escenas, curriculum, exploracion y referencias del juego.
-  Conserva contadores/RNG de LAST y fase/factores/tiempo/avance del feedback.
+  wall_guidance=.5 ajusta las salidas de movimiento solo en muestras de paredes:
+  aprende a recuperar 16 unidades de margen usando las posiciones ya observadas.
+  No sustituye acciones ni agrega sensores/reglas de pilotaje al juego.
+  Migrar lessons1..4 respalda checkpoints/informes/feedback y conserva LAST,
+  hitos/progreso y contadores/RNG. Filtra solo ejercicios y mascaras opuestas
+  antiguas del replay; mantiene experiencias normales legales. Reinicia escenas,
+  mediciones/referencias y seleccion de ancla; restablece tasa inicial.
+  Conserva fase/factores/tiempo/avance del feedback.
   Al convertir format1 a format2 conserva parametros guardados y bloque restante;
   remide solo el ancla si cambia la proyeccion. No reutiliza metricas antiguas.
   recover_migrated_feedback repara una sola vez el reinicio de la primera migracion:
   bajo bloqueo, respalda y recupera feedback final del LAST del respaldo registrado
   si el actual sigue calibrando. Conserva politica aceptada actual; marca trazabilidad.
   SGD inicial .005, dos ajustes cada 128 transiciones; evaluacion cada 500000 con
-  32 partidas y 16 por habilidad. Tres regresiones significativas consecutivas
-  recuperan BEST actual del mismo feedback, reducen tasa hasta .0005 y vacian
-  replay. LAST/STATUS/RECOVERY.jsonl conservan tasa, cuenta y evidencia.
+  32 partidas y 16 por habilidad. SKILLS requiere paredes>=80%, dos mejoras
+  consecutivas y limites de calidad del juego; prioriza habilidad mas debil,
+  cantidad dominada y media, conservando >=80% en habilidades ya dominadas.
+  Tres regresiones recuperan solo SKILLS del contrato/
+  feedback actual; nunca un BEST inmovil sin paredes dominadas. Conservan hitos
+  y vacian replay. Progreso de habilidades con deterioro acotado de puntaje se
+  tolera; solo regresion de juego reduce tasa hasta .0005. LAST/STATUS/RECOVERY
+  conservan ancla, tasa, cuentas del perfil/historicas y evidencia.
   BEST prioriza elegibilidad y dominio; admite mejora de utilidad sin anclarse
   al bloqueo de una politica inmovil, con elegibilidad limitada al 25 %.
   Los fallos del aprendiz conservan tipo/mensaje/traceback en STATUS.error y
@@ -161,10 +172,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Referencia inicial antes del bloque; pasos propios por factor y cobertura
   registrada. Aceptar rota de factor; dos rechazos afinan solo ese paso.
   Tras 18 pruebas o una hora activa fija coeficientes para entrenamiento final,
-  dentro de las ocho horas totales. FEEDBACK_BEST.json conserva el elegido;
+  dentro del presupuesto de tiempo de la ejecucion. FEEDBACK_BEST.json conserva el elegido;
   FEEDBACK.jsonl los intentos. BEST/despliegue solo en fase final. Reanudaciones
   finales mantienen el perfil sin recalibrar. Los defaults del INI inicializan
-  busquedas nuevas; al reanudar manda LAST. Correccion de reanudacion no ejecutada.
+  busquedas nuevas; al reanudar manda LAST. lessons5 no ejecutado ni probado.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

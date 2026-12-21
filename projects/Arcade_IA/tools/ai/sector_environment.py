@@ -176,11 +176,13 @@ class SectorBatch(Batch):
         reward+=(self.gains-old_gains)*F(factors['heal'])-(self.shots-old_shots)*(~aimed)*F(.02*factors['shot'])
         if self.shaping:
             # Pagar progreso controlado por la nave, nunca esperar ni el arrastre del pickup.
-            wall_margin=lambda ship:np.minimum(
-                np.where(self.wall_start[:,0]!=0,108-self.wall_start[:,0]*ship[:,0],16),
-                np.where(self.wall_start[:,1]>0,100-ship[:,2],
-                         np.where(self.wall_start[:,1]<0,ship[:,2]+20,16)))
-            gain=np.clip(wall_margin(self.ship),0,16)-np.clip(wall_margin(ship_before),0,16)
+            def wall_margin(ship):
+                # En esquinas, avanzar en un eje tambien cuenta antes de resolver el otro.
+                active=self.wall_start!=0
+                margins=np.column_stack((108-self.wall_start[:,0]*ship[:,0],
+                                         np.where(self.wall_start[:,1]>0,100-ship[:,2],ship[:,2]+20)))
+                return (np.clip(margins,0,16)*active).sum(axis=1)/np.maximum(1,active.sum(axis=1)).astype(F)
+            gain=wall_margin(self.ship)-wall_margin(ship_before)
             reward+=np.where((self.lesson==1)&running,F(.08/16*factors['lesson'])*gain,F(0))
             # Mantener fijo el objetivo anterior excluye su movimiento automatico.
             before=np.linalg.norm((life_before-ship_before)[:,[0,2]],axis=1)
@@ -195,6 +197,11 @@ class SectorBatch(Batch):
                  ((self.lesson==3)&(self.kills>0))|((self.lesson==4)&(self.gains>0))
         newly=achieved&(~self.success)&running
         reward[newly]+=F(.25*factors['lesson']); self.success|=achieved
+        if self.shaping:
+            # Fallar quieto un ejercicio ya no tiene retorno cero; las partidas normales no cambian.
+            exercise=(self.lesson>0)&running
+            reward-=exercise*F(.005*factors['lesson'])
+            reward-=(exercise&done&(~self.success))*F(.5*factors['lesson'])
         done|=self.success&(self.lesson!=0)
         # Terminar un ejercicio evita acumular premios artificiales de su escena.
         self.episode_ticks[self.success&(self.lesson!=0)]=self.ticks[self.success&(self.lesson!=0)]
@@ -246,7 +253,8 @@ class Lessons:
         labels=np.zeros(len(rows),np.int8)
         # Antes de graduarse mantener la cuota normal; ante regresion volver al repaso.
         exercise=env.rng.random(len(rows))>=(.8 if self.complete else self.mixed)
-        unlocked=min(4,self.stage+1)
+        # Practicar tambien las demas habilidades evita perderlas mientras una fase se atasca.
+        unlocked=4
         weights=np.maximum(.25,self.threshold-np.asarray(self.scores[:unlocked]))
         if self.stage<4 and self.scores[self.stage]<self.threshold:
             weights[self.stage]+=.5

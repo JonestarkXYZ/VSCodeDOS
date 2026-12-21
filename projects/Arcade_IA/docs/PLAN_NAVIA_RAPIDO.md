@@ -219,3 +219,36 @@ mediciones. Corregir antes de modificar el controlador:
 - Guardar trazabilidad dentro de LAST y explicar fase/progreso al arrancar.
   No tocar checkpoints del proceso abierto ni detenerlo desde esta revision.
   Actualizar guia, mapas/submapas y commit. Sin ejecutar entrenamiento ni pruebas.
+
+## Lessons5: salir de la inmovilidad y conservar habilidades
+
+Primer commit solicitado: guardar el cambio del usuario time_hours=1 antes de
+corregir. Evidencia: 519400448 pasos en ocho horas, 1048 evaluaciones con paredes
+siempre 0 %, ultima politica sin movimiento 81.86 %, ocho vueltas al mismo BEST.
+
+1. Mantener fisica, sensores, modelos DOS y evaluaciones. Solo en entrenamiento,
+   penalizar tiempo y fracaso de ejercicios; recompensar progreso por cada eje de
+   pared para que una esquina no oculte avances parciales. No penalizar esperar
+   en una partida normal. Los cuatro ejercicios estaran disponibles desde el
+   inicio, con cuota normal y prioridad por deficit/fase conservadas.
+2. Anadir perdida auxiliar supervisada solo a muestras de paredes. Derivar el
+   movimiento de las posiciones observables existentes, sin entradas ocultas:
+   alejarse hasta 16 unidades de cada limite y dejar neutral el eje resuelto.
+   Ajustar pesos durante fit; nunca sustituir acciones en evaluacion ni ARCADE.
+   wall_guidance configurable, por defecto .5; conservar TD y proyeccion legal.
+3. Separar SKILLS.npz de BEST de juego. Guardar progreso de habilidades tras dos
+   mediciones mejores, paredes >=80 % y limites de utilidad/vida frente a BEST.
+   Ordenar por habilidad mas debil, cantidad dominada y media. Recuperar solo
+   desde esta ancla del mismo contrato/feedback, nunca desde un BEST con paredes
+   0 %. No recuperar por una caida de puntaje moderada mientras hay progreso
+   de habilidades; si se pierden habilidades o hay regresion sostenida, restaurar
+   SKILLS y conservar hitos del curriculum. Reducir tasa solo por regresion de juego.
+4. Versionar lessons5 y respaldar antes de migrar lessons1..4. Conservar politica,
+   contadores/RNG y calibracion de LAST, incluida fase final; levantar una vez la
+   tasa reducida para el nuevo metodo. Filtrar solo replay de ejercicios cuyas
+   recompensas cambian; conservar experiencias normales. Invalidar seleccion y
+   mediciones actuales, no desplegar con evidencia anterior. Guardar ancla y
+   estado de seleccion en LAST; informar inmovilidad, guia y recuperaciones.
+5. Actualizar guia, mapas y submapas, publicar/verificar y hacer segundo commit.
+   No ejecutar suites, compilaciones, simulaciones, evaluaciones ni entrenamiento.
+   Conservar time_hours=1 elegido por el usuario; medir resultados en su siguiente tanda.

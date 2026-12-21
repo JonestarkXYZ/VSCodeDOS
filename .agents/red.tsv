@@ -62,10 +62,10 @@ F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 
 F	130	projects/Arcade_IA/tools/ai/feedback.py	Calibracion reanudable: fase, parametros, avance, pasos por factor y referencias versionadas
 F	84	projects/Arcade_IA/tools/ai/network.py	Redes softsign, formatos versionados y persistencia atomica con reintentos Windows
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/v11, ayudas de ejercicios y repaso adaptativo con habilidades confirmadas
-F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD proyectado L/v11, controles vinculados, exploracion legal y recuperacion de politica
+F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/v11, progreso por eje, coste de fallar ejercicios y practica de las cuatro habilidades
+F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD proyectado L/v11, guia auxiliar de paredes, exploracion legal y recuperacion de politica
 F	86	projects/Arcade_IA/tools/ai/train.py	Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9
-F	129	projects/Arcade_IA/tools/ai/train_sectors.py	L/v11 lessons4: conserva feedback al migrar, repara reinicios y recupera regresiones
+F	129	projects/Arcade_IA/tools/ai/train_sectors.py	L/v11 lessons5: guia paredes, conserva feedback y recupera desde SKILLS con dominio medido
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy

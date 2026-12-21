@@ -5,14 +5,12 @@ simulaciones numericas por lotes. No abre DOSBox, selector ni observador grafico
 Los actores DOS y sus ventanas no intervienen. El juego ARCADE conserva su
 ejecucion y selector habituales. Plan: projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md.
 
-La tanda lessons3 del 20 de diciembre completo 28800 segundos y 175199360 pasos
-nuevos. BEST obtuvo 462.5 puntos medios y 52.19 s; la ultima evaluacion 278.125
-puntos y 38.42 s. Los controles verticales se cancelaban en el 70.82 % de las
-decisiones finales. Evaluar consumio 7854 s (27 %). No se aprobo ni desplego.
-Estos son registros de la revision anterior, no resultados de lessons4.
-El contrato actual lessons4 vincula controles opuestos, recupera politicas ante
-regresiones y reduce la frecuencia de medicion. La correccion posterior de
-reanudacion del feedback no se ha ejecutado ni probado.
+La ultima tanda lessons4 completo ocho horas y 519400448 pasos nuevos, a 18035
+pasos/s. El ejercicio de paredes tuvo 0 % en las 1048 evaluaciones; la politica
+final no se desplazaba en el 81.86 % de sus decisiones. Ocho recuperaciones al
+BEST del juego no corrigieron ese estancamiento. No se aprobo ni desplego.
+El contrato actual lessons5 incorpora guia de paredes durante el aprendizaje y
+un ancla separada de habilidades. Esta revision no se ha ejecutado ni probado.
 
 ## Arranque
 
@@ -36,7 +34,7 @@ INITIAL.Q guarda una copia del modelo importado. Si se empieza desde cero y
 NET.CFG ya selecciona una L/v11, guarda esa red como referencia anterior.
 La validacion y el holdout tambien la comparan para rechazar regresiones.
 Cambiar L316.Q por el L*.Q que corresponda si se selecciono otra arquitectura.
-Antes de aprender, lessons4 proyecta las salidas opuestas de la politica nueva;
+Antes de aprender, lessons5 proyecta las salidas opuestas de la politica nueva;
 INITIAL.Q conserva los pesos originales y su decodificacion anterior.
 
 Para evaluar directamente ese modelo sin entrenarlo ni desplegarlo:
@@ -83,7 +81,7 @@ ejecucion. La configuracion preparada es:
 ```ini
 [native11]
 steps = 0
-time_hours = 8
+time_hours = 1
 save_seconds = 60
 ```
 
@@ -96,7 +94,7 @@ borrar el aprendizaje acumulado. Con steps positivo, time_hours no interviene.
 --episodes N tiene prioridad: cuenta episodios adicionales agregados de todas
 las simulaciones e ignora steps/time_hours. --episodes 0 continua hasta parada.
 El modo por tiempo o sin limite ignora la paciencia para no terminar antes de
-las ocho horas; los limites positivos conservan la parada por falta de mejora.
+el plazo configurado; los limites positivos conservan la parada por falta de mejora.
 Al parar por peticion/tiempo no se inicia holdout ni se despliega sin validarlo:
 --deploy permite solicitarlo despues, si el candidato completo es elegible.
 
@@ -131,6 +129,15 @@ existente. Espacio sigue siendo independiente. La exploracion usa solamente
 18 combinaciones reales: nueve movimientos con/sin disparo. NAVNN09, L*.Q y
 el decodificador de modelos antiguos conservan su contrato.
 
+wall_guidance=.5 agrega una perdida auxiliar a las muestras de paredes del lote.
+El objetivo sale de las entradas de posicion que ya observa la red: x=-108*i16,
+z=60*(i18+1)-20. En x>92 se ensena izquierda, x<-92 derecha, z>84 atras y z<-4
+adelante; el eje que recupero 16 unidades queda neutral. Las cuatro salidas de
+movimiento tienen objetivo +.25 para el sentido necesario y -.25 para los demas.
+Esto ajusta pesos durante fit y conserva TD. No sustituye la accion del agente,
+no agrega sensores y no existe un piloto automatico al evaluar o jugar.
+STATUS separa wall_guidance_loss de la perdida TD; ninguna demuestra calidad por si sola.
+
 | Fase | Encuentro y objetivo |
 | --- | --- |
 | Paredes | Empezar junto a una pared o esquina variable y recuperar 16 unidades de margen |
@@ -141,7 +148,9 @@ el decodificador de modelos antiguos conservan su contrato.
 
 Antes de la fase final, 25 % de los reinicios son partidas normales de asteroides
 mezclados. Las otras escenas duran entre cuatro y seis segundos y varian su
-posicion y tipos. Al superar una habilidad se siguen repasando las anteriores.
+posicion y tipos. Los cuatro ejercicios estan disponibles desde el inicio,
+con mas peso para el deficit y la fase actual; no quedan tres sin practicar
+si paredes se atasca. Al superar una habilidad se siguen repasando las anteriores.
 No se mantiene una escena memorizada ni se exige terminar todos los ejercicios
 para empezar a ver el juego completo. Las proporciones son de reinicios, no de
 transiciones: los episodios normales duran mas.
@@ -156,24 +165,29 @@ vuelve a aumentar el repaso y no se declara dominio actual. Terminar una tanda
 
 Los objetivos del ejercicio pagan +.25 una sola vez y terminan esa escena.
 Solo al entrenar paredes se suma .08 por recuperar las 16 unidades de margen,
-proporcional al avance y descontando retrocesos. Recuperacion suma .04 por cada
+proporcional al avance y descontando retrocesos. En esquinas se promedia el
+margen de los ejes activos para reconocer avances parciales. Recuperacion suma .04 por cada
 12 unidades de acercamiento controlado por la nave, acotado a +/- .04 por step.
 Se mide contra la posicion anterior del pickup: su movimiento automatico no paga,
 ni esperar inmovil. No hay premio por permanecer en el centro. Evaluacion y
-partidas normales no reciben estas ayudas de ejercicio. En lessons4, los
+partidas normales no reciben estas ayudas de ejercicio. Entrenar cualquier
+ejercicio cuesta .005 por decision y fallarlo por tiempo/muerte cuesta .5;
+esperar quieto hasta el limite ya no ofrece retorno cero. En lessons5, los
 multiplicadores de feedback descritos mas abajo se aplican solo al entrenar.
 
-Al reanudar lessons1..3, copia checkpoints, informes y feedback a
-native11/archive/*-before-lessons4-stability. Usa pesos/objetivo de BEST si su
-arquitectura y perfil son compatibles; en otro caso conserva LAST. Mantiene los
-contadores historicos y RNG de LAST. Proyecta las salidas, fija la tasa nueva,
-vacia replay y reinicia escenas, exploracion, curriculum y referencias del juego.
+Al reanudar lessons1..4, copia checkpoints, informes, SKILLS y feedback a
+native11/archive/*-before-lessons5-skills. Conserva pesos/objetivo, progreso de
+exploracion, hitos, contadores y RNG de LAST. Fija una vez la tasa inicial .005
+para el metodo nuevo; retira solo muestras de ejercicios con recompensas viejas
+y mascaras antiguas que activaban opuestos. Conserva las experiencias normales
+legales. Reinicia escenas y mediciones actuales, referencias y seleccion de ancla.
 Conserva el feedback guardado: fase, factores, tiempo activo, pruebas, direccion
 y transiciones restantes. Una calibracion finalizada no vuelve a empezar.
-Si habia una prueba pendiente conserva LAST en lugar de BEST; proyecta tambien
-la politica aceptada y remide solo su referencia antes de continuar ese bloque.
+Si faltaba vincular controles, proyecta tambien la politica aceptada y remide
+solo su referencia antes de continuar ese bloque. Si ya era lessons4, no modifica
+los pesos para esta conversion ni vuelve a medir una referencia identica.
 Las mediciones antiguas siguen respaldadas y no aprueban la politica
-proyectada. BEST activo se sustituye solo con nuevas mediciones de lessons4;
+actual. BEST activo se sustituye solo con nuevas mediciones de lessons5;
 el lector de despliegue rechaza entretanto su contrato anterior. No cambia el
 modelo seleccionado en ARCADE ni escribe sobre L*.Q al migrar.
 
@@ -194,7 +208,7 @@ permite juzgar por si solo la politica determinista.
 
 ## Primero calibracion de feedback, despues entrenamiento final
 
-El flujo lessons4 usa dos fases automaticas. No cambia sensores, fisica, puntaje
+El flujo lessons5 usa dos fases automaticas. No cambia sensores, fisica, puntaje
 ni la formula de evaluacion para aprobar un feedback. El contrato versionado
 impide reutilizar como actuales las mediciones previas a la migracion.
 El controlador esta en projects/Arcade_IA/tools/ai/feedback.py.
@@ -296,15 +310,29 @@ sin reemplazar uno completo aprobado por otro incompleto. Esta regla practica
 no garantiza generalizacion. Doce evaluaciones sin mejora despues de confirmar
 las habilidades detienen solo las tandas con limite positivo de steps/episodios.
 
-En la fase final se detecta regresion frente a BEST con diferencias emparejadas:
+BEST conserva el candidato de juego. SKILLS.npz es un ancla independiente para
+seguir aprendiendo: exige paredes >=80 % y dos mediciones consecutivas mejores
+que el ancla anterior. Ordena por la habilidad mas debil, cantidad con >=80 % y
+media de las cuatro; con igual rango acepta mejora de calidad emparejada. Admite
+solo candidatos que mantienen >=80 % en cada habilidad que el ancla ya dominaba.
+Exige vida >=75 % de BEST, utilidad no inferior a BEST menos max(2,40 % de su valor
+absoluto) y bloqueo <=35 %. Son limites de entrenamiento; desplegar sigue
+exigiendo todos los criterios normales y holdout. Sin paredes dominadas no
+se crea SKILLS ni se vuelve al BEST inmovil por perder puntaje.
+
+En la fase final se detecta regresion frente a SKILLS con diferencias emparejadas:
 perdida de utilidad mayor que 1.96 errores estandar, .5 y 25 % de la utilidad de
 referencia, junto con puntos inferiores al 80 %, vida inferior al 90 %, bloqueo
 superior en ocho puntos porcentuales o mas de 10 % de controles contradictorios.
-Tres mediciones consecutivas asi (recovery_patience) recuperan pesos/objetivo
-del BEST de lessons4 y del mismo feedback. Reducen la tasa a la mitad, hasta
-recovery_min_rate=.0005, vacian replay y reinician escenas y confirmaciones de
-habilidades desde el curriculum de BEST. No retroceden contadores, progreso ni
-RNG. Una promocion o una medicion sin regresion reinicia la cuenta de caidas.
+Se tolera esa caida mientras mejora el rango de habilidades dentro de los
+limites de entrenamiento. Tambien detecta perder mas de 25 puntos porcentuales
+de una habilidad que el ancla dominaba. Tres mediciones consecutivas de regresion
+(recovery_patience) recuperan pesos/objetivo de SKILLS del contrato/feedback
+actuales, vacian replay y reinician escenas y confirmaciones. Conservan los
+hitos alcanzados y contadores/progreso/RNG. Solo una regresion de juego reduce
+la tasa a la mitad, hasta recovery_min_rate=.0005; perder habilidades no reduce
+automaticamente la tasa necesaria para aprenderlas. Una medicion sin regresion
+reinicia la cuenta de caidas.
 LAST conserva tasa efectiva, contador y ultimo evento; RECOVERY.jsonl registra
 la evidencia. Tras recuperar pesos se invalidan las metricas de la red rechazada.
 No garantiza progreso: es una proteccion ante degradaciones grandes sostenidas.
@@ -384,6 +412,7 @@ En projects/Arcade_IA/logs/ai/native11:
 - LAST.npz conserva el aprendiz, replay, RNG, escenas y progreso reanudable.
 - RECOVERY.jsonl registra recuperaciones; LAST/STATUS incluyen tasa efectiva y contador.
 - BEST.npz y BEST.PREV.npz conservan el mejor y el anterior.
+- SKILLS.npz conserva el progreso de habilidades y es la unica fuente de recuperacion.
 - CANDIDATE.Q y BEST.Q son exportaciones; no seleccionan por si solas el juego.
 - INITIAL.Q conserva la referencia DOS anterior, importada o seleccionada al iniciar.
 - STATUS.json y METRICS.jsonl muestran rendimiento, habilidades y calidad.
@@ -405,7 +434,7 @@ mantiene el observador historico y su limite 2x. Los actores calculan trazas
 solo cuando toca dibujar. Los ocho sectores reutilizan geometria de objetos
 dentro de una observacion y la invalidan antes del estado siguiente.
 
-No se ejecutaron pruebas, evaluaciones ni entrenamiento durante esta correccion
-de reanudacion. Se revisaron fuentes, configuracion y checkpoints, y se
+No se ejecutaron pruebas, evaluaciones ni entrenamiento de lessons5. Se revisaron
+fuentes, configuracion y checkpoints, y se
 actualizaron/verificaron mapa y submapas. La siguiente tanda debe medir su efecto
 real; las mejoras de puntaje, estabilidad y velocidad aun no estan demostradas.
