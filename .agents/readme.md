@@ -95,7 +95,8 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Configuracion cambia audio y abre IA; Inicio pregunta PERSONA/IA.
   IA desde inicio solo elige entrenamiento; desde pausa conserva cambio de control.
   Inicio/submenus: botones compactos a la izquierda, sin panel ni relleno negro,
-  decorado X/Y/Z programado con rocas, disparos ocasionales y giros de camara.
+  decorado X/Y/Z sin terreno, camara cercana, rocas y disparos ocasionales.
+  Rocas se reciclan al quedar toda su esfera detras de la camara real.
   No representa la politica entrenada ni cambia contadores de juego/aprendizaje.
   INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
   HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.

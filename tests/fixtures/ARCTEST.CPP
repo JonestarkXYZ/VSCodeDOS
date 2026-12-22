@@ -6,8 +6,12 @@
 
 static int failures;
 static FILE *report;
-static const char checkFailure[] = "FAIL linea %d\n";
-#define CHECK(condition) if (!(condition)) { ++failures; fprintf(report,checkFailure,__LINE__); }
+/* Una sola rutina de informe evita repetir codigo/fixups en cada comprobacion,
+   dejando espacio en las tablas limitadas del compilador Turbo C. */
+static void checkCondition(int valid,int lineNumber) {
+    if (!valid) { ++failures; fprintf(report,"FAIL linea %d\n",lineNumber); }
+}
+#define CHECK(condition) checkCondition((condition),__LINE__)
 
 static void quietGame() {
     int i;
@@ -60,6 +64,16 @@ static void checkMenuDemo() {
     updateMenuDemo(0.1f); CHECK(menuSeconds>seconds);
     state=PAUSED; settingsReturn=PAUSED; seconds=menuSeconds;
     updateMenuDemo(0.1f); CHECK(menuSeconds==seconds);
+    /* Una roca delante de la camara supera Z=-120 sin reaparecer a lo lejos. */
+    enterMenu();
+    bodies[FIRST_ROCK].position.x=0.0f; bodies[FIRST_ROCK].position.y=55.0f;
+    bodies[FIRST_ROCK].position.z=-125.0f;
+    updateMenuDemo(0.02f);
+    CHECK(bodies[FIRST_ROCK].position.z < -125.0f && bodies[FIRST_ROCK].position.z > -130.0f);
+    /* Reciclar solo despues de que tambien el radio quede detras de la vista. */
+    bodies[FIRST_ROCK].position.x=cameraX; bodies[FIRST_ROCK].position.y=cameraY;
+    bodies[FIRST_ROCK].position.z=cameraZ-2.0f*bodies[FIRST_ROCK].radius-5.0f;
+    updateMenuDemo(0.0f); CHECK(bodies[FIRST_ROCK].position.z==830.0f);
     fprintf(report,"inicio_cinematico=30s contactos=%d contadores_aislados=OK submenus=OK\n",contacts);
 }
 
@@ -231,7 +245,7 @@ static void checkRendering() {
         state=SELECT_PILOT; menuChoice=1; arcadeAiReady=1; activateArcadeButton();
         CHECK(state==INTRO && arcadeAiControl);
         updateIntro(1.0f); CHECK(shotsFired==0UL && bodies[0].position.x==0.0f);
-        inputEvent(1); CHECK(state==MENU && cameraYawSin==0.0f && cameraZ==-205.0f);
+        inputEvent(1); CHECK(state==MENU && cameraYawSin==0.0f && cameraZ==-165.0f);
         arcadeAiControl=0;
         fprintf(report,"intro=4s controles_bloqueados=OK camara_final=EXACTA horizonte_fijo=NO\n");
         checkMenuDemo(); startGame();

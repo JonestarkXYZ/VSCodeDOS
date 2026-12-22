@@ -1,5 +1,20 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Ajuste previo: encuadre del inicio (22/12/2026)
+
+1. Acercar ligeramente la camara de la demostracion, conservando el encuadre lateral.
+2. Ocultar la rejilla del terreno en inicio y submenus, sin cambiar la partida.
+3. Sustituir el reciclaje fijo Z=-120 de las rocas decorativas por la profundidad
+   respecto a la camara: reciclar cuando toda su esfera queda detras de ella.
+   Conservar el recorte cercano del renderer y la destruccion por disparos.
+4. Comprobar conservacion delante/reciclaje detras y revisar capturas DOSBox.
+
+Aplicado al inicio y sus submenus: camara mas cercana, sin terreno, rocas
+conservadas hasta que su profundidad respecto a la vista mas el radio es negativa.
+La regresion comprueba que una roca en Z=-125 sigue avanzando y se recicla
+cuando queda completamente detras de la camara. CHECK comparte una rutina de
+informe para evitar agotar las tablas de Turbo C al ampliar las comprobaciones.
+
 ## Plan previo: inicio con fondo continuo (22/12/2026)
 
 1. Quitar PERSONA/IA de Configuracion cuando se abre desde el inicio; conservar

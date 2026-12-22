@@ -734,8 +734,8 @@ static void menuCamera() {
     float yaw = 0.10f*(float)sin(menuSeconds*PI/12.0f);
     float pitch = (27.0f+4.0f*(float)sin(menuSeconds*PI/8.0f))*PI/180.0f;
     cameraYawSin = (float)sin(yaw); cameraYawCos = (float)cos(yaw);
-    cameraX = bodies[0].position.x*0.2f-205.0f*cameraYawSin;
-    cameraY = 110.0f; cameraZ = -205.0f*cameraYawCos;
+    cameraX = bodies[0].position.x*0.2f-165.0f*cameraYawSin;
+    cameraY = 95.0f; cameraZ = -165.0f*cameraYawCos;
     cameraSin = (float)sin(pitch); cameraCos = (float)cos(pitch);
 }
 
@@ -765,6 +765,7 @@ static float sweptHit(const Body *a, const Body *b, float radius);
 
 static void updateMenuDemo(float dt) {
     int i, j;
+    float depth;
     Body *ship = &bodies[0], *body;
     if (!arcadeInteractive || !arcadeFrontMenu()) return;
     /* 240 es multiplo de todos los periodos, incluida la inclinacion de camara. */
@@ -773,12 +774,17 @@ static void updateMenuDemo(float dt) {
     ship->roll = -0.25f*(float)cos(menuSeconds*PI/6.0f);
     ship->pitch = -0.15f*(float)cos(menuSeconds*PI/4.0f);
     ship->yaw = 0.08f*(float)cos(menuSeconds*PI/6.0f);
-    moveFloor(dt); menuCamera();
+    menuCamera();
     for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
         body = &bodies[i]; body->previous = body->position;
         body->position.z -= 85.0f*dt;
         body->yaw += body->spin*dt; body->pitch += body->spin*0.6f*dt;
-        if (body->position.z < -120.0f) resetMenuRock(i,830.0f);
+        /* Conservar la roca hasta que su esfera completa pase detras de la
+           camara real; un Z fijo la retiraba aun delante de la vista orbital. */
+        depth = ((body->position.x-cameraX)*cameraYawSin+
+                 (body->position.z-cameraZ)*cameraYawCos)*cameraCos-
+                 (body->position.y-cameraY)*cameraSin;
+        if (depth+body->radius < 0.0f) resetMenuRock(i,830.0f);
     }
     for (i = 1; i < FIRST_ROCK; ++i) {
         body = &bodies[i]; if (!body->active) continue;
@@ -1635,7 +1641,11 @@ static void drawPolicySensors() {
 static void renderFrame() {
     int geometryOnly = arcadeGeometryOnly && (state == PLAYING || state == PAUSED || state == DYING);
     setactivepage(page); cleardevice();
-    if (!geometryOnly) { drawFloor(); drawBodies(); }
+    if (!geometryOnly) {
+        /* El inicio es vuelo en el espacio; la partida y el laboratorio mantienen suelo. */
+        if (!arcadeInteractive || !arcadeFrontMenu()) drawFloor();
+        drawBodies();
+    }
     if ((arcadeCollisionDebug || geometryOnly) && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
     if (arcadeDebugLab) drawDebugLabPanel();
     else if (!geometryOnly) {
