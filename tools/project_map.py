@@ -89,7 +89,7 @@ DESCRIPTIONS = {
     "tests/fixtures/AITEST.CPP": "Prueba DOS de sensores, recompensas, Q-learning y persistencia",
     "tests/test_arcade_ai.py": "Compila y verifica NAVIA en un montaje DOS temporal",
     "projects/Arcade_IA/docs/IA_ARCADE.md": "Diseno, recompensas, comandos y limites del aprendizaje de NAVIA",
-    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D, audio, configuracion IA y selector persistente de entrenamientos",
+    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D, inicio cinematografico, audio y selector persistente de entrenamientos",
     "projects/Arcade_IA/models/bala.obj": "Proyectil octaedrico de 6 vertices y 8 triangulos OBJ",
     "projects/Arcade_IA/models/roca.obj": "Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ",
     "projects/Arcade_IA/docs/JUEGO_ARCADE.md": "Plan, controles, persistencia y validacion del arcade 3D",
@@ -800,7 +800,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["projects/Arcade_IA/logs/ARCADE.DAT"], "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"},
         {"id": "arcade_intro", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Inicio > PERSONA/IA, solo arcade interactivo", "regla": "INTRO dura 4 s: nave centrada, rocas desde Z=1100 que avanzan a 95 unidades/s y rejilla en movimiento. Camara desde 2.4 veces la distancia y 45 grados de giro, interpolacion suave a posicion e inclinacion CAMERA_PITCH_DEG originales, restituidas exactamente al terminar. Proyeccion y clipping comparten la base orbital. Movimiento/disparo/IA, colisiones y contadores de partida no se ejecutan hasta PLAYING. Esc cancela al menu y restablece camara sin guardar. startGame sigue inmediato para entrenar; observador conserva vista normal. Sin lineas horizontales decorativas fijas", "evidencia": "beginArcadeGame, introCamera, updateIntro, resetCamera, projectWorld, clipNearFace y test_real_arcade"},
         {"id": "arcade_menus", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas/Enter, Esc/P y clic izquierdo",
-         "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. INICIO abre PERSONA/IA/VOLVER y requiere modelo valido para IA; elegir piloto inicia INTRO antes de PLAYING. Esc/P en vuelo abre REANUDAR/CONFIGURACION/SALIR; salir registra puntaje. Configuracion: audio, IA y volver; submenu IA: control, cargar modelo, volver e informacion de version/alcance/episodios. Conserva partida y regresa al origen sin avanzar fisica ni recarga. Puntuaciones muestra cinco mejores. Teclado y clic comparten geometria y no repiten por boton sostenido",
+         "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. Inicio y submenus tienen botones compactos a la izquierda sin panel/relleno negro; comparten limites de dibujo/clic. Decorado interactivo continuo: trayectoria programada X/Y/Z, rocas con pasadas cercanas, disparos visuales cada 2.4 s y camara con giro/inclinacion suaves. No ejecuta IA ni altera contadores/pesos/RNG de aprendizaje; no acredita capacidad del modelo. INICIO abre PERSONA/IA/VOLVER y requiere modelo valido para IA; elegir piloto inicia INTRO antes de PLAYING. Configuracion inicial: audio, IA y volver; IA ofrece elegir entrenamiento/volver sin selector de control duplicado. En pausa conserva cambio de control y modelo, partida congelada y retorno al origen. Esc/P abre REANUDAR/CONFIGURACION/SALIR; salir registra puntaje. Puntuaciones muestra cinco mejores. Clic sostenido no repite. ARCADE_NO_MAIN excluye entrada/carga/observador solo en el arnes; sus fases numerica/grafica separadas y -O -Z -d respetan tablas de Turbo C",
          "evidencia": "arcadeButtonCount, arcadeButtonTop, activateArcadeButton, handleUI, handleArcadeControlClick y renderFrame"},
         {"id": "arcade_musica", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Estado MENU, PLAYING, PAUSED, ENTER_NAME o SAVED y tecla M",
          "regla": "Precarga MENUMUS/GAMEMUS/SHOT/BOOM/NAV/CONFIRM/MOVE/EMPTY/HIT/DEATH. Menu/fin usa MENUMUS, partida/pausa GAMEMUS. Solo voz 0 cambia de musica, sin reiniciar DMA ni disco. M silencia/reactiva la pista actual. NAV al cambiar opcion; CONFIRM al activar; MOVE leve ante desplazamiento real cada 250 ms. Prioridades: interfaz/movimiento 0, disparo 1, BOOM/EMPTY 2, HIT 3, DEATH 4. EMPTY suena por intento sin balas cada 180 ms; consumir la ultima usa SHOT. DEATH detiene voz de fondo durante DYING. Exit espera 160 ms",
@@ -1020,6 +1020,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   intento sin municion, con cadencia de 180 ms. HIT/DEATH distinguen impacto/muerte. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
   Esc/P abre pausa con Reanudar/Configuracion/Salir. Salir pide las iniciales.
   Configuracion cambia audio y abre IA; Inicio pregunta PERSONA/IA.
+  IA desde inicio solo elige entrenamiento; desde pausa conserva cambio de control.
+  Inicio/submenus: botones compactos a la izquierda, sin panel ni relleno negro,
+  decorado X/Y/Z programado con rocas, disparos ocasionales y giros de camara.
+  No representa la politica entrenada ni cambia contadores de juego/aprendizaje.
   INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
   HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.
   Muerte: explosion y espera de 2.5 s; BOT se registra automaticamente una vez.

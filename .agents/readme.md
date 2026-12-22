@@ -93,6 +93,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   intento sin municion, con cadencia de 180 ms. HIT/DEATH distinguen impacto/muerte. MENU ofrece Inicio/Configuracion/Puntuaciones/Exit;
   Esc/P abre pausa con Reanudar/Configuracion/Salir. Salir pide las iniciales.
   Configuracion cambia audio y abre IA; Inicio pregunta PERSONA/IA.
+  IA desde inicio solo elige entrenamiento; desde pausa conserva cambio de control.
+  Inicio/submenus: botones compactos a la izquierda, sin panel ni relleno negro,
+  decorado X/Y/Z programado con rocas, disparos ocasionales y giros de camara.
+  No representa la politica entrenada ni cambia contadores de juego/aprendizaje.
   INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
   HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.
   Muerte: explosion y espera de 2.5 s; BOT se registra automaticamente una vez.

@@ -103,7 +103,7 @@ static int faceOrder[SCENE_FACES], sceneCount, visibleCount;
 static PPPoint projected[MESH_VERTICES];
 static float vertexDepth[MESH_VERTICES], gridZ[GRID_COUNT];
 static float cameraSin, cameraCos;
-/* Base compartida de proyeccion/recorte; solo INTRO modifica estos valores. */
+/* Proyeccion/recorte compartidos por vuelo, INTRO y decorado del inicio. */
 static float cameraX, cameraY = 100.0f, cameraZ = -170.0f;
 static float cameraYawSin, cameraYawCos = 1.0f, introSeconds, introPitchStart;
 static int projectedOk[MESH_VERTICES];
@@ -112,6 +112,8 @@ static GameState state = MENU;
 static int lives, menuChoice, initialsLength, page = 1;
 static GameState settingsReturn = MENU;
 static int settingsReturnChoice;
+static float menuSeconds, menuShotWait;
+static unsigned menuRockSerial;
 static long score, kills, dodges;
 static int ammunition;
 static float emptyAmmoSeconds;
@@ -498,18 +500,33 @@ static void arcadeAIControlTick() {
 }
 
 /* La geometria es compartida entre dibujo, teclado y deteccion de clics. */
+static int arcadeFrontMenu() {
+    return state == MENU || state == SELECT_PILOT || state == HIGH_SCORES ||
+        ((state == CONFIGURATION || state == AI_SETTINGS || state == AI_MODELS) && settingsReturn == MENU);
+}
+
+/* En inicio solo se elige el modelo; la pausa conserva el cambio de piloto. */
+static int arcadeAIModelButton() { return settingsReturn == PAUSED ? 1 : 0; }
+
 static int arcadeButtonCount() {
     if (state == MENU) return 4;
     if (state == PAUSED || state == CONFIGURATION) return 3;
-    if (state == SELECT_PILOT || state == AI_SETTINGS) return 3;
+    if (state == SELECT_PILOT) return 3;
+    if (state == AI_SETTINGS) return arcadeAIModelButton()+2;
     if (state == AI_MODELS) return catalogCount+3;
     return state == HIGH_SCORES ? 1 : 0;
 }
 
 static int arcadeButtonTop(int index) {
+    if (arcadeFrontMenu()) return (state == AI_MODELS ? 100+27*index :
+        (state == HIGH_SCORES ? 266 : 120+33*index));
     if (state == AI_MODELS) return 88+30*index;
     return state == HIGH_SCORES ? 260 : 120+40*index;
 }
+
+static int arcadeButtonLeft() { return arcadeFrontMenu() ? 16 : 200; }
+static int arcadeButtonRight() { return arcadeFrontMenu() ? (state == MENU ? 190 : 246) : 440; }
+static int arcadeButtonHeight() { return arcadeFrontMenu() ? 24 : 28; }
 
 static void activateArcadeButton();
 
@@ -520,7 +537,8 @@ static int handleArcadeControlClick(int x, int y, int buttons) {
     if (!clicked) return 0;
     for (i = 0; i < arcadeButtonCount(); ++i) {
         top = arcadeButtonTop(i);
-        if (x >= 200 && x <= 440 && y >= top && y <= top+28) {
+        if (x >= arcadeButtonLeft() && x <= arcadeButtonRight() &&
+            y >= top && y <= top+arcadeButtonHeight()) {
             menuChoice = i; activateArcadeButton(); return 1;
         }
     }
@@ -703,12 +721,102 @@ static void resetRock(int id, float z) {
 #endif
 }
 
+/* Trayectoria decorativa periodica: no usa acciones ni pesos de NAVIA. */
+static Vec3 menuFlight(float seconds) {
+    Vec3 p;
+    p.x = 60.0f*(float)sin(seconds*PI/6.0f);
+    p.y = 42.0f+27.0f*(float)sin(seconds*PI/4.0f);
+    p.z = 24.0f+18.0f*(float)sin(seconds*PI/10.0f);
+    return p;
+}
+
+static void menuCamera() {
+    float yaw = 0.10f*(float)sin(menuSeconds*PI/12.0f);
+    float pitch = (27.0f+4.0f*(float)sin(menuSeconds*PI/8.0f))*PI/180.0f;
+    cameraYawSin = (float)sin(yaw); cameraYawCos = (float)cos(yaw);
+    cameraX = bodies[0].position.x*0.2f-205.0f*cameraYawSin;
+    cameraY = 110.0f; cameraZ = -205.0f*cameraYawCos;
+    cameraSin = (float)sin(pitch); cameraCos = (float)cos(pitch);
+}
+
+static void resetMenuRock(int id, float z) {
+    Body *rock = &bodies[id];
+    float encounter = menuSeconds+z/85.0f, clearance;
+    unsigned side = menuRockSerial++%4;
+    Vec3 passage = menuFlight(encounter);
+    /* Resolver la llegada incluyendo el movimiento Z de la nave. Las rocas
+       pasan por los costados/arriba/abajo de esa trayectoria, sin azar global. */
+    encounter = menuSeconds+(z-passage.z)/85.0f;
+    passage = menuFlight(encounter);
+    rock->scale.x = rock->scale.y = rock->scale.z = 6.0f+(id%3)*0.7f;
+    rock->radius = meshes[2].radius*rock->scale.x;
+    clearance = rock->radius+bodies[0].radius+24.0f;
+    rock->position = passage; rock->position.z = z;
+    if (side < 2) rock->position.x += side ? clearance : -clearance;
+    else rock->position.y += side == 2 && passage.y-clearance > rock->radius-24.0f ? -clearance : clearance;
+    rock->previous = rock->position;
+    rock->yaw = id*0.6f; rock->pitch = id*0.4f; rock->roll = 0.0f;
+    rock->spin = id%2 ? 0.5f : -0.5f;
+    rock->rockKind = id%3; rock->active = 1;
+}
+
+static void moveFloor(float dt);
+static float sweptHit(const Body *a, const Body *b, float radius);
+
+static void updateMenuDemo(float dt) {
+    int i, j;
+    Body *ship = &bodies[0], *body;
+    if (!arcadeInteractive || !arcadeFrontMenu()) return;
+    /* 240 es multiplo de todos los periodos, incluida la inclinacion de camara. */
+    menuSeconds += dt; if (menuSeconds >= 240.0f) menuSeconds -= 240.0f;
+    ship->previous = ship->position; ship->position = menuFlight(menuSeconds);
+    ship->roll = -0.25f*(float)cos(menuSeconds*PI/6.0f);
+    ship->pitch = -0.15f*(float)cos(menuSeconds*PI/4.0f);
+    ship->yaw = 0.08f*(float)cos(menuSeconds*PI/6.0f);
+    moveFloor(dt); menuCamera();
+    for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
+        body = &bodies[i]; body->previous = body->position;
+        body->position.z -= 85.0f*dt;
+        body->yaw += body->spin*dt; body->pitch += body->spin*0.6f*dt;
+        if (body->position.z < -120.0f) resetMenuRock(i,830.0f);
+    }
+    for (i = 1; i < FIRST_ROCK; ++i) {
+        body = &bodies[i]; if (!body->active) continue;
+        body->previous = body->position; body->position.z += 300.0f*dt;
+        if (body->position.z > 1000.0f) body->active = 0;
+        for (j = FIRST_ROCK; body->active && j < BODY_COUNT; ++j) {
+            if (sweptHit(body,&bodies[j],body->radius+bodies[j].radius) < 0.0f) continue;
+            body->active = 0;
+            if (bodies[j].rockKind != ROCK_ARMORED) resetMenuRock(j,830.0f);
+        }
+    }
+    menuShotWait -= dt;
+    if (menuShotWait <= 0.0f) {
+        menuShotWait = 2.4f;
+        /* Proyectil visual propio: no gastar municion ni sumar disparos/puntos. */
+        for (i = 1; i < FIRST_ROCK; ++i) if (!bodies[i].active) {
+            body = &bodies[i]; body->active = 1;
+            body->position = ship->position; body->position.z += 15.0f;
+            body->previous = body->position;
+            body->scale.x = body->scale.y = body->scale.z = 3.0f;
+            body->yaw = body->pitch = body->roll = 0.0f; body->radius = 3.0f;
+            break;
+        }
+    }
+}
+
 static void enterMenu() {
     int i;
     resetCamera();
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip(); state = MENU; menuChoice = 0;
     lifePickup.active = 0;
+    if (arcadeInteractive) {
+        menuSeconds = 0.0f; menuShotWait = 1.2f; menuRockSerial = 0;
+        bodies[0].position = menuFlight(0.0f); bodies[0].previous = bodies[0].position;
+        for (i = FIRST_ROCK; i < BODY_COUNT; ++i) resetMenuRock(i,220.0f+(i-FIRST_ROCK)*95.0f);
+        menuCamera();
+    }
     arcadeSelectMusic(0);
 }
 
@@ -974,7 +1082,7 @@ static int projectWorld(float x, float y, float z, PPPoint *point, float *depth)
         *depth = 10000.0f-y; sx = 320.0f+x; sy = 220.0f-z;
     } else {
     /* El vuelo normal conserva el calculo original, sin el coste de orbitacion. */
-    if (state == INTRO) {
+    if (state == INTRO || (arcadeInteractive && arcadeFrontMenu())) {
         dx = x-cameraX; dy = y-cameraY; dz = z-cameraZ;
         side = dx*cameraYawCos-dz*cameraYawSin;
         forward = dx*cameraYawSin+dz*cameraYawCos;
@@ -982,7 +1090,7 @@ static int projectWorld(float x, float y, float z, PPPoint *point, float *depth)
     up = dy*cameraCos+forward*cameraSin;
     *depth = forward*cameraCos-dy*cameraSin;
     if (*depth < 40.0f) return 0;
-    sx = 320.0f + side*330.0f / *depth;
+    sx = (arcadeInteractive && arcadeFrontMenu() ? 410.0f : 320.0f) + side*330.0f / *depth;
     sy = 190.0f - up*330.0f / *depth;
     }
     if (!(sx >= -PP_COORD_LIMIT && sx <= PP_COORD_LIMIT &&
@@ -1203,7 +1311,7 @@ static void returnFromSettings() {
 
 static void activateArcadeButton() {
     /* Alternar control ya emite su confirmacion si existe un modelo valido. */
-    if (state == AI_SETTINGS && menuChoice == 0) {
+    if (state == AI_SETTINGS && arcadeAIModelButton() && menuChoice == 0) {
         toggleArcadeControl(); return;
     }
     arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
@@ -1224,21 +1332,21 @@ static void activateArcadeButton() {
         if (menuChoice == 1) { state = AI_SETTINGS; menuChoice = 0; }
         if (menuChoice == 2) returnFromSettings();
     } else if (state == AI_SETTINGS) {
-        if (menuChoice == 1) { readCatalogPage(0); state = AI_MODELS; menuChoice = 0; }
-        if (menuChoice == 2) { state = CONFIGURATION; menuChoice = 1; }
+        if (menuChoice == arcadeAIModelButton()) { readCatalogPage(0); state = AI_MODELS; menuChoice = 0; }
+        else { state = CONFIGURATION; menuChoice = 1; }
     } else if (state == AI_MODELS) {
         if (menuChoice < catalogCount) {
             if (loadCatalogNetwork(catalogRows[menuChoice].name,catalogRows[menuChoice].label)) {
                 if (!saveCatalogChoice(&catalogRows[menuChoice]))
                     strcpy(arcadeAiNotice,"MODELO CARGADO; SELECCION NO GUARDADA");
-                state = AI_SETTINGS; menuChoice = 1;
+                state = AI_SETTINGS; menuChoice = arcadeAIModelButton();
             } else strcpy(arcadeAiNotice,"ERROR: MODELO AUSENTE O INVALIDO");
         } else if (menuChoice == catalogCount) {
             readCatalogPage(catalogPage > 0 ? catalogPage-1 : 0); menuChoice = catalogCount;
         } else if (menuChoice == catalogCount+1) {
             readCatalogPage((catalogPage+1)*CATALOG_PAGE_SIZE < catalogTotal ? catalogPage+1 : catalogPage);
             menuChoice = catalogCount+1;
-        } else { state = AI_SETTINGS; menuChoice = 1; }
+        } else { state = AI_SETTINGS; menuChoice = arcadeAIModelButton(); }
     } else if (state == SELECT_PILOT) {
         if (menuChoice == 0) { arcadeAiControl = 0; beginArcadeGame(); }
         else if (menuChoice == 1) {
@@ -1274,7 +1382,7 @@ static void handleUI() {
             else if (state == PAUSED) state = PLAYING;
             else if (state == CONFIGURATION) returnFromSettings();
             else if (state == AI_SETTINGS) { state = CONFIGURATION; menuChoice = 1; }
-            else if (state == AI_MODELS) { state = AI_SETTINGS; menuChoice = 1; }
+            else if (state == AI_MODELS) { state = AI_SETTINGS; menuChoice = arcadeAIModelButton(); }
             else if (state == SELECT_PILOT) { state = MENU; menuChoice = 0; }
             else { state = MENU; menuChoice = 2; }
         } else if (pressed[28]) activateArcadeButton();
@@ -1310,6 +1418,18 @@ static void panel(int left, int top, int right, int bottom) {
     setfillstyle(SOLID_FILL,BLACK); bar(left,top,right,bottom);
     setcolor(MAGENTA); rectangle(left,top,right,bottom);
     setcolor(BLUE); rectangle(left-2,top-2,right+2,bottom+2);
+}
+
+/* Texto sin relleno: el paisaje sigue visible entre letras y botones. */
+static void arcadeMenuText(int y, const char *text, int color, int size) {
+    if (!arcadeFrontMenu()) { centered(y,text,color,size); return; }
+    settextstyle(DEFAULT_FONT,HORIZ_DIR,size); setcolor(BLACK);
+    outtextxy(19,y+1,(char *)text); setcolor(color); outtextxy(18,y,(char *)text);
+    settextstyle(DEFAULT_FONT,HORIZ_DIR,1);
+}
+
+static void arcadeMenuPanel(int left, int top, int right, int bottom) {
+    if (!arcadeFrontMenu()) panel(left,top,right,bottom);
 }
 
 /* Sprites vectoriales pequenos: sin imagenes externas ni asignaciones por frame. */
@@ -1378,6 +1498,17 @@ static void drawShipExplosion() {
 
 static void drawArcadeButton(int index, const char *label) {
     int top = arcadeButtonTop(index);
+    int left = arcadeButtonLeft(), right = arcadeButtonRight(), height = arcadeButtonHeight();
+    if (arcadeFrontMenu()) {
+        /* Solo contorno e indicador; ninguna barra borra el fondo animado. */
+        setcolor(menuChoice == index ? LIGHTCYAN : DARKGRAY);
+        rectangle(left,top,right,top+height);
+        setcolor(BLACK); outtextxy(left+15,top+9,(char *)label);
+        setcolor(menuChoice == index ? WHITE : LIGHTGRAY);
+        outtextxy(left+14,top+8,(char *)label);
+        if (menuChoice == index) outtextxy(left+4,top+8,">");
+        return;
+    }
     setfillstyle(SOLID_FILL,menuChoice == index ? BLUE : BLACK);
     bar(201,top+1,439,top+27);
     setcolor(menuChoice == index ? LIGHTCYAN : DARKGRAY);
@@ -1386,15 +1517,14 @@ static void drawArcadeButton(int index, const char *label) {
 }
 
 static void drawMenu() {
-    centered(50,"NEON RAID",LIGHTCYAN,3);
-    panel(130,93,510,300);
-    centered(104,"MENU PRINCIPAL",LIGHTGRAY,1);
+    arcadeMenuText(38,"NEON RAID",LIGHTCYAN,2);
+    arcadeMenuText(76,"MENU PRINCIPAL",LIGHTGRAY,1);
     drawArcadeButton(0,"INICIO"); drawArcadeButton(1,"CONFIGURACION");
     drawArcadeButton(2,"PUNTUACIONES"); drawArcadeButton(3,"EXIT");
-    centered(284,"FLECHAS / ENTER O CLIC",CYAN,1);
-    centered(318,scoreMessage[0] ? scoreMessage : "ESPACIO: FUEGO  /  3 VIDAS",LIGHTGRAY,1);
+    arcadeMenuText(284,"FLECHAS / ENTER O CLIC",CYAN,1);
+    arcadeMenuText(318,scoreMessage[0] ? scoreMessage : "ESPACIO: FUEGO  /  3 VIDAS",LIGHTGRAY,1);
 #ifdef ARCADE_HAS_AUDIO
-    centered(338,arcadeAudioNotice,arcadeAudioReady ? LIGHTGRAY : LIGHTRED,1);
+    arcadeMenuText(338,arcadeAudioNotice,arcadeAudioReady ? LIGHTGRAY : LIGHTRED,1);
 #endif
 }
 
@@ -1408,8 +1538,8 @@ static void drawPause() {
 }
 
 static void drawSettings() {
-    panel(80,81,560,307);
-    centered(94,"CONFIGURACION",YELLOW,2);
+    arcadeMenuPanel(80,81,560,307);
+    arcadeMenuText(arcadeFrontMenu() ? 72 : 94,"CONFIGURACION",YELLOW,2);
 #ifdef ARCADE_HAS_AUDIO
     drawArcadeButton(0,!arcadeAudioReady ? "AUDIO: NO DISPONIBLE" :
         (arcadeAudioMuted ? "AUDIO: NO" : "AUDIO: SI"));
@@ -1418,17 +1548,17 @@ static void drawSettings() {
 #endif
     drawArcadeButton(1,"IA");
     drawArcadeButton(2,"VOLVER");
-    centered(246,"ROJO: PUNTOS  AMARILLO: MUNICION",LIGHTGRAY,1);
-    centered(267,"LA ELECCION DE IA QUEDA GUARDADA",LIGHTGRAY,1);
-    centered(289,"ESC: VOLVER",CYAN,1);
+    arcadeMenuText(246,"ROJO: PUNTOS  AMARILLO: MUNICION",LIGHTGRAY,1);
+    arcadeMenuText(267,"LA ELECCION DE IA QUEDA GUARDADA",LIGHTGRAY,1);
+    arcadeMenuText(289,"ESC: VOLVER",CYAN,1);
 }
 
 static void drawPilotSelection() {
-    centered(50,"NEON RAID",LIGHTCYAN,3); panel(80,88,560,308);
-    centered(100,"QUIEN PILOTARA LA NAVE?",YELLOW,1);
+    arcadeMenuText(38,"NEON RAID",LIGHTCYAN,2); arcadeMenuPanel(80,88,560,308);
+    arcadeMenuText(90,"QUIEN PILOTARA LA NAVE?",YELLOW,1);
     drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,"IA"); drawArcadeButton(2,"VOLVER");
-    if(!arcadeAiReady) centered(253,"IA REQUIERE UN MODELO ENTRENADO",LIGHTGRAY,1);
-    centered(282,"FLECHAS / ENTER O CLIC",CYAN,1);
+    if(!arcadeAiReady) arcadeMenuText(253,"IA REQUIERE UN MODELO ENTRENADO",LIGHTGRAY,1);
+    arcadeMenuText(282,"FLECHAS / ENTER O CLIC",CYAN,1);
 }
 
 static void drawAISettings() {
@@ -1437,24 +1567,25 @@ static void drawAISettings() {
 #ifndef NAVIA_LEGACY
     if(nfReady) rays = AI_RAYS;
 #endif
-    panel(70,80,570,318); centered(94,"IA",YELLOW,2);
-    drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
-    drawArcadeButton(1,"ELEGIR ENTRENAMIENTO"); drawArcadeButton(2,"VOLVER");
-    sprintf(text,"%.58s",arcadeAiNotice); centered(243,text,LIGHTGRAY,1);
+    arcadeMenuPanel(70,80,570,318); arcadeMenuText(arcadeFrontMenu() ? 72 : 94,"IA",YELLOW,2);
+    if (arcadeAIModelButton()) drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
+    drawArcadeButton(arcadeAIModelButton(),"ELEGIR ENTRENAMIENTO");
+    drawArcadeButton(arcadeAIModelButton()+1,"VOLVER");
+    sprintf(text,"%.58s",arcadeAiNotice); arcadeMenuText(243,text,LIGHTGRAY,1);
     if (aiLateralSensors) strcpy(text,"N13: 7 RAYOS | SOLO A/D | F3: VER");
     else if (aiHullSensors) strcpy(text,"M12: 8 SECTORES + 2 ALAS | F3: VER");
     else if (aiSectorSensors) strcpy(text,"SENSORES: 180 | 8 SECTORES | F3: VER");
     else sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
-    centered(260,text,CYAN,1);
+    arcadeMenuText(260,text,CYAN,1);
     sprintf(text,"ESTADO: %s",arcadeAiReady ? "MODELO DISPONIBLE" : "SIN MODELO VALIDO");
-    centered(277,text,arcadeAiReady ? LIGHTGREEN : LIGHTRED,1);
-    centered(300,"ESC: VOLVER A CONFIGURACION",LIGHTGRAY,1);
+    arcadeMenuText(277,text,arcadeAiReady ? LIGHTGREEN : LIGHTRED,1);
+    arcadeMenuText(300,"ESC: VOLVER A CONFIGURACION",LIGHTGRAY,1);
 }
 
 static void drawAIModels() {
     int i;
     char text[80];
-    panel(65,48,575,340); centered(62,"ENTRENAMIENTOS IA",YELLOW,2);
+    arcadeMenuPanel(65,48,575,340); arcadeMenuText(62,"ENTRENAMIENTOS IA",YELLOW,arcadeFrontMenu() ? 1 : 2);
     for (i = 0; i < catalogCount; ++i) drawArcadeButton(i,catalogRows[i].label);
     drawArcadeButton(catalogCount,catalogPage ? "PAGINA ANTERIOR" : "PRIMERA PAGINA");
     drawArcadeButton(catalogCount+1,(catalogPage+1)*CATALOG_PAGE_SIZE < catalogTotal ?
@@ -1462,24 +1593,23 @@ static void drawAIModels() {
     drawArcadeButton(catalogCount+2,"VOLVER");
     sprintf(text,"PAGINA %d/%d | %d MODELOS",catalogPage+1,
             catalogTotal ? (catalogTotal+CATALOG_PAGE_SIZE-1)/CATALOG_PAGE_SIZE : 1,catalogTotal);
-    centered(306,text,LIGHTGRAY,1);
-    centered(323,catalogTotal ? "FECHA Y HORA DEL GUARDADO" :
+    arcadeMenuText(306,text,LIGHTGRAY,1);
+    arcadeMenuText(323,catalogTotal ? "FECHA Y HORA DEL GUARDADO" :
              "SIN CATALOGO: NAVIA --catalog",LIGHTCYAN,1);
-    if (!strncmp(arcadeAiNotice,"ERROR:",6)) centered(342,arcadeAiNotice,LIGHTRED,1);
+    if (!strncmp(arcadeAiNotice,"ERROR:",6)) arcadeMenuText(342,arcadeAiNotice,LIGHTRED,1);
 }
 
 static void drawHighScores() {
     int i;
     char text[80];
-    centered(50,"NEON RAID",LIGHTCYAN,3);
-    panel(130,93,510,300);
-    centered(105,"MEJORES PUNTUACIONES",YELLOW,1);
+    arcadeMenuText(38,"NEON RAID",LIGHTCYAN,2);
+    arcadeMenuText(92,"MEJORES PUNTUACIONES",YELLOW,1);
     for (i = 0; i < 5; ++i) {
         sprintf(text,"%d.  %s       %07ld",i+1,leaders[i].name,leaders[i].points);
-        centered(136+i*24,text,i == 0 ? WHITE : LIGHTGRAY,1);
+        arcadeMenuText(126+i*24,text,i == 0 ? WHITE : LIGHTGRAY,1);
     }
     drawArcadeButton(0,"VOLVER");
-    centered(318,"ENTER / ESC O CLIC: VOLVER",CYAN,1);
+    arcadeMenuText(318,"ENTER / ESC O CLIC: VOLVER",CYAN,1);
 }
 
 static void drawGameOver() {
@@ -1535,6 +1665,8 @@ static void renderFrame() {
     waitRetrace(); setvisualpage(page); waitRetrace(); page = 1-page;
 }
 
+/* El arnes usa su entrada propia; carga y observador se compilan en ARCADE real. */
+#ifndef ARCADE_NO_MAIN
 static void loadingScreen(int percent, const char *label) {
     setactivepage(0); cleardevice();
     centered(108,"NEON RAID",LIGHTCYAN,3);
@@ -1633,7 +1765,7 @@ int main(int argc, char *argv[]) {
             }
         } else {
             accumulator = 0UL;
-            if (state == MENU) moveFloor((float)elapsed/1000.0f);
+            updateMenuDemo((float)elapsed/1000.0f);
         }
         renderFrame();
         while (gameMillis()-frameStart < 40UL) delay(1);
@@ -1654,3 +1786,4 @@ loadFailure:
     printf("Modelos esperados: %s, %s, %s\n",shipPath,bulletPath,rockPath);
     printf("Pulse una tecla para salir.\n"); getch(); return 1;
 }
+#endif

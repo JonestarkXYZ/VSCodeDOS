@@ -1,13 +1,13 @@
 #include "PPOLY.H"
 #define ARCADE_NO_LAB 1 /* El editor se valida en el ARCADE real; conservar DGROUP del arnes. */
-#define main arcadeEntry
+#define ARCADE_NO_MAIN 1 /* El arnes tiene su propia entrada. */
 /* El lanzador copia el juego real como GAME.CPP en un montaje desechable. */
 #include "GAME.CPP"
-#undef main
 
 static int failures;
 static FILE *report;
-#define CHECK(condition) if (!(condition)) { ++failures; fprintf(report,"FAIL linea %d\n",__LINE__); }
+static const char checkFailure[] = "FAIL linea %d\n";
+#define CHECK(condition) if (!(condition)) { ++failures; fprintf(report,checkFailure,__LINE__); }
 
 static void quietGame() {
     int i;
@@ -40,189 +40,39 @@ static void clearAudioEffects() {
     for (i = 1; i < SB_MIX_VOICES; ++i) sb_mix_stop_voice(i);
 }
 
-int main() {
-    int gd = VGA, gm = VGAMED, i, j, count, savedScene, samples, observation;
-    int firstFaces[BODY_COUNT];
-    float seconds, floor, floorDepth, nearDepth, side, ahead;
-    PPPoint floorEnd, normalShip, introShip;
-    unsigned long before, after, policyBefore, quietRender, audioRender;
+/* Funcion aparte: mantener acotadas las tablas internas de Turbo C por funcion. */
+static void checkMenuDemo() {
+    int i,j,contacts=0,axes=0,remaining=arcadeAiRemaining,ammo=ammunition;
+    unsigned long shots=shotsFired,decisions=learning.decisions;
+    float seconds=playSeconds;
+    for(i=0;i<1500;++i) {
+        updateMenuDemo(0.02f);
+        if(fabs(bodies[0].position.x)>10.0f) axes|=1;
+        if(fabs(bodies[0].position.y-42.0f)>10.0f) axes|=2;
+        if(fabs(bodies[0].position.z-24.0f)>10.0f) axes|=4;
+        for(j=FIRST_ROCK;j<BODY_COUNT;++j)
+            if(sweptHit(&bodies[0],&bodies[j],bodies[0].radius+bodies[j].radius)>=0.0f) ++contacts;
+    }
+    CHECK(contacts==0 && shotsFired==shots && learning.decisions==decisions);
+    CHECK(playSeconds==seconds && ammunition==ammo && arcadeAiRemaining==remaining);
+    CHECK(axes==7);
+    state=CONFIGURATION; settingsReturn=MENU; seconds=menuSeconds;
+    updateMenuDemo(0.1f); CHECK(menuSeconds>seconds);
+    state=PAUSED; settingsReturn=PAUSED; seconds=menuSeconds;
+    updateMenuDemo(0.1f); CHECK(menuSeconds==seconds);
+    fprintf(report,"inicio_cinematico=30s contactos=%d contadores_aislados=OK submenus=OK\n",contacts);
+}
+
+/* Separar las fases limita las tablas internas de Turbo C. */
+static void checkRendering() {
+    int gd=VGA,gm=VGAMED,i,j,count,samples,observation;
+    float seconds,floor,floorDepth,nearDepth,side,ahead;
+    PPPoint floorEnd,normalShip,introShip;
+    unsigned long before,after,quietRender,audioRender;
     unsigned audioBlocks;
-    void interrupt (*original)(...);
     FILE *file;
-    Body a, b;
     MeshFace clipFace;
     SceneFace clipped;
-    report = fopen("A:\\logs\\ARCTEST.LOG","w");
-    if (!report) return 1;
-    CHECK(loadMesh(shipPath,&meshes[0])); CHECK(loadMesh(bulletPath,&meshes[1]));
-    CHECK(loadMesh(rockPath,&meshes[2]));
-    CHECK(meshes[0].vertexCount == 7 && meshes[0].faceCount == 10);
-    CHECK(meshes[1].vertexCount == 6 && meshes[1].faceCount == 8);
-    CHECK(meshes[2].vertexCount == 14 && meshes[2].faceCount == 24);
-    if (failures) { fclose(report); return 1; }
-    for (i = 0; i < 3; ++i) shadeMesh(&meshes[i],i);
-    CHECK(buildScene() && sceneCount == 378);
-    savedScene = sceneCount;
-    for (i = 0; i < BODY_COUNT; ++i) firstFaces[i] = bodies[i].firstFace;
-    srand(123U); quietGame();
-    held[77] = held[72] = 1;
-    for (i = 0; i < 300; ++i) updateGame(0.02f);
-    CHECK(bodies[0].position.x == SHIP_X_LIMIT && bodies[0].position.z == SHIP_Z_MAX);
-    CHECK(bodies[0].roll < 0.0f && bodies[0].yaw > 0.0f && bodies[0].pitch < 0.0f);
-    held[77] = held[72] = 0; held[75] = held[80] = 1;
-    for (i = 0; i < 300; ++i) updateGame(0.02f);
-    CHECK(bodies[0].position.x == -SHIP_X_LIMIT && bodies[0].position.z == SHIP_Z_MIN);
-    CHECK(bodies[0].position.y == 5.0f);
-    for (i = 0; i < GRID_COUNT; ++i)
-        CHECK(gridZ[i] >= GRID_NEAR_Z && gridZ[i] < GRID_NEAR_Z+GRID_COUNT*GRID_STEP);
-    /* Una vuelta completa conserva cada tramo y la separacion circular. */
-    floor = gridZ[0]; moveFloor(GRID_COUNT*GRID_STEP/110.0f);
-    CHECK(fabs(gridZ[0]-floor) < 0.01f);
-    for (i = 0; i < GRID_COUNT; ++i)
-        for (j = i+1; j < GRID_COUNT; ++j) CHECK(fabs(gridZ[i]-gridZ[j]) > 79.9f);
-    quietGame();
-    /* Verificar la reserva completa sin confundirla con el cargador de tres. */
-    for (i = 0; i < BULLET_COUNT; ++i) { ammunition = AMMO_CAPACITY; CHECK(fireBullet()); }
-    CHECK(!fireBullet()); bodies[5].active = 0; CHECK(fireBullet() && bodies[5].active);
-    quietGame(); CHECK(ammunition == 3);
-    CHECK(fireBullet() && fireBullet() && fireBullet());
-    CHECK(ammunition == 0 && shotsFired == 3UL && !fireBullet() && shotsFired == 3UL);
-    state = PAUSED; updateGame(10.0f); CHECK(ammunition == 0 && emptyAmmoSeconds == 0.0f);
-    state = PLAYING;
-    for (i = 0; i < 499; ++i) updateGame(0.02f);
-    CHECK(ammunition == 0 && emptyAmmoSeconds > 9.9f);
-    updateGame(0.02f); CHECK(ammunition == 3 && emptyAmmoSeconds == 0.0f);
-    /* La gris absorbe sin morir; la verde repone un cargador vacio. */
-    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); bodies[FIRST_ROCK].rockKind = ROCK_ARMORED;
-    CHECK(fireBullet());
-    for (i = 0; i < 8 && bodies[1].active; ++i) updateGame(0.02f);
-    CHECK(bodies[FIRST_ROCK].active && !bodies[1].active && kills == 0L && ammunition == 2);
-    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); bodies[FIRST_ROCK].rockKind = ROCK_GREEN;
-    ammunition = 1; CHECK(fireBullet() && ammunition == 0);
-    for (i = 0; i < 8 && bodies[FIRST_ROCK].active; ++i) updateGame(0.02f);
-    CHECK(!bodies[FIRST_ROCK].active && kills == 1L && ammunition == 3 && emptyAmmoSeconds == 0.0f);
-    /* Una roca completa que pasa sin contacto suma una sola esquiva. */
-    quietGame(); rockAt(FIRST_ROCK,70.0f,-30.0f); bodies[FIRST_ROCK].radius = 12.0f;
-    updateGame(0.02f); CHECK(dodges == 0L);
-    rockAt(FIRST_ROCK,0.0f,100.0f); bodies[FIRST_ROCK].radius = 12.0f;
-    updateGame(0.02f); CHECK(bodies[FIRST_ROCK].threatenedShip);
-    bodies[0].position.x = 70.0f; bodies[FIRST_ROCK].position.z = -30.0f;
-    updateGame(0.02f); CHECK(dodges == 1L);
-    for (i = 0; i < 30; ++i) updateGame(0.02f);
-    CHECK(dodges == 1L);
-    quietGame(); invulnerable = 1.0f; rockAt(FIRST_ROCK,0.0f,0.0f);
-    updateGame(0.02f); CHECK(bodies[FIRST_ROCK].touchedShip && lives == 3);
-    bodies[FIRST_ROCK].position.x = 70.0f; bodies[FIRST_ROCK].position.z = -60.0f;
-    bodies[FIRST_ROCK].previous = bodies[FIRST_ROCK].position;
-    updateGame(0.02f); CHECK(dodges == 0L && bodies[FIRST_ROCK].passedShip);
-    quietGame(); held[77] = held[57] = 1; updateGame(0.02f);
-    CHECK(bodies[0].position.x > 0.0f && bodies[1].active && fireWait > 0.0f);
-    /* Colision de alta velocidad: los extremos no se tocan, el segmento si. */
-    memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
-    a.previous.z = -100.0f; a.position.z = 100.0f;
-    CHECK(sweptHit(&a,&b,5.0f) >= 0.0f);
-    a.previous.x = a.position.x = 10.0f; CHECK(sweptHit(&a,&b,5.0f) < 0.0f);
-    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); CHECK(fireBullet());
-    for (i = 0; i < 8 && bodies[FIRST_ROCK].active; ++i) updateGame(0.02f);
-    CHECK(score == 100L && kills == 1L && !bodies[1].active && !bodies[FIRST_ROCK].active);
-    for (i = 0; i < 55; ++i) updateGame(0.02f);
-    CHECK(bodies[FIRST_ROCK].active && bodies[FIRST_ROCK].position.z > 700.0f);
-    quietGame(); rockAt(FIRST_ROCK,0.0f,0.0f); updateGame(0.02f);
-    CHECK(lives == 2 && invulnerable > 1.0f);
-    rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f); CHECK(lives == 2);
-    invulnerable = 0.0f; updateGame(0.02f); CHECK(lives == 1);
-    rockAt(FIRST_ROCK+2,0.0f,0.0f); invulnerable = 0.0f; updateGame(0.02f);
-    CHECK(lives == 0 && state == ENTER_NAME && initialsLength == 0);
-    quietGame(); rockAt(FIRST_ROCK,0.0f,-221.0f); updateGame(0.02f);
-    CHECK(!bodies[FIRST_ROCK].active);
-    for (i = 0; i < 15; ++i) updateGame(0.02f);
-    CHECK(bodies[FIRST_ROCK].active && bodies[FIRST_ROCK].position.z > 700.0f);
-    quietGame(); state = PAUSED; seconds = playSeconds; floor = gridZ[0];
-    updateGame(1.0f); CHECK(playSeconds == seconds && gridZ[0] == floor);
-    /* Alternar no reinicia la partida ni entrena; la IA comparte la politica real. */
-    quietGame(); newLearning(); arcadeAiReady = 1; arcadeAiControl = 0;
-    held[77] = held[57] = 1; updateGame(0.02f);
-    CHECK(bodies[0].position.x > 0.0f && shotsFired == 1UL);
-    observation = observeState(); qValues[observation][2] = 10.0f;
-    policyBefore = tableChecksum(learning); seconds = playSeconds; before = shotsFired;
-    CHECK(toggleArcadeControl() && arcadeAiControl);
-    updateGame(0.02f);
-    CHECK(fabs(bodies[0].position.x) < 0.001f && shotsFired == before && lives == 3 && playSeconds > seconds);
-    CHECK(tableChecksum(learning) == policyBefore && learning.decisions == 0UL);
-    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
-    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
-    handleArcadeControlClick(400,42,0);
-    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
-    handleArcadeControlClick(400,42,0);
-    CHECK(toggleArcadeControl() && !arcadeAiControl);
-    held[77] = 1; updateGame(0.02f); CHECK(bodies[0].position.x > 0.0f);
-    CHECK(tableChecksum(learning) == policyBefore && learning.decisions == 0UL);
-    /* Entrada make/break, simultaneidad y restauracion del vector INT 09h. */
-    original = getvect(9); installKeyboard();
-    processScan(0xE0); processScan(77); processScan(57); readInput();
-    CHECK(held[77] && held[57] && pressed[77] && pressed[57]);
-    processScan(77); readInput(); CHECK(held[77] && !pressed[77]);
-    processScan(0xE0); processScan(77 | 0x80); processScan(57 | 0x80); readInput();
-    CHECK(!held[77] && !held[57]);
-    state = PLAYING; inputEvent(25); CHECK(state == PAUSED);
-    inputEvent(25); CHECK(state == PLAYING);
-    inputEvent(1); CHECK(state == PAUSED && menuChoice == 0);
-    /* Esc ya no termina: pausa y configuracion conservan la partida y recarga. */
-    ammunition = 0; emptyAmmoSeconds = 4.0f;
-    seconds = playSeconds; floor = gridZ[0]; before = shotsFired;
-    inputEvent(80); inputEvent(28);
-    CHECK(state == CONFIGURATION && settingsReturn == PAUSED);
-    updateGame(2.0f);
-    CHECK(playSeconds == seconds && gridZ[0] == floor && shotsFired == before);
-    CHECK(ammunition == 0 && emptyAmmoSeconds == 4.0f);
-    inputEvent(80); inputEvent(28); CHECK(state == AI_SETTINGS);
-    inputEvent(28); CHECK(arcadeAiControl && state == AI_SETTINGS);
-    inputEvent(28); CHECK(!arcadeAiControl);
-    inputEvent(1); CHECK(state == CONFIGURATION && menuChoice == 1);
-    inputEvent(1); CHECK(state == PAUSED && menuChoice == 1);
-    inputEvent(1); CHECK(state == PLAYING && emptyAmmoSeconds == 4.0f);
-    /* Las cuatro opciones iniciales se recorren y las pantallas regresan al origen. */
-    enterMenu(); inputEvent(72); CHECK(menuChoice == 3);
-    inputEvent(80); CHECK(menuChoice == 0);
-    inputEvent(80); inputEvent(28); CHECK(state == CONFIGURATION && settingsReturn == MENU);
-    inputEvent(1); CHECK(state == MENU && menuChoice == 1);
-    inputEvent(80); inputEvent(28); CHECK(state == HIGH_SCORES);
-    handleArcadeControlClick(320,270,0);
-    CHECK(handleArcadeControlClick(320,270,1) && state == MENU && menuChoice == 2);
-    CHECK(!handleArcadeControlClick(320,270,1) && state == MENU);
-    /* Clic sostenido no vuelve a activar el boton en la pantalla siguiente. */
-    handleArcadeControlClick(320,130,0);
-    CHECK(handleArcadeControlClick(320,130,1) && state == SELECT_PILOT);
-    CHECK(!handleArcadeControlClick(320,130,1) && state == SELECT_PILOT);
-    handleArcadeControlClick(320,130,0);
-    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING && !arcadeAiControl);
-    inputEvent(1); CHECK(state == PAUSED);
-    CHECK(!handleArcadeControlClick(320,130,1) && state == PAUSED);
-    handleArcadeControlClick(320,130,0);
-    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING);
-    inputEvent(1); inputEvent(80); inputEvent(80); inputEvent(28);
-    CHECK(state == ENTER_NAME && initialsLength == 0);
-    /* Las iniciales se reciben en orden, aun dentro de una sola lectura. */
-    processScan(44); processScan(44|0x80); processScan(16); processScan(16|0x80);
-    processScan(30); processScan(30|0x80); readInput(); handleUI();
-    CHECK(!strcmp(initials,"ZQA"));
-    inputEvent(14); CHECK(!strcmp(initials,"ZQ")); inputEvent(48); CHECK(!strcmp(initials,"ZQB"));
-    score = 320L; playSeconds = 12.0f; inputEvent(28); CHECK(state == SAVED);
-    /* Enter posterior vuelve al menu y nunca vuelve a anexar la misma partida. */
-    inputEvent(28); CHECK(state == MENU);
-    restoreKeyboard(); CHECK(getvect(9) == original);
-    CHECK(!appendScore("C:\\NOEXIST\\SCORE.DAT","ABC",123L,5UL));
-    CHECK(!appendScore(scorePath,"A1C",123L,5UL));
-    CHECK(appendScore(scorePath,"ABC",950L,24UL));
-    CHECK(appendScore(scorePath,"XYZ",100L,10UL));
-    CHECK(loadScores(scorePath)); CHECK(!strcmp(leaders[0].name,"ABC") && leaders[0].points == 950L);
-    CHECK(leaders[1].points == 320L && leaders[2].points == 100L);
-    file = fopen(scorePath,"r"); count = 0;
-    if (file) { while ((i = fgetc(file)) != EOF) if (i == '\n') ++count; fclose(file); }
-    CHECK(count == 3);
-    for (i = 0; i < 30; ++i) startGame();
-    CHECK(sceneCount == savedScene);
-    for (i = 0; i < BODY_COUNT; ++i) CHECK(bodies[i].firstFace == firstFaces[i]);
     /* Rasterizado y ocultacion reales en las dos paginas VGA. */
     initgraph(&gd,&gm,"BGI"); i = graphresult();
     if (i != grOk) fprintf(report,"BGI error=%d: %s\n",i,grapherrormsg(i));
@@ -381,9 +231,10 @@ int main() {
         state=SELECT_PILOT; menuChoice=1; arcadeAiReady=1; activateArcadeButton();
         CHECK(state==INTRO && arcadeAiControl);
         updateIntro(1.0f); CHECK(shotsFired==0UL && bodies[0].position.x==0.0f);
-        inputEvent(1); CHECK(state==MENU && cameraX==0.0f && cameraZ==-170.0f);
+        inputEvent(1); CHECK(state==MENU && cameraYawSin==0.0f && cameraZ==-205.0f);
         arcadeAiControl=0;
         fprintf(report,"intro=4s controles_bloqueados=OK camara_final=EXACTA horizonte_fijo=NO\n");
+        checkMenuDemo(); startGame();
         /* Una cara que cruza el plano cercano se conserva con nuevos vertices. */
         clipFace.count=4;
         for(i=0;i<4;++i) {
@@ -443,6 +294,194 @@ int main() {
         closeArcadeAudio(); CHECK(!arcadeAudioReady && !sb_ring.allocation);
         setactivepage(0); setvisualpage(0); closegraph();
     }
+}
+
+int main() {
+    int i, j, count, savedScene, observation;
+    int firstFaces[BODY_COUNT];
+    float seconds, floor;
+    unsigned long before, policyBefore;
+    void interrupt (*original)(...);
+    FILE *file;
+    Body a, b;
+    report = fopen("A:\\logs\\ARCTEST.LOG","w");
+    if (!report) return 1;
+    CHECK(loadMesh(shipPath,&meshes[0])); CHECK(loadMesh(bulletPath,&meshes[1]));
+    CHECK(loadMesh(rockPath,&meshes[2]));
+    CHECK(meshes[0].vertexCount == 7 && meshes[0].faceCount == 10);
+    CHECK(meshes[1].vertexCount == 6 && meshes[1].faceCount == 8);
+    CHECK(meshes[2].vertexCount == 14 && meshes[2].faceCount == 24);
+    if (failures) { fclose(report); return 1; }
+    for (i = 0; i < 3; ++i) shadeMesh(&meshes[i],i);
+    CHECK(buildScene() && sceneCount == 378);
+    savedScene = sceneCount;
+    for (i = 0; i < BODY_COUNT; ++i) firstFaces[i] = bodies[i].firstFace;
+    srand(123U); quietGame();
+    held[77] = held[72] = 1;
+    for (i = 0; i < 300; ++i) updateGame(0.02f);
+    CHECK(bodies[0].position.x == SHIP_X_LIMIT && bodies[0].position.z == SHIP_Z_MAX);
+    CHECK(bodies[0].roll < 0.0f && bodies[0].yaw > 0.0f && bodies[0].pitch < 0.0f);
+    held[77] = held[72] = 0; held[75] = held[80] = 1;
+    for (i = 0; i < 300; ++i) updateGame(0.02f);
+    CHECK(bodies[0].position.x == -SHIP_X_LIMIT && bodies[0].position.z == SHIP_Z_MIN);
+    CHECK(bodies[0].position.y == 5.0f);
+    for (i = 0; i < GRID_COUNT; ++i)
+        CHECK(gridZ[i] >= GRID_NEAR_Z && gridZ[i] < GRID_NEAR_Z+GRID_COUNT*GRID_STEP);
+    /* Una vuelta completa conserva cada tramo y la separacion circular. */
+    floor = gridZ[0]; moveFloor(GRID_COUNT*GRID_STEP/110.0f);
+    CHECK(fabs(gridZ[0]-floor) < 0.01f);
+    for (i = 0; i < GRID_COUNT; ++i)
+        for (j = i+1; j < GRID_COUNT; ++j) CHECK(fabs(gridZ[i]-gridZ[j]) > 79.9f);
+    quietGame();
+    /* Verificar la reserva completa sin confundirla con el cargador de tres. */
+    for (i = 0; i < BULLET_COUNT; ++i) { ammunition = AMMO_CAPACITY; CHECK(fireBullet()); }
+    CHECK(!fireBullet()); bodies[5].active = 0; CHECK(fireBullet() && bodies[5].active);
+    quietGame(); CHECK(ammunition == 3);
+    CHECK(fireBullet() && fireBullet() && fireBullet());
+    CHECK(ammunition == 0 && shotsFired == 3UL && !fireBullet() && shotsFired == 3UL);
+    state = PAUSED; updateGame(10.0f); CHECK(ammunition == 0 && emptyAmmoSeconds == 0.0f);
+    state = PLAYING;
+    for (i = 0; i < 499; ++i) updateGame(0.02f);
+    CHECK(ammunition == 0 && emptyAmmoSeconds > 9.9f);
+    updateGame(0.02f); CHECK(ammunition == 3 && emptyAmmoSeconds == 0.0f);
+    /* La gris absorbe sin morir; la verde repone un cargador vacio. */
+    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); bodies[FIRST_ROCK].rockKind = ROCK_ARMORED;
+    CHECK(fireBullet());
+    for (i = 0; i < 8 && bodies[1].active; ++i) updateGame(0.02f);
+    CHECK(bodies[FIRST_ROCK].active && !bodies[1].active && kills == 0L && ammunition == 2);
+    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); bodies[FIRST_ROCK].rockKind = ROCK_GREEN;
+    ammunition = 1; CHECK(fireBullet() && ammunition == 0);
+    for (i = 0; i < 8 && bodies[FIRST_ROCK].active; ++i) updateGame(0.02f);
+    CHECK(!bodies[FIRST_ROCK].active && kills == 1L && ammunition == 3 && emptyAmmoSeconds == 0.0f);
+    /* Una roca completa que pasa sin contacto suma una sola esquiva. */
+    quietGame(); rockAt(FIRST_ROCK,70.0f,-30.0f); bodies[FIRST_ROCK].radius = 12.0f;
+    updateGame(0.02f); CHECK(dodges == 0L);
+    rockAt(FIRST_ROCK,0.0f,100.0f); bodies[FIRST_ROCK].radius = 12.0f;
+    updateGame(0.02f); CHECK(bodies[FIRST_ROCK].threatenedShip);
+    bodies[0].position.x = 70.0f; bodies[FIRST_ROCK].position.z = -30.0f;
+    updateGame(0.02f); CHECK(dodges == 1L);
+    for (i = 0; i < 30; ++i) updateGame(0.02f);
+    CHECK(dodges == 1L);
+    quietGame(); invulnerable = 1.0f; rockAt(FIRST_ROCK,0.0f,0.0f);
+    updateGame(0.02f); CHECK(bodies[FIRST_ROCK].touchedShip && lives == 3);
+    bodies[FIRST_ROCK].position.x = 70.0f; bodies[FIRST_ROCK].position.z = -60.0f;
+    bodies[FIRST_ROCK].previous = bodies[FIRST_ROCK].position;
+    updateGame(0.02f); CHECK(dodges == 0L && bodies[FIRST_ROCK].passedShip);
+    quietGame(); held[77] = held[57] = 1; updateGame(0.02f);
+    CHECK(bodies[0].position.x > 0.0f && bodies[1].active && fireWait > 0.0f);
+    /* Colision de alta velocidad: los extremos no se tocan, el segmento si. */
+    memset(&a,0,sizeof(a)); memset(&b,0,sizeof(b));
+    a.previous.z = -100.0f; a.position.z = 100.0f;
+    CHECK(sweptHit(&a,&b,5.0f) >= 0.0f);
+    a.previous.x = a.position.x = 10.0f; CHECK(sweptHit(&a,&b,5.0f) < 0.0f);
+    quietGame(); rockAt(FIRST_ROCK,0.0f,46.0f); CHECK(fireBullet());
+    for (i = 0; i < 8 && bodies[FIRST_ROCK].active; ++i) updateGame(0.02f);
+    CHECK(score == 100L && kills == 1L && !bodies[1].active && !bodies[FIRST_ROCK].active);
+    for (i = 0; i < 55; ++i) updateGame(0.02f);
+    CHECK(bodies[FIRST_ROCK].active && bodies[FIRST_ROCK].position.z > 700.0f);
+    quietGame(); rockAt(FIRST_ROCK,0.0f,0.0f); updateGame(0.02f);
+    CHECK(lives == 2 && invulnerable > 1.0f);
+    rockAt(FIRST_ROCK+1,0.0f,0.0f); updateGame(0.02f); CHECK(lives == 2);
+    invulnerable = 0.0f; updateGame(0.02f); CHECK(lives == 1);
+    rockAt(FIRST_ROCK+2,0.0f,0.0f); invulnerable = 0.0f; updateGame(0.02f);
+    CHECK(lives == 0 && state == ENTER_NAME && initialsLength == 0);
+    quietGame(); rockAt(FIRST_ROCK,0.0f,-221.0f); updateGame(0.02f);
+    CHECK(!bodies[FIRST_ROCK].active);
+    for (i = 0; i < 15; ++i) updateGame(0.02f);
+    CHECK(bodies[FIRST_ROCK].active && bodies[FIRST_ROCK].position.z > 700.0f);
+    quietGame(); state = PAUSED; seconds = playSeconds; floor = gridZ[0];
+    updateGame(1.0f); CHECK(playSeconds == seconds && gridZ[0] == floor);
+    /* Alternar no reinicia la partida ni entrena; la IA comparte la politica real. */
+    quietGame(); newLearning(); arcadeAiReady = 1; arcadeAiControl = 0;
+    held[77] = held[57] = 1; updateGame(0.02f);
+    CHECK(bodies[0].position.x > 0.0f && shotsFired == 1UL);
+    observation = observeState(); qValues[observation][2] = 10.0f;
+    policyBefore = tableChecksum(learning); seconds = playSeconds; before = shotsFired;
+    CHECK(toggleArcadeControl() && arcadeAiControl);
+    updateGame(0.02f);
+    CHECK(fabs(bodies[0].position.x) < 0.001f && shotsFired == before && lives == 3 && playSeconds > seconds);
+    CHECK(tableChecksum(learning) == policyBefore && learning.decisions == 0UL);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
+    handleArcadeControlClick(400,42,0);
+    CHECK(!handleArcadeControlClick(400,42,1) && arcadeAiControl);
+    handleArcadeControlClick(400,42,0);
+    CHECK(toggleArcadeControl() && !arcadeAiControl);
+    held[77] = 1; updateGame(0.02f); CHECK(bodies[0].position.x > 0.0f);
+    CHECK(tableChecksum(learning) == policyBefore && learning.decisions == 0UL);
+    /* Entrada make/break, simultaneidad y restauracion del vector INT 09h. */
+    original = getvect(9); installKeyboard();
+    processScan(0xE0); processScan(77); processScan(57); readInput();
+    CHECK(held[77] && held[57] && pressed[77] && pressed[57]);
+    processScan(77); readInput(); CHECK(held[77] && !pressed[77]);
+    processScan(0xE0); processScan(77 | 0x80); processScan(57 | 0x80); readInput();
+    CHECK(!held[77] && !held[57]);
+    state = PLAYING; inputEvent(25); CHECK(state == PAUSED);
+    inputEvent(25); CHECK(state == PLAYING);
+    inputEvent(1); CHECK(state == PAUSED && menuChoice == 0);
+    /* Esc ya no termina: pausa y configuracion conservan la partida y recarga. */
+    ammunition = 0; emptyAmmoSeconds = 4.0f;
+    seconds = playSeconds; floor = gridZ[0]; before = shotsFired;
+    inputEvent(80); inputEvent(28);
+    CHECK(state == CONFIGURATION && settingsReturn == PAUSED);
+    updateGame(2.0f);
+    CHECK(playSeconds == seconds && gridZ[0] == floor && shotsFired == before);
+    CHECK(ammunition == 0 && emptyAmmoSeconds == 4.0f);
+    inputEvent(80); inputEvent(28); CHECK(state == AI_SETTINGS);
+    inputEvent(28); CHECK(arcadeAiControl && state == AI_SETTINGS);
+    inputEvent(28); CHECK(!arcadeAiControl);
+    inputEvent(1); CHECK(state == CONFIGURATION && menuChoice == 1);
+    inputEvent(1); CHECK(state == PAUSED && menuChoice == 1);
+    inputEvent(1); CHECK(state == PLAYING && emptyAmmoSeconds == 4.0f);
+    /* Las cuatro opciones iniciales se recorren y las pantallas regresan al origen. */
+    enterMenu(); inputEvent(72); CHECK(menuChoice == 3);
+    inputEvent(80); CHECK(menuChoice == 0);
+    inputEvent(80); inputEvent(28); CHECK(state == CONFIGURATION && settingsReturn == MENU);
+    inputEvent(80); inputEvent(28); CHECK(state == AI_SETTINGS && arcadeButtonCount() == 2);
+    inputEvent(28); CHECK(state == AI_MODELS && !arcadeAiControl);
+    inputEvent(1); CHECK(state == AI_SETTINGS && menuChoice == 0);
+    inputEvent(1); CHECK(state == CONFIGURATION);
+    inputEvent(1); CHECK(state == MENU && menuChoice == 1);
+    inputEvent(80); inputEvent(28); CHECK(state == HIGH_SCORES);
+    handleArcadeControlClick(100,270,0);
+    CHECK(handleArcadeControlClick(100,270,1) && state == MENU && menuChoice == 2);
+    CHECK(!handleArcadeControlClick(100,270,1) && state == MENU);
+    /* Clic sostenido no vuelve a activar el boton en la pantalla siguiente. */
+    handleArcadeControlClick(100,130,0);
+    CHECK(!handleArcadeControlClick(320,130,1) && state == MENU);
+    handleArcadeControlClick(100,130,0);
+    CHECK(handleArcadeControlClick(100,130,1) && state == SELECT_PILOT);
+    CHECK(!handleArcadeControlClick(100,130,1) && state == SELECT_PILOT);
+    handleArcadeControlClick(100,130,0);
+    CHECK(handleArcadeControlClick(100,130,1) && state == PLAYING && !arcadeAiControl);
+    inputEvent(1); CHECK(state == PAUSED);
+    CHECK(!handleArcadeControlClick(320,130,1) && state == PAUSED);
+    handleArcadeControlClick(320,130,0);
+    CHECK(handleArcadeControlClick(320,130,1) && state == PLAYING);
+    inputEvent(1); inputEvent(80); inputEvent(80); inputEvent(28);
+    CHECK(state == ENTER_NAME && initialsLength == 0);
+    /* Las iniciales se reciben en orden, aun dentro de una sola lectura. */
+    processScan(44); processScan(44|0x80); processScan(16); processScan(16|0x80);
+    processScan(30); processScan(30|0x80); readInput(); handleUI();
+    CHECK(!strcmp(initials,"ZQA"));
+    inputEvent(14); CHECK(!strcmp(initials,"ZQ")); inputEvent(48); CHECK(!strcmp(initials,"ZQB"));
+    score = 320L; playSeconds = 12.0f; inputEvent(28); CHECK(state == SAVED);
+    /* Enter posterior vuelve al menu y nunca vuelve a anexar la misma partida. */
+    inputEvent(28); CHECK(state == MENU);
+    restoreKeyboard(); CHECK(getvect(9) == original);
+    CHECK(!appendScore("C:\\NOEXIST\\SCORE.DAT","ABC",123L,5UL));
+    CHECK(!appendScore(scorePath,"A1C",123L,5UL));
+    CHECK(appendScore(scorePath,"ABC",950L,24UL));
+    CHECK(appendScore(scorePath,"XYZ",100L,10UL));
+    CHECK(loadScores(scorePath)); CHECK(!strcmp(leaders[0].name,"ABC") && leaders[0].points == 950L);
+    CHECK(leaders[1].points == 320L && leaders[2].points == 100L);
+    file = fopen(scorePath,"r"); count = 0;
+    if (file) { while ((i = fgetc(file)) != EOF) if (i == '\n') ++count; fclose(file); }
+    CHECK(count == 3);
+    for (i = 0; i < 30; ++i) startGame();
+    CHECK(sceneCount == savedScene);
+    for (i = 0; i < BODY_COUNT; ++i) CHECK(bodies[i].firstFace == firstFaces[i]);
+    checkRendering();
     fprintf(report,"failures=%d\n",failures); fclose(report);
     return failures ? 1 : 0;
 }

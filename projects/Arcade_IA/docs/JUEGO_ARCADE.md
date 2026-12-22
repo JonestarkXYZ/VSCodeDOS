@@ -1,5 +1,36 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo: inicio con fondo continuo (22/12/2026)
+
+1. Quitar PERSONA/IA de Configuracion cuando se abre desde el inicio; conservar
+   el selector de entrenamientos y elegir piloto al comenzar la partida.
+   La pausa conserva la posibilidad existente de cambiar el control.
+2. Dibujar los menus del inicio a la izquierda, con botones compactos sin
+   paneles negros. Compartir sus limites entre el dibujo y los clics.
+3. Crear una demostracion decorativa con trayectoria X/Y/Z, rocas preparadas
+   para pasadas cercanas, disparos ocasionales y camara con giros suaves.
+   Mantenerla al abrir los submenus del inicio. No ejecuta la red ni modifica
+   puntuaciones, municion, entrenamiento o reglas de vuelo de la partida.
+4. Comprobar navegacion, restauracion de camara, limites de clic y aislamiento
+   de contadores; compilar y revisar capturas DOSBox. Actualizar el mapa.
+
+El inicio y sus submenus muestran ahora el decorado continuamente. Los botones
+son compactos, a la izquierda y sin relleno negro. La nave sigue una trayectoria
+decorativa X/Y/Z; las rocas se preparan para pasadas cercanas y aparecen disparos
+cada 2.4 s, sin sonido de combate. La camara oscila suavemente en giro e inclinacion.
+Es una demostracion programada; no representa la capacidad de la IA entrenada.
+
+Configuracion > IA desde el inicio ofrece ELEGIR ENTRENAMIENTO y VOLVER.
+PERSONA/IA se elige en Inicio. Desde pausa se conserva CONTROL: PERSONA/IA.
+Iniciar una partida restablece su camara, nave y contadores habituales.
+
+Validacion: regresion DOS `test_real_arcade` con 30 s de decorado, cero contactos,
+movimiento en los tres ejes y contadores aislados; cuatro capturas BGI de inicio
+y submenu IA. El arnes separa comprobaciones numericas y graficas, omite la
+segunda entrada/carga/observador (`ARCADE_NO_MAIN`) y compacta codigo/literales
+con `-O -Z -d` para respetar los limites de tablas de Turbo C. Las capturas no
+acreditan la fluidez percibida ni una IA capaz de volar en tres dimensiones.
+
 ## Diagnostico optativo F3
 
 F3 alterna esferas reales de colision, limites de movimiento y sensores de la
@@ -117,7 +148,7 @@ disparo sin explosion. Las explosiones tienen prioridad sobre disparos si se
 llenan las voces; la musica conserva siempre su voz.
 
 **NAV** suena al cambiar de opcion con las flechas. **CONFIRM** suena al
-aceptar una opcion, alternar PERSONA/IA desde Configuracion > IA, pausar/reanudar, terminar
+aceptar una opcion, alternar PERSONA/IA desde Configuracion > IA en pausa, pausar/reanudar, terminar
 la partida o guardar un puntaje. Un boton del raton sostenido no repite el
 sonido. Al cerrar se dejan 160 ms para que salga la confirmacion de EXIT.
 

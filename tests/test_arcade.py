@@ -49,7 +49,8 @@ class ArcadeTests(unittest.TestCase):
                      'config -set "sblaster sbtype=sb16"', 'config -set "sblaster sbbase=220"',
                      'config -set "sblaster irq=7"', 'config -set "sblaster dma=1"',
                      't:', 'cd BIN',
-                     'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
+                     # Compactar codigo y literales evita agotar tablas de Turbo C.
+                     'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
                      'cd ..', 'C:\\ARCTEST.EXE', 'exit']
             (root/'RUNTEST.BAT').write_bytes(('\r\n'.join(batch)+'\r\n').encode('ascii'))
             command = [builder.find_dosbox(), '-machine', 'vgaonly']
