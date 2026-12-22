@@ -42,7 +42,7 @@
 #define SHIP_X_LIMIT 108.0f
 #define SHIP_Z_MIN -20.0f
 #define SHIP_Z_MAX 100.0f
-/* Reglas de PERSONA; las redes guardadas conservan el vuelo clasico. */
+/* Umbral del origen movil y escala local de las entradas P14/R15; no es pared. */
 #define FLIGHT_RADIUS 120.0f
 #define CAMERA_DEAD_RADIUS 12.0f
 #define CAMERA_NEAR_RADIUS 35.0f
@@ -714,6 +714,22 @@ static void updateFlightCamera(float dt) {
     cameraYawSin=0.0f; cameraYawCos=1.0f;
 }
 
+/* Cambiar el origen conserva distancias y barridos: ambos extremos se trasladan
+   juntos. No acumular distancia absoluta evita perder precision tras horas. */
+static void recenterFlightWorld(float dx,float dz) {
+    int i;
+    Body *body;
+    for (i=0;i<BODY_COUNT+2;++i) {
+        body=i==BODY_COUNT ? &lifePickup : (i==BODY_COUNT+1 ? &energyPickup : &bodies[i]);
+        if (!body->active) continue;
+        body->position.x-=dx; body->position.z-=dz;
+        body->previous.x-=dx; body->previous.z-=dz;
+    }
+    /* El filtro conserva su velocidad y la misma separacion respecto a la nave. */
+    cameraFollowX-=dx; cameraFollowZ-=dz;
+    cameraX-=dx; cameraZ-=dz;
+}
+
 static float sweptHit(const Body *a, const Body *b, float radius);
 
 static void updateEnergyPickup(float dt,float speed) {
@@ -730,8 +746,8 @@ static void updateEnergyPickup(float dt,float speed) {
         energyWait-=dt;
         if (energyWait<=0.0f) {
             energyWait=8.0f+(rand()%7);
-            energyPickup.position.x=(float)(rand()%201-100);
-            energyPickup.position.y=650.0f; energyPickup.position.z=(float)(rand()%201-100);
+            energyPickup.position.x=cameraFollowX+(float)(rand()%201-100);
+            energyPickup.position.y=650.0f; energyPickup.position.z=cameraFollowZ+(float)(rand()%201-100);
             energyPickup.previous=energyPickup.position;
             energyPickup.scale.x=energyPickup.scale.y=energyPickup.scale.z=8.0f;
             energyPickup.radius=8.0f; energyPickup.yaw=energyPickup.pitch=energyPickup.roll=0.0f;
@@ -797,13 +813,13 @@ static void resetRock(int id, float z) {
     rock->position.x = (float)(rand()%211-105);
     rock->position.y = (float)(rand()%11);
     if (arcadeSpaceFlight) {
-        /* Anchura del volumen de rocas; Y es profundidad y Z es altura. */
-        rock->position.x=(float)(rand()%341-170);
+        /* El campo acompana a la vista; no queda anclado al origen inicial. */
+        rock->position.x=cameraFollowX+(float)(rand()%341-170);
     }
     rock->position.z = z; rock->previous = rock->position;
     if (arcadeSpaceFlight) {
         rock->position.y=z; /* El argumento historico pasa a ser profundidad Y. */
-        rock->position.z=(float)(rand()%4 ? rand()%221-110 : rand()%341-170);
+        rock->position.z=cameraFollowZ+(float)(rand()%4 ? rand()%221-110 : rand()%341-170);
         rock->previous=rock->position;
     }
     rock->scale.x = rock->scale.y = rock->scale.z = scale;
@@ -1151,7 +1167,9 @@ static void updateGame(float dt) {
         ship->position.x+=steer*100.0f*dt; ship->position.z+=forward*100.0f*dt;
         distance=(float)sqrt(ship->position.x*ship->position.x+ship->position.z*ship->position.z);
         if (distance>FLIGHT_RADIUS) {
-            ship->position.x*=FLIGHT_RADIUS/distance; ship->position.z*=FLIGHT_RADIUS/distance;
+            /* La nave continua: mover el mundo por el exceso, sin frenarla. */
+            recenterFlightWorld(ship->position.x*(1.0f-FLIGHT_RADIUS/distance),
+                                ship->position.z*(1.0f-FLIGHT_RADIUS/distance));
         }
         updateFlightCamera(dt);
     } else {
@@ -1278,7 +1296,8 @@ static void updateGame(float dt) {
                     lifePickup.position.x = (float)(rand()%181-90);
                     lifePickup.position.y = 8.0f; lifePickup.position.z = 700.0f;
                     if (arcadeSpaceFlight) {
-                        lifePickup.position.y=700.0f; lifePickup.position.z=(float)(rand()%201-100);
+                        lifePickup.position.x+=cameraFollowX;
+                        lifePickup.position.y=700.0f; lifePickup.position.z=cameraFollowZ+(float)(rand()%201-100);
                     }
                     lifePickup.previous = lifePickup.position;
                     lifePickup.scale.x = lifePickup.scale.y = lifePickup.scale.z = 8.0f;

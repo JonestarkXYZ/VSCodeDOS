@@ -100,10 +100,13 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   decorado X/Y/Z sin terreno, camara cercana, rocas y disparos ocasionales.
   Rocas se reciclan al quedar toda su esfera detras de la camara real.
   No representa la politica entrenada ni cambia contadores de juego/aprendizaje.
-  PERSONA: WASD en disco X/Z de radio120, sin terreno; Espacio dispara y G activa
+  PERSONA/IA P14-R15: WASD en X/Z sin pared; radio120 desplaza el origen del
+  mundo en sentido contrario al movimiento. Rocas/pickups nuevos alrededor de
+  la vista actual; sin terreno. Espacio dispara y G activa
   escudo de un impacto, recargado por orbe 3D azul (energia.obj). Camara: zona
   muerta12, cerca35/lento1.2, lejos80/rapido6, interpolacion y velocidad filtradas.
-  F3 muestra circulos. IA (CLASICA) mantiene reglas anteriores, sin mezclar modelos.
+  F3 muestra anillos de camara, sin pared magenta. IA (CLASICA) y entrenamiento
+  conservan reglas anteriores. Los modelos guardados no se reentrenan al jugar.
   INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
   HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.
   Muerte: explosion y espera de 2.5 s; BOT se registra automaticamente una vez.

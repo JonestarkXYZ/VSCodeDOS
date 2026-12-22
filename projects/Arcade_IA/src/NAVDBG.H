@@ -144,7 +144,7 @@ static void debugFlightSensors() {
 #define debugFlightSensors() ((void)0)
 #endif
 
-/* Circulos X/Z del vuelo manual: limite y tres zonas de seguimiento. */
+/* Circulos X/Z de seguimiento; el vuelo infinito no tiene pared exterior. */
 static void debugFlightCircle(float x,float z,float radius,int color) {
     int i;
     float a,b;
@@ -178,7 +178,6 @@ static void drawCollisionDebug() {
                                      (i >= FIRST_ROCK && debugContact(body) ? LIGHTRED : LIGHTCYAN)));
     }
     if (arcadeSpaceFlight) {
-        debugFlightCircle(0,0,FLIGHT_RADIUS,LIGHTMAGENTA);
         debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_DEAD_RADIUS,DARKGRAY);
         debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_NEAR_RADIUS,LIGHTCYAN);
         debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_FAR_RADIUS,GREEN);

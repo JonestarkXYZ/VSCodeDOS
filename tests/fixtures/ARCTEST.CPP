@@ -81,6 +81,66 @@ static void checkMenuDemo() {
 #endif
 
 #ifdef ARCADE_FLIGHT_TEST
+/* Cruzar el umbral debe seguir cambiando la posicion respecto de una roca,
+   aunque las coordenadas locales de nave y camara permanezcan pequenas. */
+static void checkInfiniteFlight() {
+    static const int keys[4]={32,30,17,31};
+    int axis,i,target;
+    float dx,dz,depth,aim,hit;
+    PPPoint before,after;
+    Body *rock=&bodies[FIRST_ROCK];
+    for (axis=0;axis<4;++axis) {
+        quietGame(); held[keys[axis]]=1;
+        rock->active=1; rock->position.x=rock->position.z=500.0f;
+        rock->position.y=100000.0f; rock->previous=rock->position;
+        for (i=0;i<250;++i) updateGame(0.02f);
+        dx=axis==0 ? 500.0f : axis==1 ? -500.0f : 0.0f;
+        dz=axis==2 ? 500.0f : axis==3 ? -500.0f : 0.0f;
+        CHECK(fabs(rock->position.x-bodies[0].position.x-(500.0f-dx))<0.05f);
+        CHECK(fabs(rock->position.z-bodies[0].position.z-(500.0f-dz))<0.05f);
+        CHECK(fabs(bodies[0].position.x)<=FLIGHT_RADIUS+0.01f);
+        CHECK(fabs(bodies[0].position.z)<=FLIGHT_RADIUS+0.01f);
+    }
+    /* Un cambio de origen conserva imagen, rayos y colision barrida. */
+    quietGame(); bodies[0].position.x=100; bodies[0].previous.x=98;
+    cameraX=cameraFollowX=70;
+    resetRock(FIRST_ROCK,80); rock->position.x=100; rock->position.z=0;
+    rock->previous=rock->position; rock->previous.y+=2;
+    CHECK(fireBullet());
+    lifePickup.active=energyPickup.active=1;
+    lifePickup.position=lifePickup.previous=bodies[0].position;
+    energyPickup.position=energyPickup.previous=bodies[0].position;
+    CHECK(projectWorld(rock->position.x,rock->position.y,rock->position.z,&before,&depth));
+    target=flightAim(); aim=flightAimDistance;
+    hit=sweptHit(&bodies[0],rock,100.0f);
+    recenterFlightWorld(60.0f,-20.0f);
+    CHECK(projectWorld(rock->position.x,rock->position.y,rock->position.z,&after,&depth));
+    CHECK(before.x==after.x && before.y==after.y);
+    CHECK(flightAim()==target && fabs(flightAimDistance-aim)<0.001f);
+    CHECK(sweptHit(&bodies[0],rock,100.0f)==hit);
+    CHECK(bodies[0].position.x==40 && bodies[0].previous.x==38);
+    CHECK(bodies[1].position.x==40 && bodies[1].previous.x==40 && bodies[1].position.z==20);
+    CHECK(lifePickup.position.x==40 && lifePickup.previous.z==20);
+    CHECK(energyPickup.position.x==40 && energyPickup.previous.z==20);
+    CHECK(cameraFollowX==10 && cameraX==10 && cameraFollowZ==20 && cameraZ==120);
+    /* Las nuevas apariciones acompanan al foco, incluidas vida y energia. */
+    quietGame(); bodies[0].position.x=90; bodies[0].position.z=-60;
+    cameraFollowX=80; cameraFollowZ=-55;
+    lives=2; lifeWait=0; shieldCharged=0; energyWait=0;
+    updateGame(0.02f);
+    CHECK(lifePickup.active && fabs(lifePickup.position.x-cameraFollowX)<=90);
+    CHECK(fabs(lifePickup.position.z-cameraFollowZ)<=100);
+    CHECK(energyPickup.active && fabs(energyPickup.position.x-cameraFollowX)<=100);
+    CHECK(fabs(energyPickup.position.z-cameraFollowZ)<=100);
+    cameraFollowX=1000; cameraFollowZ=-800;
+    for(i=0;i<64;++i) {
+        resetRock(FIRST_ROCK,800);
+        CHECK(fabs(rock->position.x-cameraFollowX)<=170);
+        CHECK(fabs(rock->position.z-cameraFollowZ)<=170 && rock->position.y==800);
+    }
+    fprintf(report,"mundo_infinito=4 direcciones 500u origen_movil=OK imagen_rayos_barridos=OK spawns_locales=OK\n");
+}
+
 /* Reglas nuevas y separacion de los modelos clasicos; geometria/fisica reales. */
 static void checkSpaceFlight() {
     int i,oldLateral=aiLateralSensors;
@@ -90,6 +150,7 @@ static void checkSpaceFlight() {
     CHECK(loadMesh(energyPath,&meshes[4])); shadeMesh(&meshes[4],4);
     CHECK(meshes[4].vertexCount==12 && meshes[4].faceCount==20 && fabs(meshes[4].radius-1.0f)<0.001f);
     CHECK(buildScene() && sceneCount==422 && energyPickup.mesh==4);
+    arcadeInteractive=1; arcadeAiControl=0; checkInfiniteFlight();
     arcadeInteractive=1; arcadeAiControl=0; quietGame();
     CHECK(arcadeSpaceFlight && shieldCharged && !shieldActive && !energyPickup.active);
     CHECK(projectWorld(0,0,0,&origin,&depth));
@@ -138,7 +199,7 @@ static void checkSpaceFlight() {
     aiLateralSensors=oldLateral; arcadeAiControl=1; startGame();
     CHECK(!arcadeSpaceFlight && !shieldCharged && !energyPickup.active && sizeof(LivePacket)==2114);
     arcadeAiControl=0;
-    fprintf(report,"vuelo_circular=WASD diagonal=OK camara=MUERTA_LENTA_RAPIDA pausa=OK escudo=1 orbe=OK IA_clasica=OK\n");
+    fprintf(report,"vuelo_infinito=WASD diagonal=OK camara=MUERTA_LENTA_RAPIDA pausa=OK escudo=1 orbe=OK IA_clasica=OK\n");
 }
 
 /* Ejecutable pequeno separado: Turbo C limita las tablas por unidad compilada. */

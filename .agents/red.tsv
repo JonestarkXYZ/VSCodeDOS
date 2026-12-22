@@ -55,10 +55,10 @@ F	140	projects/Arcade_IA/models/energia.obj	Orbe azul 3D, icosaedro de radio 1 y
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade XZ, IA R15/clasica y transicion continua del menu al vuelo
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade XZ infinito, origen movil, IA R15/clasica y transicion continua
 F	142	projects/Arcade_IA/src/NAV3D.H	P14/R15: rayos XYZ y esfera sensora3X; 48/51 entradas versionadas
 F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo por fecha, validacion R/P/N/M/L y bloqueo de reglas incompatibles
-F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6, disco y anillos de camara; laboratorio cenital de sensores y BMP/LOG
+F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6 y anillos de camara sin pared XZ; laboratorio cenital de sensores y BMP/LOG
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
 F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia R15/P14 de51/48 entradas y seis teclas; formatos anteriores aislados

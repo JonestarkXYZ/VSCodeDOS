@@ -1,5 +1,37 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo: vuelo infinito X/Z (22/12/2026)
+
+1. Sustituir la pared circular del vuelo 3D por un origen movil. Al superar
+   radio 120, desplazar todo el escenario en sentido contrario al exceso de
+   movimiento. La nave conserva su desplazamiento relativo y la velocidad
+   diagonal normalizada; sus coordenadas locales permanecen acotadas.
+2. Trasladar juntos cuerpos activos, posiciones anteriores, vida, energia y
+   camara/foco. Conservar velocidades de camara, profundidad Y, geometria de
+   colision, rayos y punteria. Los barridos usan el mismo origen en ambos extremos.
+3. Generar rocas y pickups alrededor del foco actual de camara, con las mismas
+   distribuciones y tiempos. Quitar el circulo magenta de pared en F3; conservar
+   los tres anillos de seguimiento. Menu y transicion conservan su comportamiento.
+4. Conservar modelos y formatos. NAVIA nativo y perfiles clasicos siguen con
+   sus reglas existentes; este cambio afecta al juego 3D interactivo (PERSONA y
+   redes P14/R15). Sus entradas de posicion pasan a indicar coordenadas locales;
+   las redes actuales se entrenaron con una pared y no estan adaptadas a esta
+   nueva regla. No se atribuye mejora de la politica sin otro entrenamiento.
+5. Verificar movimiento sostenido en las cuatro direcciones y diagonal,
+   continuidad geometrica al cambiar origen, colisiones y apariciones lejos del
+   origen inicial. Compilar con Turbo C y actualizar los mapas.
+
+Aplicado: radio 120 limita solo las coordenadas locales, nunca el recorrido.
+El desplazamiento del mundo incluye los extremos anteriores de los cuerpos;
+la camara mantiene su filtro y los rayos conservan sus distancias relativas.
+F3 muestra los anillos gris/cian/verde, sin pared magenta.
+
+Verificado con el juego real en DOSBox: 500 unidades continuas en cada direccion,
+diagonal normalizada, proyeccion/rayos/barridos invariantes al cambiar origen,
+apariciones centradas en la vista y 72 transiciones desde el menu sin contactos.
+ARCADE y NAVIA compilan con el lanzador oficial. Falta la valoracion visual del
+usuario sobre la sensacion de movimiento; estas pruebas no acreditan fluidez.
+
 ## Plan previo: transicion continua desde el inicio (22/12/2026)
 
 1. Conservar nave, rocas, proyectiles decorativos y camara del selector de
@@ -74,7 +106,10 @@ iniciales de PERSONA; BOT mantiene su registro autom?tico. M conserva el silenci
 
 Contrato y verificaci?n: projects/Arcade_IA/docs/VUELO_3D_IA.md.
 
-## Plan previo: vuelo circular, camara y escudo (22/12/2026)
+## Antecedente: vuelo circular, camara y escudo (22/12/2026)
+
+El vuelo infinito descrito al principio sustituye el limite de este apartado.
+Los controles, escudo y seguimiento de camara se conservan.
 
 1. Nueva partida PERSONA: W/S suben/bajan en Z y A/D mueven en X, Y es profundidad, diagonales normalizadas,
    disco de radio 120 centrado en el origen y Espacio para disparar. Sin rejilla.
