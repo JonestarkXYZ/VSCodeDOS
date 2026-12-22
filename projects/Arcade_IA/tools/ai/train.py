@@ -353,7 +353,7 @@ def train(args, settings, folder):
 
 
 def main(argv=None):
-    # L/v11 es el flujo habitual. El entrenador v9 queda accesible explicitamente.
+    # N/v13 es el flujo habitual; L/M y v9 quedan accesibles explicitamente.
     arguments=list(sys.argv[1:] if argv is None else argv)
     if '--native-v9' not in arguments:
         from projects.Arcade_IA.tools.ai.train_sectors import main as sector_main

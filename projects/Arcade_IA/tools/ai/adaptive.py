@@ -19,6 +19,7 @@ class AdaptiveTraining:
     def __init__(self,settings,folder,profile,decisions,time_limit=0,saved=None):
         self.folder=folder; self.profile=profile
         self.enabled=settings.getboolean('adaptive_enabled',fallback=True)
+        self.probes=settings.getboolean('adaptive_probes',fallback=True)
         config=dict(patience=settings.getint('adaptive_patience',fallback=3),
                     cooldown=settings.getint('adaptive_cooldown_steps',fallback=1500000),
                     steps=settings.getint('adaptive_steps',fallback=250000),
@@ -109,7 +110,7 @@ class AdaptiveTraining:
             self.state['boosted']=True
             self.record(dict(outcome='practice',decisions=decisions,skill=LESSONS[weak+1],
                              practice_boost=list(curriculum.practice_boost)))
-        elif self.run_trials<self.config['trials'] and self.available():
+        elif self.probes and self.run_trials<self.config['trials'] and self.available():
             self.state['ready']=True
         else:
             # Sin presupuesto de comparaciones, el repaso barato sigue rotando toda la tanda.
@@ -129,7 +130,7 @@ class AdaptiveTraining:
     def wants_trial(self):
         """Una comparacion pendiente se termina incluso si se deshabilitan nuevas."""
         return (self.state['trial'] is not None or
-                (self.enabled and self.state['ready'] and self.run_trials<self.config['trials']))
+                (self.enabled and self.probes and self.state['ready'] and self.run_trials<self.config['trials']))
 
     def available(self):
         return self.run_seconds+self.elapsed()<self.budget
@@ -143,7 +144,9 @@ class AdaptiveTraining:
         """Telemetria pequena, sin duplicar escenas ni mediciones por episodio."""
         trial=self.state['trial']
         return dict(enabled=self.enabled,phase=trial['phase'] if trial else
-                    ('esperando presupuesto' if self.wants_trial() else 'vigilando' if self.enabled else 'desactivada'),
+                    ('esperando presupuesto' if self.wants_trial() else
+                     'repaso sin ramas' if self.enabled and not self.probes else 'vigilando' if self.enabled else 'desactivada'),
+                    probes=self.probes,
                     stale=self.state['stale'],patience=self.config['patience'],
                     trials=self.state['trials'],run_trials=self.run_trials,trial_limit=self.config['trials'],
                     accepted=self.state['accepted'],rejected=self.state['rejected'],
@@ -189,6 +192,7 @@ class AdaptiveTraining:
         learner.wall_guidance=contract['wall_guidance']
         learner.dodge_guidance=contract.get('dodge_guidance',0.)
         learner.recovery_guidance=contract.get('recovery_guidance',0.)
+        learner.aim_guidance=contract.get('aim_guidance',0.)
         return learner,extra
 
     def safe(self,report,reference,mastered,threshold):

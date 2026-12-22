@@ -36,9 +36,9 @@ F	54	projects/3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, gi
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	88	projects/Arcade_IA/README.md	Estructura, recursos, comandos y dependencias compartidas del juego
 F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas y efectos de combate, municion agotada, seleccion y movimiento
-F	75	projects/Arcade_IA/config/navia.ini	M de nueve horas con inicio elegido; parametros L/v9 conservados
+F	75	projects/Arcade_IA/config/navia.ini	N de nueve horas sin ramas costosas; parametros M/L/v9 conservados
 F	76	projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md	Uso vigente, entradas continuas, curriculum y limites de validacion
-F	125	projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md	Arranque M/v12, compatibilidad L, F3, ejercicios y evaluacion
+F	125	projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md	Arranque N/v13, compatibilidad M/L, F3, repaso y evaluacion
 F	64	projects/Arcade_IA/docs/IA_ARCADE.md	Diseno, recompensas, comandos y limites del aprendizaje de NAVIA
 F	58	projects/Arcade_IA/docs/JUEGO_ARCADE.md	Plan, controles, persistencia y validacion del arcade 3D
 F	77	projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md	Plan previo al entrenamiento nativo y su contrato DOS
@@ -52,24 +52,24 @@ F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
 F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, audio, configuracion IA y selector persistente de entrenamientos
 F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo paginado L/M, carga validada y eleccion DOS persistente
-F	134	projects/Arcade_IA/src/NAVDBG.H	F3: esferas fisicas, limites, sensores activos y previa punteada de alas M
+F	134	projects/Arcade_IA/src/NAVDBG.H	F3: envolvente N e impacto hacia objeto real; sectores antiguos con eje gris
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
-F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia M de 25 entradas y L/K de 21; cinco teclas y Q factorizado
-F	70	projects/Arcade_IA/src/NAVNET.H	Arquitectura/persistencia M/v12, L/K y redes antiguas aisladas
+F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales
+F	70	projects/Arcade_IA/src/NAVNET.H	Arquitectura/persistencia N/v13, M, L/K y redes antiguas aisladas
 F	72	projects/Arcade_IA/src/NAVPAR.H	NAVCOOR6/NAVEXP05 continuo, transacciones y recibos; lectores anteriores aislados
 F	69	projects/Arcade_IA/src/NAVPOL.H	Sensores y control compartidos; cinco teclas nuevas y acciones antiguas aisladas
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
 F	131	projects/Arcade_IA/tools/ai/adaptive.py	Rota deficits, amplia propuestas/bloques y compara ramas reanudables con presupuesto
 F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
 F	130	projects/Arcade_IA/tools/ai/feedback.py	Calibracion reanudable y adopcion acotada de feedback contrastado sin reiniciar busqueda
-F	133	projects/Arcade_IA/tools/ai/model_catalog.py	Catalogo L/M solo por fecha, LAST por tanda y respaldos conservados
+F	133	projects/Arcade_IA/tools/ai/model_catalog.py	Catalogo L/M/N solo por fecha, LAST por tanda y respaldos conservados
 F	84	projects/Arcade_IA/tools/ai/network.py	Redes softsign, formatos versionados y persistencia atomica con reintentos Windows
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/M, sectores, sondas de alas y ejercicios por deficit
-F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD L/M, transferencia explicita 21->25 entradas y guias desde sensores
-F	86	projects/Arcade_IA/tools/ai/train.py	Entrada M/v12 habitual y variantes L/v11/v9; servicios compartidos
-F	129	projects/Arcade_IA/tools/ai/train_sectors.py	M/v12 y L/v11: inicio elegido, ejercicios, ajustes, cierre medido y catalogo
+F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/M/N, rayos exactos N y ejercicios horizontales por deficit
+F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD L/M/N, N de 19 entradas y seis mascaras; guias desde sensores
+F	86	projects/Arcade_IA/tools/ai/train.py	Entrada N/v13 habitual y variantes M/v12, L/v11 y v9; servicios compartidos
+F	129	projects/Arcade_IA/tools/ai/train_sectors.py	N horizontal: siete rayos, recuperacion acotada y repaso; M/L aislados
 F	135	projects/Arcade_IA/tools/ai/training_start.py	Terminal: continuar por fecha o desde cero; decisiones explicitas para procesos sin terminal
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
@@ -350,7 +350,6 @@ E	64	d	68
 E	64	d	69
 E	64	d	70
 E	64	d	71
-E	64	d	126
 E	65	c	61
 E	65	c	69
 E	65	c	70
@@ -550,6 +549,7 @@ E	125	d	61
 E	125	d	65
 E	125	d	68
 E	125	d	75
+E	125	d	86
 E	125	d	87
 E	125	d	126
 E	125	d	130

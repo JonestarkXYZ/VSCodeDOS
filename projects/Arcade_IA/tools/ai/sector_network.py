@@ -13,6 +13,7 @@ CONTROL_DEADZONE=F(.02)
 # Nueve movimientos reales, con/sin disparo; nunca explorar teclas que se cancelan.
 LEGAL_MASKS=np.array([vertical|horizontal|shot for shot in (0,16)
                       for vertical in (0,1,4) for horizontal in (0,2,8)],np.int16)
+LATERAL_MASKS=np.array([0,2,8,16,18,24],np.int16)
 
 
 def decode_keys(data):
@@ -20,7 +21,7 @@ def decode_keys(data):
     if len(data)<KEY_HEADER.size: raise ValueError('Cabecera L/v11 incompleta')
     magic,version,inputs,outputs,episodes,decisions,rng,best,crc,hidden,width,count=KEY_HEADER.unpack_from(data)
     expected=(inputs+1)*width+(hidden-1)*(width+1)*width+(width+1)*6
-    if ((magic,version,inputs,outputs) not in ((b'NAVNN09\0',11,21,5),(b'NAVNN10\0',12,25,5)) or
+    if ((magic,version,inputs,outputs) not in ((b'NAVNN09\0',11,21,5),(b'NAVNN10\0',12,25,5),(b'NAVNN11\0',13,19,5)) or
             not 1<=hidden<=3 or not 4<=width<=16 or count!=expected or
             len(data)!=KEY_HEADER.size+4*count):
         raise ValueError('Modelo distinto de L/v11 o arquitectura invalida')
@@ -37,12 +38,12 @@ class SectorLearner(Learner):
     replay_fields=Learner.replay_fields+('lessons',)
 
     def __init__(self,seed=1601,hidden=3,width=16,capacity=65536,rate=.02,version=11):
-        if version not in (11,12): raise ValueError('SectorLearner requiere L/v11 o M/v12')
+        if version not in (11,12,13): raise ValueError('SectorLearner requiere L/v11, M/v12 o N/v13')
         super().__init__(seed=seed,hidden=hidden,width=width,capacity=capacity,rate=rate,version=version)
         self.lessons=np.zeros(capacity,np.int8)
         self.dos_rng=123456789
         self.wall_guidance=0.  # El contrato del entrenador activa esta ayuda, no el lector DOS.
-        self.dodge_guidance=0.; self.recovery_guidance=0.
+        self.dodge_guidance=0.; self.recovery_guidance=0.; self.aim_guidance=0.
         self.last_guidance_loss=None
         # Inicializacion del contrato DOS: capas ocultas aleatorias, salidas cero.
         for w in self.weights[:-1]:
@@ -59,7 +60,11 @@ class SectorLearner(Learner):
     def project_controls(self,include_target=False):
         """Pesos opuestos y margen de reposo; conservar inferencia DOS y movimientos axiales."""
         groups=(self.weights,self.target) if include_target else (self.weights,)
-        for group in groups: self.project_output(group[-1])
+        for group in groups:
+            self.project_output(group[-1])
+            if self.version==13:
+                # Las salidas W/S siguen reservadas en el formato, pero son constantes negativas.
+                group[-1][[0,2],:]=0; group[-1][[0,2],-1]=-CONTROL_DEADZONE
 
     @staticmethod
     def project_output(output):
@@ -81,7 +86,9 @@ class SectorLearner(Learner):
 
     def controls_projected(self):
         """Comprobar el contrato de salida sin reinterpretar modelos L/v11 antiguos."""
-        return all(self.projected_output(group[-1]) for group in (self.weights,self.target))
+        return all(self.projected_output(group[-1]) and (self.version!=13 or
+                   ((group[-1][[0,2],:-1]==0).all() and (group[-1][[0,2],-1]<0).all()))
+                   for group in (self.weights,self.target))
 
     def restore_policy(self,path,profile=None,factors=None):
         """Recuperar solo politica/objetivo validados, sin retroceder RNG ni contadores."""
@@ -114,10 +121,13 @@ class SectorLearner(Learner):
 
     def actions_for(self,states,epsilon=0):
         actions=self.masks(self.forward(states))
+        if self.version==13:
+            actions&=26
+            actions=np.where((actions&10)==10,actions&16,actions).astype(np.int16)
         if np.any(epsilon):
             # Permitir mas exploracion en ejercicios sin cambiar la de partidas normales.
             random=self.rng.random(len(states))<epsilon
-            actions[random]=self.rng.choice(LEGAL_MASKS,int(random.sum()))
+            actions[random]=self.rng.choice(LATERAL_MASKS if self.version==13 else LEGAL_MASKS,int(random.sum()))
         return actions
 
     def remember(self,states,actions,rewards,next_states,terminal,lessons=None):
@@ -158,6 +168,9 @@ class SectorLearner(Learner):
         if self.count<batch: return None
         idx=self.sample(batch); future=self.next[idx]
         chosen=self.masks(self.forward(future))
+        if self.version==13:
+            chosen&=26
+            chosen=np.where((chosen&10)==10,chosen&16,chosen).astype(np.int16)
         bootstrap=self.q(self.forward(future,self.target),chosen)
         desired=softsign(self.rewards[idx]/F(8)+F(.995)*(~self.terminal[idx])*inverse_softsign(bootstrap))
         activations=self.forward(self.states[idx],cache=True)
@@ -167,16 +180,22 @@ class SectorLearner(Learner):
         delta[:,:5]=error[:,None]*signs*F(.1)*np.square(1-np.abs(values[:,:5]))
         delta[:,5]=error*F(.5)*np.square(1-np.abs(values[:,5]))
         self.last_guidance_loss=None
-        if self.wall_guidance or self.dodge_guidance or self.recovery_guidance:
+        if self.wall_guidance or self.dodge_guidance or self.recovery_guidance or self.aim_guidance:
             # El maestro solo ajusta pesos en replay; inferencia y ARCADE usan la red sola.
             targets,mask=self.movement_targets(self.states[idx],self.lessons[idx])
-            strengths=np.select((self.lessons[idx]==1,self.lessons[idx]==2,self.lessons[idx]==4),
-                                (self.wall_guidance,self.dodge_guidance,self.recovery_guidance),default=0).astype(F)
+            strengths=np.select((self.lessons[idx]==1,self.lessons[idx]==2,self.lessons[idx]==3,self.lessons[idx]==4),
+                                (self.wall_guidance,self.dodge_guidance,self.aim_guidance,self.recovery_guidance),default=0).astype(F)
             active=mask&(strengths[:,None]>0)
             if active.any():
                 residual=(values[:,:4]-targets)*active
                 delta[:,:4]+=strengths[:,None]*residual*np.square(1-np.abs(values[:,:4]))
                 self.last_guidance_loss=float(F(.5)*np.mean(np.square(residual[active])))
+        if self.version==13 and self.aim_guidance:
+            # El rayo central observa una zona de colision mas ancha que la bala:
+            # solo supervisar disparo en el ejercicio, sin alterar acciones de inferencia.
+            states=self.states[idx]; aimed=(self.lessons[idx]==3)&(states[:,2]>-F(.999))&np.isin(states[:,3],(F(0),F(-.5)))
+            if aimed.any():
+                delta[aimed,4]+=F(self.aim_guidance)*(values[aimed,4]-F(.25))*np.square(1-np.abs(values[aimed,4]))
         np.clip(delta,-1,1,out=delta)
         gradients=[]
         for layer in range(len(self.weights)-1,-1,-1):
@@ -197,13 +216,14 @@ class SectorLearner(Learner):
     @staticmethod
     def movement_targets(states,lessons):
         """Etiquetas derivadas de entradas L/M; sin posiciones ocultas de objetos."""
-        from projects.Arcade_IA.tools.ai.sector_environment import DIRECTIONS, HULL_BEARINGS
+        from projects.Arcade_IA.tools.ai.sector_environment import DIRECTIONS, HULL_BEARINGS, LATERAL_BEARINGS
         targets=SectorLearner.wall_targets(states); mask=np.zeros((len(states),4),bool)
         x=-states[:,-5]*F(108); z=(states[:,-3]+1)*F(60)-F(20)
         walls=lessons==1
         mask[:,0]=mask[:,2]=walls&((z<-4)|(z>84))
         mask[:,1]=mask[:,3]=walls&(np.abs(x)>92)
-        directions=HULL_BEARINGS if states.shape[1]==25 else DIRECTIONS
+        lateral=states.shape[1]==19
+        directions=LATERAL_BEARINGS if lateral else HULL_BEARINGS if states.shape[1]==25 else DIRECTIONS
         proximity=states[:,:-5:2]; kinds=states[:,1:-5:2]
         visible=proximity>F(-.999)
         gray=visible&(kinds==F(.5))&(directions[:,1]>0)
@@ -225,6 +245,19 @@ class SectorLearner(Learner):
         targets[healing,1]=np.where(bearing[healing]<F(-.12),F(.25),F(-.25))
         targets[healing,3]=np.where(bearing[healing]>F(.12),F(.25),F(-.25))
         mask[healing]=True
+        if lateral:
+            # Punteria tambien practica alineacion; solo amenazas destructibles delanteras.
+            targets[healing,1]=np.where(bearing[healing]<F(-.05),F(.25),F(-.25))
+            targets[healing,3]=np.where(bearing[healing]>F(.05),F(.25),F(-.25))
+            destructible=visible&((kinds==0)|(kinds==F(-.5)))&(directions[:,1]>0)
+            weight=destructible*(proximity+1); total=weight.sum(axis=1)
+            bearing=(weight*directions[:,0]).sum(axis=1)/np.maximum(total,F(.00001))
+            aiming=(lessons==3)&(total>0)
+            targets[aiming]=F(-.25)
+            targets[aiming,1]=np.where(bearing[aiming]<F(-.05),F(.25),F(-.25))
+            targets[aiming,3]=np.where(bearing[aiming]>F(.05),F(.25),F(-.25))
+            mask[aiming]=True
+            mask[:,0]=mask[:,2]=False  # No propagar etiquetas de movimiento imposible.
         return targets,mask
 
     def save(self,path,extra=None):
@@ -237,6 +270,8 @@ class SectorLearner(Learner):
         obj,extra=super().load(path)
         if ((obj.lessons[:obj.count]<0)|(obj.lessons[:obj.count]>4)).any():
             raise ValueError('Etiquetas de ejercicios invalidas en replay')
+        if obj.version==13 and not np.isin(obj.actions[:obj.count],LATERAL_MASKS).all():
+            raise ValueError('Replay N contiene controles ajenos al movimiento horizontal')
         obj.dos_rng=extra.get('dos_rng',123456789)
         return obj,extra
 
@@ -256,7 +291,7 @@ class SectorLearner(Learner):
         values=np.concatenate([w.ravel() for w in self.weights]).astype('<f4')
         # Los contadores Python siguen completos en NPZ; la cabecera DOS es uint32.
         counters=[min(int(value),0xffffffff) for value in (self.episodes,self.decisions,self.best_kills)]
-        data=bytearray(KEY_HEADER.pack(b'NAVNN10\0' if self.version==12 else b'NAVNN09\0',
+        data=bytearray(KEY_HEADER.pack({11:b'NAVNN09\0',12:b'NAVNN10\0',13:b'NAVNN11\0'}[self.version],
                                       self.version,self.states.shape[1],5,counters[0],counters[1],
                                       self.dos_rng,counters[2],0,self.hidden,self.width,len(values))+values.tobytes())
         struct.pack_into('<I',data,36,checksum(data)); decode_keys(data)

@@ -1,4 +1,74 @@
-# NAVIA M/v12 sin ventanas
+# NAVIA N/v13 sin ventanas
+
+## Perfil actual: siete rayos y movimiento horizontal
+
+El flujo habitual usa [native13] de config/navia.ini y logs/ai/native13.
+Conserva nueve horas, steps=0, 128 simulaciones y una sola red central.
+La terminal pregunta desde cero o continuar; --new elige pesos y memoria nuevos.
+N no convierte pesos ni replay de M/L: para estrenar este contrato elegir desde cero.
+Solo se ofrecen para continuar redes compatibles; --native-v12 y --native-v11
+permiten seguir las anteriores en sus carpetas originales.
+
+Los siete rayos de alcance 180 son: diagonal izquierda, central, diagonal derecha,
+lateral izquierda, lateral derecha y dos frontales desde las alas. Los tres
+frontales son paralelos +Z; las alas nacen en X=+/-14.56, Z=-9.36 respecto al centro.
+No hay rayos posteriores. Todos usan interseccion exacta con esfera de radio
+objeto+radio_nave (11), sin el margen adicional de ocho ni abanicos de M/L.
+Esto anticipa el volumen de la nave: un rayo puede tocar la envolvente de
+colision sin cruzar la malla dibujada. No se modifica la colision fisica real.
+
+N usa 19 entradas: siete parejas distancia/tipo (0..13), posicion/municion (14..18).
+NAVNN11/version 13 conserva cinco salidas reservadas por compatibilidad del lector,
+pero W/S estan fijas negativas. Solo admite reposo, izquierda y derecha, con/sin
+disparo: mascaras 0/2/8/16/18/24. Exploracion, replay, simulador y DOS cumplen
+el mismo contrato; Z inicial es cero como ARCADE. Persona y modelos anteriores
+mantienen su control original. Paredes se practica solo en X; punteria y vida
+usan guias de alineacion durante aprendizaje, nunca reglas de pilotaje en juego.
+
+## Aprendizaje estable, sin busqueda costosa
+
+En N, feedback_enabled=false conserva factores base 1.0 sin calibracion inicial.
+adaptive_enabled=true conserva el repaso por deficit; adaptive_probes=false
+impide abrir ramas de comparacion o cambiar tasas/feedback. No se eliminan
+los modulos anteriores ni se alteran los perfiles L/M guardados.
+La tasa inicial y minima es .003. Cada 500000 transiciones se evalua sin
+exploracion: 32 partidas normales y 64 por habilidad. El coste de aumentar
+las muestras de habilidades queda dentro del plazo total de nueve horas.
+
+Perder una habilidad aislada refuerza su repaso, sin restaurar pesos. Una
+restauracion requiere regresion significativa del juego durante seis mediciones,
+con diez millones de transiciones entre restauraciones y maximo dos por ancla.
+No divide la tasa. La evidencia, los limites consumidos, el replay y el contador
+se conservan en LAST. Se refuerza la recogida de vida con progreso horizontal,
+independiente de la distancia que todavia falte en Z.
+
+## F3 y uso
+
+Recompilar ARCADE para incorporar el lector N y el diagnostico actualizado.
+F3 muestra siete rayos en N o en la previa sin politica. Cruces blancas marcan
+impactos; una linea une cada impacto con el centro del cuerpo responsable.
+La esfera gris adicional es la envolvente objeto+nave usada para la deteccion.
+En M/L, el eje de cada sector es gris y la deteccion coloreada apunta al objeto
+real: un centro marcado ya no se presenta como un rayo fino. Los abanicos y
+las alas punteadas de modelos anteriores conservan su significado.
+
+Desde la raiz, iniciar cuando se quiera (estos comandos no se ejecutaron):
+
+```powershell
+.\tools\windows\run_python.ps1 projects/Arcade_IA/tools/ai/train.py --new --steps 0
+.\tools\windows\run_python.ps1 projects/Arcade_IA/tools/ai/train.py --status
+```
+
+El selector ARCADE conserva nombres por fecha y hora. Los checkpoints y resultados
+M de la tanda anterior permanecen intactos. Esta revision solo comprueba sintaxis,
+configuracion, diferencias y mapa; sin pruebas, compilacion DOS ni entrenamiento.
+La calidad de N y la apariencia F3 requieren comprobacion posterior del usuario.
+
+## Referencia de M/v12 conservada (--native-v12)
+
+La seccion siguiente describe el perfil anterior: sus cifras, configuracion,
+transferencia L y calibracion corresponden a M, no al N habitual descrito arriba.
+
 
 ## Elegir como empezar: nueve horas
 
@@ -17,7 +87,7 @@ automaticamente native11. Empezar desde cero con un LAST existente respalda su
 estado antes de reiniciarlo. BEST/SKILLS siguen siendo anclas internas, no nombres
 de IAs distintas en el catalogo.
 
-La tarea habitual usa [native12], steps=0 y time_hours=9. Calibracion, aprendizaje,
+La tarea con --native-v12 usa [native12], steps=0 y time_hours=9. Calibracion, aprendizaje,
 evaluaciones y ajustes entran dentro del plazo. adaptive_hours=1.35 limita las
 comparaciones a 81 minutos, como maximo el 15% de la tanda. El usuario iniciara
 la ejecucion; esta revision no la lanza.
@@ -25,8 +95,7 @@ la ejecucion; esta revision no la lanza.
 Se conservo la ultima IA de 2026-12-21 09:10:29 en
 logs/backups/IA-2026-12-21_09-10-29, con LAST.npz, exportacion e informes y hashes
 en MANIFEST.json. La eliminacion automatica de otras IAs fue bloqueada por la
-revision de herramientas: no se afirma que hayan sido borradas. El catalogo
-solo muestra el respaldo conservado. ELIMINAR_ANTERIORES.ps1, en ese respaldo,
+revision de herramientas: no se afirma que hayan sido borradas. El catalogo conserva el respaldo y las tandas posteriores. ELIMINAR_ANTERIORES.ps1, en ese respaldo,
 permite ejecutar manualmente la lista registrada; valida el respaldo y conserva
 archivos que hayan cambiado desde el inventario. No borra directorios ni el
 modelo nuevo. Su sintaxis se reviso, pero no se ejecuto. Los registros y las
@@ -34,7 +103,7 @@ capturas se conservan; LIMPIEZA_ARCHIVOS.json identifica las copias antiguas.
 
 ## Tres frentes y diagnostico F3
 
-El flujo habitual ahora usa [native12] en config/navia.ini, nueve horas y la
+El flujo --native-v12 usa [native12] en config/navia.ini, nueve horas y la
 carpeta logs/ai/native12. M/v12 conserva los ocho sectores L y agrega dos rayos
 paralelos hacia +Z desde las puntas nominales de las alas. El frente tiene tres
 origenes: centro y alas x=+/-14.56, z=-9.36 respecto al centro; nave.obj usa
@@ -58,11 +127,11 @@ no se repite; una parcial conserva su estado y remide la referencia compatible.
 El respaldo L permanece intacto. Al elegir desde cero empieza una M nueva,
 independientemente de que existan IAs guardadas.
 
-La tarea NAVIA habitual usa M. --native-v11 selecciona explicitamente native11
+La variante --native-v12 usa M. --native-v11 selecciona explicitamente native11
 y [native11], para seguir trabajando con L. --native-v9 y --legacy conservan
 sus variantes; DOS --legacy sigue en L y no intercambia experiencias M por
 NAVEXP06. --import-model admite M, o transfiere una L al iniciar una carpeta M.
---status/--stop/--catalog consultan M por defecto; anadir --native-v11 para L.
+--status/--stop/--catalog consultan N por defecto; anadir --native-v12 para M o --native-v11 para L.
 No cambiar --folder para reetiquetar un checkpoint L como M.
 
 En ARCADE, recompilar con Ctrl+Shift+B y pulsar F3 durante partida o pausa:
@@ -79,7 +148,7 @@ Una L cargada muestra sus ocho sensores; elegir una M entrenada muestra diez.
 Con una red anterior, tambien dibuja las alas propuestas en cian punteado,
 rotuladas como previa M: permite inspeccionarlas antes de entrenar y no se
 presentan como entradas utilizadas por L.
-Sin politica disponible, F3 identifica una previsualizacion M. Alternarlo no
+Sin politica disponible, F3 identifica ahora una previsualizacion N. Alternarlo no
 cambia pesos, acciones ni RNG; solo tiene coste de dibujo cuando esta activo.
 El catalogo muestra solo fecha y hora, sin etiquetas de calidad. Esta revision tiene solo
 revision estatica, sin compilacion DOS, pruebas, evaluacion ni entrenamiento.

@@ -9,6 +9,11 @@ DIRECTIONS=np.array([[-.707107,.707107],[0,1],[.707107,.707107],[-1,0],
 # Puntas nominales de nave.obj: (+/-2.8,0,-1.8), escala 5.2. Banking solo visual.
 WING_X=F(14.56); WING_Z=F(-9.36)
 HULL_BEARINGS=np.concatenate((DIRECTIONS,np.array([[-.5,1],[.5,1]],F)))
+# N/v13: diagonal izquierda, centro, diagonal derecha, laterales y puntas de alas.
+LATERAL_DIRECTIONS=np.concatenate((DIRECTIONS[:5],np.array([[0,1],[0,1]],F)))
+LATERAL_BEARINGS=np.concatenate((DIRECTIONS[:5],np.array([[-.5,1],[.5,1]],F)))
+LATERAL_ORIGIN_X=np.array([0,0,0,0,0,-WING_X,WING_X],F)
+LATERAL_ORIGIN_Z=np.array([0,0,0,0,0,WING_Z,WING_Z],F)
 LESSONS=('normal','paredes','esquiva','punteria','recuperacion')
 
 
@@ -19,7 +24,7 @@ class SectorBatch(Batch):
         self.shaping=shaping  # Ayudas de recompensa exclusivas de ejercicios de entrenamiento.
         self.feedback={name:1. for name in FACTORS}  # Evaluacion conserva siempre estos valores iniciales.
         super().__init__(count,seed,max_seconds,independent=independent,version=9)
-        if version not in (11,12): raise ValueError('Sensores requieren L/v11 o M/v12')
+        if version not in (11,12,13): raise ValueError('Sensores requieren L/v11, M/v12 o N/v13')
         self.version=version
         self.life=np.zeros((count,3),F)
         self.life_active=np.zeros(count,bool)
@@ -50,6 +55,7 @@ class SectorBatch(Batch):
         if labels.shape!=(len(rows),) or ((labels<0)|(labels>4)).any():
             raise ValueError('Ejercicios L/v11 invalidos')
         self.lesson[rows]=labels; self.success[rows]=False; self.wall_start[rows]=0
+        if self.version==13: self.ship[rows,2]=0  # Mismo Z inicial que ARCADE; el piloto solo controla X.
         self.life[rows]=0; self.life_active[rows]=False; self.life_wait[rows]=35
         self.empty_pending[rows]=False; self.empty_charged[rows]=False
         self.key_counts[rows]=0
@@ -62,6 +68,7 @@ class SectorBatch(Batch):
             rr=np.array([row]); draw=lambda lo,hi:int(self.integers(rr,lo,hi)[0])
             self.episode_ticks[row]=draw(200,301)
             self.ship[row]=(draw(-65,66),5,draw(5,66))
+            if self.version==13: self.ship[row,2]=0
             self.active[row]=False; self.respawn[row]=9999; self.life_wait[row]=9999
             if label==1:
                 # Alternar paredes y esquinas; el objetivo es recuperar margen de maniobra.
@@ -71,6 +78,10 @@ class SectorBatch(Batch):
                 if axis==1 or corner:
                     zsign=draw(0,2)*2-1
                     self.ship[row,2]=100 if zsign>0 else -20; self.wall_start[row,1]=zsign
+                if self.version==13:
+                    # No pedir escapar por Z a un piloto que solo puede desplazarse en X.
+                    self.ship[row,0]=108*sign; self.ship[row,2]=0
+                    self.wall_start[row]=(sign,0)
             else:
                 self.active[row,0]=True
                 self.rock[row,0]=self.ship[row]+np.array([draw(-8,9),0,draw(85,151)],F)
@@ -89,10 +100,37 @@ class SectorBatch(Batch):
                     self.life[row,0]=np.clip(self.life[row,0],-90,90)
                     self.ammo[row]=0; self.reload[row]=F(draw(70,96)/10)
 
+    def lateral_inputs(self,rows):
+        """Siete intersecciones rayo/esfera; radio fisico conjunto, sin abanicos ni margen extra."""
+        ship=self.ship[rows]; size=len(ship)
+        objects=np.concatenate((self.rock[rows],self.life[rows,None,:]),axis=1)
+        active=np.concatenate((self.active[rows],self.life_active[rows,None]),axis=1)
+        radii=np.concatenate((self.radius[rows],np.full((size,1),12,F)),axis=1)+F(11)
+        kinds=np.concatenate((self.kind[rows],np.full((size,1),3,np.int16)),axis=1)
+        rel=objects-ship[:,None,:]
+        data=np.empty((size,19),F)
+        # Resolver los siete rayos de todo el lote juntos, sin bucle Python por sensor.
+        x=rel[:,:,0,None]-LATERAL_ORIGIN_X; z=rel[:,:,2,None]-LATERAL_ORIGIN_Z
+        dx=LATERAL_DIRECTIONS[:,0]; dz=LATERAL_DIRECTIONS[:,1]
+        along=x*dx+z*dz; side=x*dz-z*dx
+        cross2=side*side+rel[:,:,1,None]*rel[:,:,1,None]
+        radius2=radii[:,:,None]*radii[:,:,None]
+        half=np.sqrt(np.maximum(radius2-cross2,F(0)))
+        valid=active[:,:,None]&(cross2<=radius2)&(along+half>=0)
+        entries=np.where(valid,np.clip(along-half,0,180),F(180))
+        target=np.argmin(entries,axis=1); hit=entries.min(axis=1)
+        data[:,0:14:2]=1-F(2)*hit/F(180)
+        data[:,1:14:2]=np.where(hit<180,np.array([0,-.5,.5,1],F)[kinds[np.arange(size)[:,None],target]],F(-1))
+        data[:,-5]=-ship[:,0]/F(108); data[:,-4]=-data[:,-5]
+        data[:,-3]=F(2)*(ship[:,2]+F(20))/F(120)-F(1); data[:,-2]=-data[:,-3]
+        data[:,-1]=F(2)*self.ammo[rows]/F(3)-F(1)
+        return np.clip(data,-1,1)
+
     def inputs(self,rows=None):
         """Mismo orden y geometria que keyObserve/castSector; se reutilizan raices."""
         if not hasattr(self,'life'): return super().inputs()
         selected=slice(None) if rows is None else np.asarray(rows,dtype=int)
+        if self.version==13: return self.lateral_inputs(selected)
         ship=self.ship[selected]; size=len(ship)
         objects=np.concatenate((self.rock[selected],self.life[selected,None,:]),axis=1)
         active=np.concatenate((self.active[selected],self.life_active[selected,None]),axis=1)
@@ -160,6 +198,9 @@ class SectorBatch(Batch):
         actions=np.asarray(actions,np.int16)
         if actions.shape!=(self.n,) or ((actions<0)|(actions>31)).any():
             raise ValueError('Mascaras de teclas invalidas')
+        if self.version==13:
+            actions=actions&26  # A/D/espacio; nunca W/S, tampoco al explorar.
+            actions=np.where((actions&10)==10,actions&16,actions).astype(np.int16)
         running=(self.lives>0)&(self.ticks<self.episode_ticks)
         old_kills=self.kills.copy(); old_shots=self.shots.copy()
         old_dodges=self.dodges.copy(); old_hits=self.hits.copy(); old_gains=self.gains.copy()
@@ -209,6 +250,10 @@ class SectorBatch(Batch):
             # Mantener fijo el objetivo anterior excluye su movimiento automatico.
             before=np.linalg.norm((life_before-ship_before)[:,[0,2]],axis=1)
             after=np.linalg.norm((life_before-self.ship)[:,[0,2]],axis=1)
+            if self.version==13:
+                # Alinear X recibe credito aunque la vida todavia este lejos en Z.
+                before=np.abs(life_before[:,0]-ship_before[:,0])
+                after=np.abs(life_before[:,0]-self.ship[:,0])
             reward+=np.where((self.lesson==4)&life_was_active&running,
                              F(.04*factors['lesson'])*np.clip((before-after)/F(12),-1,1),F(0))
         # Cada objetivo se paga una vez. No hay premio por permanecer en el centro.

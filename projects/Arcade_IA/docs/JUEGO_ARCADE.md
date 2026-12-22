@@ -467,3 +467,14 @@ Verificacion de esta revision: 84 pruebas aprobadas con VSBOX_TEST_DOSBOX=1
 con camara girada y 14 pruebas del publicador de mapas. ARCADE y NAVIA
 compilados mediante el lanzador real; RESULT.DAT=OK. El EXE final de
 logs/build/ACTIVE.EXE corresponde a ARCADE.
+
+## Piloto N/v13 y diagnostico de detecciones
+
+N conserva siete rayos de 180: tres paralelos frontales, dos diagonales y dos
+laterales. No observa atras y solo acciona izquierda/derecha y disparo. Esta
+restriccion corresponde al modelo N; persona y redes M/L conservan sus controles.
+F3 dibuja el impacto, la envolvente objeto+nave y una linea hasta el objeto que
+activo cada rayo. En M/L, la deteccion de un sector apunta al objeto real y el eje
+se muestra gris: no representa una interseccion de rayo fino. La colision fisica
+sigue siendo la esfera original; el diagnostico solo dibuja con F3 activo.
+Se requiere recompilar para cargar N. Esta revision no se compilo ni probo.

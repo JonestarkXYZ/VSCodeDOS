@@ -15,12 +15,15 @@ Las pruebas y sus fixtures se centralizan en `tests/` en la raiz de VSBOX:
 
 Desde la raiz de VSBOX, abre `projects/Arcade_IA/src/ARCADE.CPP` y pulsa
 Ctrl+Shift+B para jugar; abre `projects/Arcade_IA/src/NAVIA.CPP` para entrenar
-M/v12 sin ventanas, con un aprendiz y 128 simulaciones numericas. `--native`
+N/v13 sin ventanas, con un aprendiz y 128 simulaciones numericas. `--native`
 es un alias explicito del flujo habitual; `--legacy` conserva el entrenador
-visual DOS. El juego conserva su selector de pantalla.
+visual DOS. --native-v12 conserva M y --native-v11 conserva L.
+N usa siete rayos exactos sin traseros, movimiento A/D y disparo.
+La calibracion y las ramas costosas estan desactivadas; mantiene repaso y evaluaciones.
+El juego conserva su selector de pantalla.
 F3 alterna el dibujo de colisiones y sensores durante el juego/pausa. La terminal
 pregunta si continuar una IA por fecha o empezar desde cero (opcion recomendada).
-La tanda habitual M esta configurada para nueve horas; --new/--resume eligen
+La tanda habitual N esta configurada para nueve horas; --new/--resume eligen
 explicitamente el modo, tambien sin terminal interactiva.
 
 ```powershell

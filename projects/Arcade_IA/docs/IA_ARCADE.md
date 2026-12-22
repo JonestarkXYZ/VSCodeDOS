@@ -1,22 +1,22 @@
 # IA limitada para NEON RAID
 
-## Entrenamiento rapido M/v12
+## Entrenamiento rapido N/v13
 
-El modo habitual ya no abre BGI ni actores DOS. Usa el aprendiz central y los
-ejercicios de [ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md), segun
-projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md. Mantiene los sensores, controles
-y formato anterior L/v11 mediante --native-v11. El modo habitual M/v12 agrega
-dos sondas desde alas y 25 entradas, aislado en native12. F3 en ARCADE muestra
-colisiones y sensores activos; L sigue mostrando ocho, M diez. `--legacy`
-conserva la interfaz DOS descrita en las secciones
-historicas siguientes. No se ejecutaron pruebas de esta implementacion por
-peticion del usuario; sus resultados de pilotaje quedan pendientes.
+El modo habitual usa [native13], 19 entradas y siete rayos exactos sin traseros.
+Solo controla izquierda/derecha y disparo. Las versiones M/L permanecen aisladas
+con --native-v12/--native-v11. N requiere empezar desde cero; no reinterpreta pesos.
+Conserva evaluaciones, guardado, contador de nueve horas y repaso por deficit.
+Desactiva calibracion/ramas costosas y limita recuperaciones por ancla sin bajar tasa.
+F3 identifica el objeto responsable y la envolvente de deteccion; los sectores
+M/L muestran su deteccion hacia el objeto y su eje gris. Recompilar ARCADE para N.
+Detalles en [ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md).
+No se ejecutaron pruebas, compilacion ni entrenamiento de esta revision.
 
 ## Seleccion manual de entrenamientos
 
 ARCADE incorpora Configuracion > IA > Elegir entrenamiento: lista paginada solo
 por fecha y hora del guardado. BEST/SKILLS no aparecen como categorias ni nombres.
-NAVCAT.H valida L/v11 y M/v12
+NAVCAT.H valida L/v11, M/v12 y N/v13
 antes de reemplazar la politica; PLAY.CFG conserva la eleccion sin modificar
 NET.CFG ni el despliegue aprobado. La fecha identifica una copia, no su calidad. El entrenador
 publica el catalogo al guardar; --catalog exporta los checkpoints existentes sin

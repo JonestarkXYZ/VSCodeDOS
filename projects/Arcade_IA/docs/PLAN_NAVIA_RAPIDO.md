@@ -378,3 +378,20 @@ no se despliega automaticamente, ni existe un listado de checkpoints DOS.
    tanto borrar carpetas como borrar solo archivos. No se ejecuto eliminacion.
    Se preparo script manual con hashes y lista concreta, y se redujo el catalogo
    a la ultima fecha sin afirmar que los pesos antiguos hayan desaparecido.
+# Revision posterior a las nueve horas de M12
+
+Plan autorizado: guardar primero el arbol vigente y terminar con otro commit.
+No ejecutar pruebas, compilacion DOS ni entrenamiento durante esta revision.
+
+- Crear N/v13 aislado en native13: siete rayos exactos, tres paralelos al frente
+  (centro y alas), dos diagonales y dos laterales; sin sensores posteriores.
+  Mantener el radio fisico de colision, distinguir en F3 la esfera de deteccion
+  y unir cada impacto al objeto responsable. L/M conservan su interpretacion.
+- Restringir N a izquierda, derecha, reposo y disparo en exploracion,
+  aprendizaje, simulador e inferencia DOS. Adaptar ejercicios de paredes,
+  punteria y recogida a esa libertad de movimiento. No convertir pesos M/L.
+- Desactivar en N la calibracion y las ramas de ajuste costosas; conservar
+  mediciones y repaso por deficit. Restaurar solo ante deterioro contrastado,
+  con espera y limite por ancla; no reducir repetidamente la tasa por restaurar.
+- Actualizar lectores, catalogo, documentacion y mapas/submapas manteniendo IDs.
+  Comprobar solo sintaxis/configuracion, diferencias y coherencia del mapa.

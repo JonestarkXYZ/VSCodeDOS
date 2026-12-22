@@ -1,5 +1,5 @@
 # Python local: environments/windows/venv/Scripts/python.exe (Linux: venv/bin/python).
-"""Entrenamiento M/v12 habitual y L/v11 explicito, sin ventanas y con evaluacion separada."""
+"""Entrenamiento N/v13 horizontal; M/v12 y L/v11 explicitos y aislados."""
 from __future__ import annotations
 import argparse
 import configparser
@@ -47,7 +47,7 @@ def start_saved(source,metadata,folder,settings,version):
     """Continuar pesos elegidos fuera de la carpeta actual, con memoria y referencias nuevas."""
     from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
     if source.version==11 and version==12: return start_hull(source,metadata,folder,settings)
-    if source.version!=version: raise ValueError('La IA elegida usa otra version de sensores')
+    if source.version!=version: raise ValueError('La IA elegida usa otros sensores/acciones; N/v13 requiere --new')
     source.export(folder/'INITIAL.Q'); source.count=source.head=0
     source.rate=settings.getfloat('learning_rate')
     meta=dict(initial_sha256=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest(),
@@ -310,7 +310,8 @@ def evaluate(learner,count=32,first=100000,policy='network',lesson=0,cancel=None
         while not finished.all():
             if cancel is not None and cancel(): raise TrainingStopped()
             actions=(np.full(size,16,np.int16) if policy=='constant' else
-                     env.integers(np.arange(size),0,32).astype(np.int16) if policy=='random' else
+                     (np.array([0,2,8,16,18,24],np.int16)[env.integers(np.arange(size),0,6)]
+                      if learner.version==13 else env.integers(np.arange(size),0,32).astype(np.int16)) if policy=='random' else
                      learner.actions_for(env.inputs(),epsilon=0))
             histogram+=np.bincount(actions[~finished],minlength=32)
             _,_,done=env.step(actions); finished|=done
@@ -406,7 +407,7 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
             best=dict(quality=extra.get('quality'),eligible=bool(extra.get('eligible')),
                       curriculum_complete=bool(extra.get('curriculum_complete')),decisions=meta['decisions'],
                       current_rules=extra.get('contract',{}).get('profile')==TRAINING_PROFILE,
-                      model=f"{'M' if meta['format']==12 else 'L'}{meta['hidden']}{meta['width']:02d}.Q",holdout=None,selected=False)
+                      model=f"{ {11:'L',12:'M',13:'N'}[meta['format']]}{meta['hidden']}{meta['width']:02d}.Q",holdout=None,selected=False)
             if (folder/'BEST.Q').exists():
                 digest=hashlib.sha256((folder/'BEST.Q').read_bytes()).hexdigest()
                 path=folder/f"HOLDOUT-{digest}-{settings.getint('holdout_episodes')}.json"
@@ -435,7 +436,9 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
                      f"(historicas: {recovery['count']}); tasa efectiva: {learner.rate:g}.")
     lines.append('Ancla de habilidades: '+(f"SKILLS, medida en D={skill_anchor['decisions']}."
                  if skill_anchor else 'pendiente; no se recupera desde un BEST sin paredes dominadas.'))
-    if feedback is not None:
+    if feedback is not None and not feedback.enabled:
+        lines.append('Feedback fijo: busqueda y calibracion desactivadas; coeficientes base conservados.')
+    elif feedback is not None:
         summary=report['feedback']
         lines.append(f"Feedback automatico: {summary['accepted']} cambios aceptados, "
                      f"{summary['rejected']} rechazados; ultima decision: {summary['last_outcome']}.")
@@ -562,7 +565,7 @@ def deploy(folder,settings,cancel=None):
     with writer(ai):
         if (ai/'NAVIA.LCK').exists():
             raise RuntimeError('Cierra el entrenamiento DOS antes de desplegar; sus archivos siguen en uso.')
-        name=f'{"M" if learner.version==12 else "L"}{learner.hidden}{learner.width:02d}.Q'; target=ai/name
+        name=f'{ {11:"L",12:"M",13:"N"}[learner.version]}{learner.hidden}{learner.width:02d}.Q'; target=ai/name
         backup=ai/'archive'/datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f-before-native11')
         backup.mkdir(parents=True)
         for old in (target,ai/'NET.CFG',ROOT/'config/NAVIA.CFG'):
@@ -651,17 +654,17 @@ def train(args,settings,folder):
             selection=ROOT/'logs/ai/NET.CFG'
             if selection.exists():
                 values=selection.read_text(encoding='ascii').split()
-                if len(values)==3 and values[2] in ('11','12'):
+                if len(values)==3 and values[2] in ('11','12','13') and (args.model_version!=13 or values[2]=='13'):
                     hidden,width=map(int,values[:2])
                     if not 1<=hidden<=3 or not 4<=width<=16:
                         raise ValueError('NET.CFG selecciona una arquitectura L/v11 invalida')
-                    previous=ROOT/'logs/ai'/f'{"M" if values[2]=="12" else "L"}{hidden}{width:02d}.Q'
+                    previous=ROOT/'logs/ai'/f'{ {"11":"L","12":"M","13":"N"}[values[2]]}{hidden}{width:02d}.Q'
                     if previous.exists():
                         reference=SectorLearner.import_dos(previous)
                         reference.export(folder/'INITIAL.Q')
                         meta['initial_sha256']=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest()
         if learner.version!=args.model_version:
-            raise ValueError('Checkpoint de otra version de sensores; selecciona --native-v11 o una carpeta M nueva')
+            raise ValueError('Checkpoint de otros sensores/acciones; usa --native-v11/--native-v12 o --new en native13')
         count=args.environments or settings.getint('environments')
         contract=dict(profile=TRAINING_PROFILE,environments=count,
                       capacity=settings.getint('replay_capacity'),rate=settings.getfloat('learning_rate'),
@@ -677,6 +680,11 @@ def train(args,settings,folder):
                       recovery_guidance=settings.getfloat('recovery_guidance',fallback=.25),
                       recovery_patience=settings.getint('recovery_patience',fallback=3),
                       recovery_min_rate=settings.getfloat('recovery_min_rate',fallback=.0005))
+        if learner.version==13:
+            contract.update(aim_guidance=settings.getfloat('aim_guidance',fallback=.25),
+                            recovery_cooldown_steps=settings.getint('recovery_cooldown_steps',fallback=10000000),
+                            recovery_max_per_anchor=settings.getint('recovery_max_per_anchor',fallback=2),
+                            recovery_rate_decay=settings.getfloat('recovery_rate_decay',fallback=1.))
         old_profile=meta.get('contract',{}).get('profile')
         migrate=old_profile in ('L11-lessons1-sgd-batch','L11-lessons2-sgd-batch',
                                'L11-lessons3-feedback-sgd-batch','L11-lessons4-projected-stable-sgd',
@@ -696,6 +704,7 @@ def train(args,settings,folder):
         learner.wall_guidance=contract['wall_guidance']
         learner.dodge_guidance=contract['dodge_guidance']
         learner.recovery_guidance=contract['recovery_guidance']
+        learner.aim_guidance=contract.get('aim_guidance',0.)
         feedback=RewardFeedback(learner,settings,meta.get('feedback'))
         if not learner.controls_projected():
             raise ValueError('El checkpoint actual no conserva los controles vinculados.')
@@ -806,6 +815,8 @@ def train(args,settings,folder):
                 factors='Feedback elegido: '+', '.join(f'{labels[name]} x{value:g}' for name,value in chosen.items())
             counts=f"{search['accepted']} aceptados, {search['rejected']} rechazados"
             feedback_lines=[f"Feedback elegido guardado: {counts} en calibracion | Factores explorados: {coverage}",factors]
+            if not feedback.enabled:
+                feedback_lines=['Feedback fijo | Calibracion desactivada',factors]
             if feedback.phase=='calibration':
                 completed=search['accepted']+search['rejected']
                 trial=search['trial']
@@ -827,7 +838,7 @@ def train(args,settings,folder):
                                       f"Bloque: {tuning['branch_steps']:,}/{tuning['branch_target']:,} steps | "
                                       f"Presupuesto: {duration(tuning['remaining_seconds'])}")
             details=[*adaptive_lines,*feedback_lines] if proposal is not None else [*feedback_lines,*adaptive_lines]
-            display.update([timer,f'{step} | {phase} | NAVIA {"M/v12" if learner.version==12 else "L/v11"}',
+            display.update([timer,f'{step} | {phase} | NAVIA { {11:"L/v11",12:"M/v12",13:"N/v13"}[learner.version]}',
                             f"Inicio: {job['start_mode']}",*details,
                             'Aciertos: '+', '.join(f'{name} {score:.0%}' for name,score in
                                 zip(('paredes','esquiva','punteria','recuperacion'),curriculum.scores)),
@@ -838,8 +849,8 @@ def train(args,settings,folder):
                             f"Fase: {job['curriculum']['name']}",
                             f"Tasa efectiva: {learner.rate:g} | Recuperaciones del perfil: {recovery['profile_count']}",
                             f"Ancla de habilidades: {'SKILLS' if skill_anchor else 'pendiente de paredes dominadas'} | "
-                            f"Guias paredes/esquiva/vida: {learner.wall_guidance:g}/"
-                            f"{learner.dodge_guidance:g}/{learner.recovery_guidance:g}"],force=force)
+                            f"Guias paredes/esquiva/vida/punteria: {learner.wall_guidance:g}/"
+                            f"{learner.dodge_guidance:g}/{learner.recovery_guidance:g}/{learner.aim_guidance:g}"],force=force)
 
         def publish_feedback():
             """Publicar el perfil elegido; si esta bloqueado, LAST conserva los mismos datos."""
@@ -851,7 +862,8 @@ def train(args,settings,folder):
                            historical_quality=feedback.historical_baseline,
                            adaptive=adaptive.summary(),
                            search=feedback.summary(learner.decisions),config=feedback.config,
-                           scope=('Perfil conservado tras ajustes adaptativos; evidencia en ADAPTIVE.jsonl y LAST.'
+                           scope=('Feedback fijo; calibracion desactivada por configuracion.' if not feedback.enabled else
+                                  'Perfil conservado tras ajustes adaptativos; evidencia en ADAPTIVE.jsonl y LAST.'
                                   if adaptive.state['accepted'] else
                                   'Perfil elegido; referencia historica de otra politica o feedback, sin aprobacion actual.'
                                   if feedback.historical_baseline is not None and feedback.baseline is None else
@@ -934,9 +946,13 @@ def train(args,settings,folder):
 
         print(f'NAVIA v{learner.version}: {count} simulaciones numericas, un aprendiz, replay {learner.capacity}.',flush=True)
         print('Sin ventanas. Ctrl+C guarda; --status consulta; --stop solicita parada.',flush=True)
-        print(f"Feedback {'reanudado' if meta.get('feedback') else 'nuevo'}: fase {feedback.phase}; "
-              f"{feedback.accepted_trials+feedback.rejected_trials}/{feedback.config['trials']} pruebas; "
-              f"tiempo activo conservado {duration(feedback.calibration_seconds)}.",flush=True)
+        if not feedback.enabled:
+            print('Feedback fijo: sin calibracion. Repaso por deficit activo; ramas desactivadas.'
+                  if not adaptive.probes else 'Feedback fijo: sin calibracion; adaptacion segun INI.',flush=True)
+        else:
+            print(f"Feedback {'reanudado' if meta.get('feedback') else 'nuevo'}: fase {feedback.phase}; "
+                  f"{feedback.accepted_trials+feedback.rejected_trials}/{feedback.config['trials']} pruebas; "
+                  f"tiempo activo conservado {duration(feedback.calibration_seconds)}.",flush=True)
         if deadline is not None: print(f'Limite real de esta ejecucion: {duration(time_limit)}; guardado al vencer.',flush=True)
         obs=env.inputs()
         try:
@@ -1113,6 +1129,16 @@ def train(args,settings,folder):
                                                   skill_anchor_decisions=(skill_anchor or {}).get('decisions')))+'\n')
                     if feedback.phase=='final' and skill_anchor is not None:
                         evidence=skill_regression(quality,skill_results,skill_anchor,curriculum.threshold,champion)
+                        if learner.version==13:
+                            # El olvido aislado se trata con repaso, sin borrar aprendizaje nuevo.
+                            # Restaurar exige tambien deterioro significativo del juego.
+                            evidence['detected']=evidence['quality_regression']
+                            if recovery.get('anchor_decisions')!=skill_anchor['decisions']:
+                                recovery.update(anchor_decisions=skill_anchor['decisions'],anchor_recoveries=0)
+                            allowed=(recovery.get('anchor_recoveries',0)<contract['recovery_max_per_anchor'] and
+                                     learner.decisions-recovery.get('last_restore_decisions',-contract['recovery_cooldown_steps'])
+                                     >=contract['recovery_cooldown_steps'])
+                            evidence['detected']=bool(evidence['detected'] and allowed)
                         recovery['bad_evaluations']=(recovery['bad_evaluations']+1
                                                       if evidence['detected'] else 0)
                         if recovery['bad_evaluations']>=contract['recovery_patience']:
@@ -1121,7 +1147,7 @@ def train(args,settings,folder):
                                                             factors=feedback.accepted)
                             previous_rate=learner.rate
                             if evidence['quality_regression']:
-                                learner.rate=max(contract['recovery_min_rate'],learner.rate*.5)
+                                learner.rate=max(contract['recovery_min_rate'],learner.rate*contract.get('recovery_rate_decay',.5))
                             learner.count=0; learner.head=0; credit=0; loss=None; stale=0
                             learner.last_guidance_loss=None
                             prior_stage=curriculum.stage; prior_decisions=curriculum.decisions
@@ -1136,6 +1162,9 @@ def train(args,settings,folder):
                             curriculum.reset(env,np.arange(count)); obs=env.inputs()
                             last_quality=None; quality_decisions=None; skill_results=None
                             recovery['count']+=1; recovery['profile_count']+=1; recovery['bad_evaluations']=0
+                            if learner.version==13:
+                                recovery['anchor_recoveries']=recovery.get('anchor_recoveries',0)+1
+                                recovery['last_restore_decisions']=learner.decisions
                             event=dict(profile=TRAINING_PROFILE,started_utc=started_utc,
                                        decisions=learner.decisions,source='SKILLS',evidence=evidence,
                                        anchor_decisions=skill_anchor['decisions'],
@@ -1223,15 +1252,17 @@ def main(argv=None):
     start.add_argument('--new',action='store_true',help='Pesos y calibracion nuevos; conservar estado anterior en respaldo.')
     start.add_argument('--resume',action='store_true',help='Continuar la carpeta actual o la IA guardada mas reciente.')
     parser.add_argument('--resume-from',type=Path,help='Continuar pesos/feedback del checkpoint NPZ elegido.')
-    parser.add_argument('--native-v11',action='store_true',help='Conservar L/v11 y sus ocho sectores.')
+    versions=parser.add_mutually_exclusive_group()
+    versions.add_argument('--native-v11',action='store_true',help='Conservar L/v11 y sus ocho sectores.')
+    versions.add_argument('--native-v12',action='store_true',help='Conservar M/v12 y sus sectores/sondas de alas.')
     parser.add_argument('--folder',type=Path)
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--no-deploy',action='store_true')
     parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)
     args=parser.parse_args(argv)
-    args.model_version=11 if args.native_v11 else 12
-    TRAINING_PROFILE=('L11-lessons6-observable-guidance-sgd' if args.native_v11 else
-                      'M12-lessons6-wing-probes-sgd')
+    args.model_version=11 if args.native_v11 else 12 if args.native_v12 else 13
+    TRAINING_PROFILE={11:'L11-lessons6-observable-guidance-sgd',12:'M12-lessons6-wing-probes-sgd',
+                      13:'N13-lessons7-lateral-exact-rays-sgd'}[args.model_version]
     folder=(args.folder or ROOT/f'logs/ai/native{args.model_version}').resolve()
     if args.status:
         path=folder/'STATUS.json'
@@ -1261,6 +1292,13 @@ def main(argv=None):
         if not lower<=training.getint(key,fallback=default)<=upper: parser.error(f'{key}: {lower}..{upper}')
     training.getboolean('feedback_enabled',fallback=True)
     training.getboolean('adaptive_enabled',fallback=True)
+    training.getboolean('adaptive_probes',fallback=True)
+    if args.model_version==13 and not (
+            0<=training.getfloat('aim_guidance',fallback=.25)<=2 and
+            1024<=training.getint('recovery_cooldown_steps',fallback=10000000)<=1000000000 and
+            0<=training.getint('recovery_max_per_anchor',fallback=2)<=100 and
+            0<training.getfloat('recovery_rate_decay',fallback=1.)<=1):
+        parser.error('Limites de recuperacion o guia de punteria N fuera de rango')
     if not (0<training.getfloat('learning_rate')<=.1 and 0<training.getfloat('lesson_success')<=1 and
             all(0<=training.getfloat(key,fallback=.25)<=2 for key in
                 ('wall_guidance','dodge_guidance','recovery_guidance')) and

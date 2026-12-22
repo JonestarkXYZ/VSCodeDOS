@@ -16,9 +16,9 @@ struct KeyExperience {
 };
 
 static void keyObserve(float *input) {
-    int i, kind, count = aiHullSensors ? AI_RAYS+2 : AI_RAYS, base = 2*count;
+    int i, kind, count = policyRayCount(), base = 2*count;
     Body *ship = &bodies[0];
-    if (aiSectorSensors) { prepareSectorGeometry(); sectorGeometryReady = 1; }
+    if (aiSectorSensors && !aiLateralSensors) { prepareSectorGeometry(); sectorGeometryReady = 1; }
     for (i = 0; i < count; ++i) {
         rayDistance[i] = castRay(i); kind = rayKind[i];
         input[2*i] = clamp(1.0f-2.0f*rayDistance[i]/180.0f,-1.0f,1.0f);
@@ -60,19 +60,29 @@ static float keyQ(float value, float (far *activation)[KEY_MAX_INPUTS], unsigned
 static unsigned int keyMask(float (far *activation)[KEY_MAX_INPUTS]) {
     unsigned int mask = 0; int i;
     for (i = 0; i < KEY_OUTPUTS; ++i) if (activation[nnHidden+1][i] > 0.0f) mask |= 1U<<i;
+    if (aiLateralSensors) {
+        mask &= 26;
+        if ((mask & 10) == 10) mask &= 16; /* Opuestas equivalen a reposo. */
+    }
     return mask;
 }
 
 static int keyAction(float epsilon) {
     keyValue = keyForward(nnWeights,keyInput,keyActivation);
-    if ((aiRandom()>>8)%10000UL < (unsigned long)(epsilon*10000.0f)) return (int)((aiRandom()>>8)&31UL);
+    if ((aiRandom()>>8)%10000UL < (unsigned long)(epsilon*10000.0f)) {
+        if (aiLateralSensors) {
+            static const unsigned int legal[6] = {0,2,8,16,18,24};
+            return legal[(aiRandom()>>8)%6UL];
+        }
+        return (int)((aiRandom()>>8)&31UL);
+    }
     return keyMask(keyActivation);
 }
 
 static void newKeyLearning(int hidden, int width, int sectors = 0) {
     int l, n, i, base;
     aiNeural = aiKeyMode = nnBounded = aiShortSensors = 1;
-    aiSectorSensors = sectors; aiHullSensors = 0; /* El entrenador DOS mantiene L/K. */
+    aiSectorSensors = sectors; aiHullSensors = aiLateralSensors = 0; /* El entrenador DOS mantiene L/K. */
     networkShape(hidden,width); memset(&learning,0,sizeof(learning));
     strcpy(learning.magic,sectors ? "NAVNN09" : "NAVNN08"); learning.version = sectors ? 11UL : 10UL;
     learning.states = KEY_INPUTS; learning.actions = KEY_OUTPUTS; learning.rng = aiRng;
@@ -95,14 +105,16 @@ static int readKeyNetwork(const char *path) {
     ok = fread(&header,sizeof(header),1,file) == 1;
     if (!ok || !((!memcmp(header.progress.magic,"NAVNN08",8) && header.progress.version == 10UL) ||
         (!memcmp(header.progress.magic,"NAVNN09",8) && header.progress.version == 11UL) ||
-        (!memcmp(header.progress.magic,"NAVNN10",8) && header.progress.version == 12UL)) ||
-        header.progress.states != (header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != KEY_OUTPUTS ||
+        (!memcmp(header.progress.magic,"NAVNN10",8) && header.progress.version == 12UL) ||
+        (!memcmp(header.progress.magic,"NAVNN11",8) && header.progress.version == 13UL)) ||
+        header.progress.states != (header.progress.version == 13UL ? LATERAL_INPUTS : header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != KEY_OUTPUTS ||
         header.hidden < 1 || header.hidden > 3 || header.width < 4 || header.width > 16) { fclose(file); return 0; }
 #ifdef NAVIA_LEGACY
-    if (header.progress.version == 12UL) { fclose(file); return 0; }
+    if (header.progress.version >= 12UL) { fclose(file); return 0; }
 #endif
     aiNeural = aiKeyMode = nnBounded = aiShortSensors = 1;
     aiSectorSensors = header.progress.version >= 11UL; aiHullSensors = header.progress.version == 12UL;
+    aiLateralSensors = header.progress.version == 13UL;
     networkShape(header.hidden,header.width);
     if (header.parameters != nnParameters) { fclose(file); return 0; }
     for (i = 0; ok && i < nnParameters; ++i) {

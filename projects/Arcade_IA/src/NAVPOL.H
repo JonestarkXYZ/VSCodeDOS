@@ -29,18 +29,21 @@ static int aiNeural;
 /* V10: cinco decisiones binarias independientes; los formatos viejos conservan diez acciones. */
 #define KEY_INPUTS 21
 #define HULL_INPUTS 25
+#define LATERAL_INPUTS 19
 #define KEY_MAX_INPUTS 25
 #define KEY_OUTPUTS 5
 static int aiKeyMode;
 /* L/v11 usa sectores y pickups; K/v10 conserva sus rayos originales. */
 static int aiSectorSensors;
 static int aiHullSensors; /* M/v12: ocho sectores y dos sondas frontales en alas. */
+static int aiLateralSensors; /* N/v13: siete rayos exactos, A/D y disparo. */
 #define AI_LIFE_KIND 3
 static float keyInput[KEY_MAX_INPUTS];
 static void keyObserve(float *input);
 static int keyAction(float epsilon);
 static float rayDistance[AI_RAYS+2];
 static int rayKind[AI_RAYS+2]; /* Las dos ultimas son ala izquierda/derecha en M. */
+static int rayTarget[AI_RAYS+2]; /* Cuerpo responsable; BODY_COUNT identifica la vida. */
 /* Cache valida solo mientras keyObserve consulta los ocho sectores del mismo estado. */
 struct SectorGeometry { float x, z, planar, length, entry; int active, kind; };
 static SectorGeometry sectorGeometry[ROCK_COUNT+1];
@@ -60,6 +63,9 @@ static void rayDirection(int ray, float *dx, float *dz) {
     static const float radialZ[AI_RAYS] = {0.906308f,1.0f,0.906308f,0.5f,0.5f,-0.5f,-0.5f,-1.0f};
     static const float sectorX[AI_RAYS] = {-0.707107f,0.0f,0.707107f,-1.0f,1.0f,-0.707107f,0.707107f,0.0f};
     static const float sectorZ[AI_RAYS] = {0.707107f,1.0f,0.707107f,0.0f,0.0f,-0.707107f,-0.707107f,-1.0f};
+    if (aiLateralSensors) {
+        *dx = ray >= 5 ? 0.0f : sectorX[ray]; *dz = ray >= 5 ? 1.0f : sectorZ[ray]; return;
+    }
     if (ray >= AI_RAYS) { *dx = 0.0f; *dz = 1.0f; return; }
     if (aiSectorSensors) { *dx = sectorX[ray]; *dz = sectorZ[ray]; return; }
     *dx = aiNeural ? radialX[ray] : directionX[ray];
@@ -98,7 +104,7 @@ static float castSector(int ray) {
     int i;
     /* Llamadas sueltas conservan datos frescos; solo keyObserve reutiliza el cache. */
     if (!sectorGeometryReady) prepareSectorGeometry();
-    rayDirection(ray,&dx,&dz); rayKind[ray] = -1;
+    rayDirection(ray,&dx,&dz); rayKind[ray] = rayTarget[ray] = -1;
     for (i = 0; i <= ROCK_COUNT; ++i) {
         geometry = &sectorGeometry[i];
         if (!geometry->active || geometry->entry >= nearest) continue;
@@ -111,25 +117,52 @@ static float castSector(int ray) {
         }
         nearest = geometry->entry > 0.0f ? geometry->entry : 0.0f;
         rayKind[ray] = geometry->kind;
+        rayTarget[ray] = i == ROCK_COUNT ? BODY_COUNT : FIRST_ROCK+i;
     }
     return nearest;
 }
 
 static void sensorOrigin(int ray, float *x, float *y, float *z) {
     *x = bodies[0].position.x; *y = bodies[0].position.y; *z = bodies[0].position.z;
-    if (ray >= AI_RAYS) {
+    if ((aiLateralSensors && ray >= 5) || (!aiLateralSensors && ray >= AI_RAYS)) {
         /* Puntas nominales: nave.obj x=+/-2.8,z=-1.8 por escala 5.2; roll solo visual. */
-        *x += ray == AI_RAYS ? -14.56f : 14.56f; *z -= 9.36f;
+        *x += ray == (aiLateralSensors ? 5 : AI_RAYS) ? -14.56f : 14.56f; *z -= 9.36f;
     }
 }
 
-static int policyRayCount() { return aiHullSensors ? AI_RAYS+2 : (aiNeural ? AI_RAYS : 3); }
+static int policyRayCount() { return aiLateralSensors ? 7 : aiHullSensors ? AI_RAYS+2 : (aiNeural ? AI_RAYS : 3); }
+
+static float castLateralRay(int ray) {
+    /* Interseccion exacta con la esfera de colision conjunta, sin margen adicional.
+       F3 dibuja tambien esa envolvente para explicar contactos fuera de la malla. */
+    float ox,oy,oz,dx,dz,x,y,z,along,side,cross2,radius,half,entry,nearest = 180.0f;
+    Body *object;
+    int i;
+    sensorOrigin(ray,&ox,&oy,&oz); rayDirection(ray,&dx,&dz);
+    rayKind[ray] = rayTarget[ray] = -1;
+    for (i = FIRST_ROCK; i <= BODY_COUNT; ++i) {
+        object = i == BODY_COUNT ? &lifePickup : &bodies[i];
+        if (!object->active) continue;
+        x = object->position.x-ox; y = object->position.y-oy; z = object->position.z-oz;
+        along = x*dx+z*dz; side = x*dz-z*dx; cross2 = side*side+y*y;
+        radius = object->radius+bodies[0].radius;
+        if (cross2 > radius*radius) continue;
+        half = (float)sqrt(clamp(radius*radius-cross2,0.0f,1000000.0f));
+        if (along+half < 0.0f) continue;
+        entry = along-half; if (entry < 0.0f) entry = 0.0f;
+        if (entry < nearest) {
+            nearest = entry; rayTarget[ray] = i;
+            rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind;
+        }
+    }
+    return nearest;
+}
 
 static float castWingRay(int ray) {
     float ox, oy, oz, x, y, along, cross2, radius, half, entry, nearest = 180.0f;
     Body *object;
     int i;
-    sensorOrigin(ray,&ox,&oy,&oz); rayKind[ray] = -1;
+    sensorOrigin(ray,&ox,&oy,&oz); rayKind[ray] = rayTarget[ray] = -1;
     for (i = FIRST_ROCK; i <= BODY_COUNT; ++i) {
         object = i == BODY_COUNT ? &lifePickup : &bodies[i];
         if (!object->active) continue;
@@ -139,7 +172,7 @@ static float castWingRay(int ray) {
         half = (float)sqrt(clamp(radius*radius-cross2,0.0f,1000000.0f));
         if (along+half < 0.0f) continue;
         entry = along-half; if (entry < 0.0f) entry = 0.0f;
-        if (entry < nearest) { nearest = entry; rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind; }
+        if (entry < nearest) { nearest = entry; rayTarget[ray] = i; rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind; }
     }
     return nearest;
 }
@@ -148,10 +181,11 @@ static float castRay(int ray) {
     float nearest = AI_RAY_RANGE, x, y, z, along, distance2, half, entry, radius, dx, dz;
     Body *ship = &bodies[0], *rock;
     int i;
+    if (aiLateralSensors) return castLateralRay(ray);
     if (aiHullSensors && ray >= AI_RAYS) return castWingRay(ray);
     if (aiSectorSensors) return castSector(ray);
     rayDirection(ray,&dx,&dz);
-    rayKind[ray] = -1;
+    rayKind[ray] = rayTarget[ray] = -1;
     for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
         rock = &bodies[i]; if (!rock->active) continue;
         x = rock->position.x-ship->position.x;
@@ -164,7 +198,7 @@ static float castRay(int ray) {
         half = (float)sqrt(clamp(radius*radius-distance2,0.0f,1000000.0f));
         if (along+half < 0.0f) continue;
         entry = along-half; if (entry < 0.0f) entry = 0.0f;
-        if (entry < nearest) { nearest = entry; rayKind[ray] = rock->rockKind; }
+        if (entry < nearest) { nearest = entry; rayKind[ray] = rock->rockKind; rayTarget[ray] = i; }
     }
     return nearest;
 }
@@ -224,6 +258,10 @@ static void applyAction(int action) {
     int movement = action/2;
     memset(held,0,sizeof(held));
     if (aiKeyMode) {
+        if (aiLateralSensors) {
+            action &= 26; /* No aceptar W/S ni de un modelo externo. */
+            if ((action & 10) == 10) action &= 16;
+        }
         /* Se conservan las teclas logicas que consume la fisica existente. */
         held[17] = held[72] = (action & 1) != 0;
         held[30] = held[75] = (action & 2) != 0;
@@ -276,7 +314,7 @@ static unsigned long tableChecksum(LearningHeader header) {
 }
 
 static void newLearning() {
-    aiKeyMode = aiSectorSensors = aiHullSensors = 0;
+    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = 0;
     aiShortSensors = 0; /* La tabla NAVIA02 conserva su contrato historico. */
     aiNeural = 0;
     _fmemset(qValues,0,sizeof(qValues)); memset(&learning,0,sizeof(learning));
@@ -304,7 +342,7 @@ static int readCheckpoint(const char *path) {
     for (i = 0; i < AI_STATES; ++i) for (j = 0; j < AI_ACTIONS; ++j)
         if (!(qValues[i][j] >= -1000.0f && qValues[i][j] <= 1000.0f)) return 0;
     learning = header; aiRng = header.rng;
-    aiKeyMode = aiSectorSensors = aiHullSensors = 0;
+    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = 0;
     aiShortSensors = 0;
     aiNeural = 0;
     return 1;

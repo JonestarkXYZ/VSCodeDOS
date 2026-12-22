@@ -27,6 +27,11 @@
     },
     {
       "origen": "projects/Arcade_IA/tools/ai/train_sectors.py",
+      "contrato": "navia_lateral",
+      "destino": "native13 usa N/v13 de siete rayos y A/D; sin convertir L/M ni abrir ramas costosas"
+    },
+    {
+      "origen": "projects/Arcade_IA/tools/ai/train_sectors.py",
       "contrato": "navia_hull",
       "destino": "native12 crea M/v12; continuar una L elegida transfiere politica/feedback sin replay ni aprobaciones. --new no importa pesos"
     },
@@ -190,7 +195,7 @@
   "variantes": [
     {
       "opcion": "NAVIA nativa",
-      "efecto": "El CPP inicia M/v12 numerico; --native es alias, --native-v11 conserva L, --native-v9 conserva v9 y --legacy abre BGI. Compile/prepare-only conservan Turbo C"
+      "efecto": "El CPP inicia N/v13 numerico; --native es alias, --native-v12 conserva M, --native-v11 conserva L, --native-v9 conserva v9 y --legacy abre BGI. Compile/prepare-only conservan Turbo C"
     },
     {
       "opcion": "--prepare-only",

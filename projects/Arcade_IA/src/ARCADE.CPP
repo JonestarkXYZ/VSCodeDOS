@@ -1427,7 +1427,8 @@ static void drawAISettings() {
     drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
     drawArcadeButton(1,"ELEGIR ENTRENAMIENTO"); drawArcadeButton(2,"VOLVER");
     sprintf(text,"%.58s",arcadeAiNotice); centered(243,text,LIGHTGRAY,1);
-    if (aiHullSensors) strcpy(text,"M12: 8 SECTORES + 2 ALAS | F3: VER");
+    if (aiLateralSensors) strcpy(text,"N13: 7 RAYOS | SOLO A/D | F3: VER");
+    else if (aiHullSensors) strcpy(text,"M12: 8 SECTORES + 2 ALAS | F3: VER");
     else if (aiSectorSensors) strcpy(text,"SENSORES: 180 | 8 SECTORES | F3: VER");
     else sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
     centered(260,text,CYAN,1);

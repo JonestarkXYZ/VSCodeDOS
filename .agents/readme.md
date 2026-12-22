@@ -54,7 +54,7 @@ flowchart TD
     W --> NN{"NAVIA sin --legacy y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NB["native12: LAST y BEST separados; holdout antes de seleccionar M*.Q"]
+    NT --> NB["native13: LAST/BEST; 7 rayos exactos; A/D/disparo; M/L aislados"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
@@ -104,18 +104,19 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
 - NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py por defecto:
-  train_sectors.py ejecuta M/v12 habitual sin BGI, DOSBox ni selector. Un aprendiz central
-  procesa 128 simulaciones, replay de 65536 y SGD por lotes con frecuencia ligada
-  a transiciones. Paredes, esquiva, punteria y recuperacion progresan por aciertos
-  en escenarios reservados, con reinicios mixtos desde el inicio y repaso posterior.
-  SectorBatch comparte fisica con environment.py; SectorLearner usa 25 entradas M y 21 L,
-  cinco teclas, valor interno, sectores y NAVNN10 para M/NAVNN09 para L. native12 conserva LAST,
-  BEST, escenas, RNG, replay y metricas de bloqueo, inversiones y teclas. --import-model
-  importa explicitamente L*.Q sin modificar el original. --evaluate y --skills no
-  aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
-  escribe M*.Q, NET.CFG y NAVIA.CFG=12. --native-v11 conserva L y --native-v9 conserva v9.
-  projects/Arcade_IA/config/navia.ini separa native12, native11 y training. El uso actual esta
-  en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md.
+  N/v13 habitual, native13 y 19 entradas; siete rayos exactos sin posteriores,
+  tres frontales paralelos (centro y alas), dos diagonales y dos laterales.
+  Radio objeto+nave11 sin margen extra, alcance180; NAVNN11/version13.
+  Solo A/D/reposo con o sin disparo, mascaras 0/2/8/16/18/24 en toda la cadena.
+  W/S quedan negativas; Z inicial cero. Ejercicios de paredes en X y guias de
+  punteria/recogida desde sensores solo en replay; progreso de recogida en X.
+  INI N: nueve horas, 128 simulaciones, replay65536, SGD fijo .003, sin calibracion
+  de feedback ni ramas costosas (adaptive_probes=false). Conserva evaluaciones
+  cada500000, 32 partidas y 64 por habilidad, repaso por deficit y guardado.
+  Solo restaura tras seis regresiones de juego, maximo dos por ancla separadas
+  diez millones de transiciones; no divide tasa. LAST conserva limites consumidos.
+  No convierte pesos L/M. --native-v12 conserva M y --native-v11 conserva L;
+  los detalles compatibles L/M siguientes no cambian su contrato anterior.
   M/v12 conserva ocho sectores y agrega sondas +Z desde puntas nominales de alas:
   x=+/-14.56,z=-9.36; radio conjunto mas margen8 y alcance180. Entradas 0..15
   de sectores, 16..19 de alas y 20..24 posicion/municion. Solo continuar una L elegida
@@ -127,10 +128,12 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   --resume continua carpeta actual o ultima IA. NPZ externo conserva pesos/feedback
   con escenas/memoria nuevas; Q conserva pesos/contadores. Sin terminal requiere
   eleccion explicita, y background hereda la del padre. Panel/STATUS muestran modo.
-  M esta configurado para nueve horas; ninguna tanda se inicia en esta revision.
+  N esta configurado para nueve horas; ninguna tanda se inicia en esta revision.
   F3 en ARCADE alterna NAVDBG.H: esferas fisicas reales (radio nave11), limites,
   sensores y bordes de sectores. Red anterior muestra alas propuestas en cian
-  punteado identificadas como previa; sin red muestra previa M completa.
+  punteado identificadas como previa; sin red muestra previa N completa.
+  N muestra impactos y envolvente de deteccion; eje de sector antiguo queda
+  gris y su deteccion coloreada apunta al objeto real, no a su eje.
   No cambia fisica/acciones/RNG. Banking es visual; sondas nominales no giran.
   Requiere recompilar; sin pruebas, compilacion DOS ni tanda en esta revision.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del

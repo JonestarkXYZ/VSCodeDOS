@@ -4,6 +4,7 @@ from datetime import datetime
 import json
 from pathlib import Path
 import sys
+import struct
 
 
 def choose_start(args,settings,folder):
@@ -37,6 +38,14 @@ def choose_start(args,settings,folder):
     if registry.exists():
         saved=json.loads(registry.read_text(encoding='utf-8'))
         for entry in sorted(saved.get('history',[]),key=lambda row:row['mtime'],reverse=True):
+            # Nunca ofrecer M/L como continuacion de N: sensores y acciones son distintos.
+            model=ai/'MODELS'/entry['name']
+            if not model.is_file(): continue
+            with model.open('rb') as stream: header=stream.read(12)
+            if len(header)!=12: continue
+            version=struct.unpack_from('<I',header,8)[0]
+            wanted=getattr(args,'model_version',12)
+            if version!=wanted and not (wanted==12 and version==11): continue
             source=Path(entry.get('checkpoint',''))
             if (source.is_file() and [source.stat().st_mtime_ns,source.stat().st_size]==entry.get('signature')):
                 path=source
@@ -44,7 +53,7 @@ def choose_start(args,settings,folder):
                 path=ai/'MODELS'/entry['name']
             if path.is_file() and all(path!=previous for _,previous in options):
                 options.append((entry['label'],path))
-    if not options: raise ValueError('No hay IA guardada para continuar; usa --new')
+    if not options: raise ValueError('No hay IA compatible con estos sensores/acciones para continuar; usa --new')
     index=0
     if ask_source and sys.stdin.isatty() and len(options)>1:
         print('\nIA GUARDADAS (FECHA Y HORA)')
