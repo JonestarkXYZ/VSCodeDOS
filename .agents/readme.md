@@ -54,7 +54,8 @@ flowchart TD
     W --> NN{"NAVIA sin --legacy y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NP["P/v14: native14; 17 rayos 3D; XZ/disparo/escudo"]
+    NT --> NP["R/v15: native15; 51 entradas; esfera 3X y vector XYZ"]
+    NT --> PP["--native-v14: P/v14; 48 entradas y vuelo XZ"]
     NT --> NB["--native-v13: LAST/BEST; 7 rayos; A/D; M/L aislados"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
@@ -114,7 +115,8 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
 - NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py por defecto:
-  P/v14 habitual en native14: 48 entradas, 17 rayos 3D, seis teclas, vuelo X/Z y profundidad Y.
+  R/v15 habitual en native15: 51 entradas, detector esferico 3X y vector relativo XYZ; transferencia P14 conservadora.
+  P/v14 anterior en native14: 48 entradas, 17 rayos 3D, seis teclas, vuelo X/Z y profundidad Y.
   N/v13 anterior, native13 y 19 entradas; siete rayos exactos sin posteriores,
   tres frontales paralelos (centro y alas), dos diagonales y dos laterales.
   Radio objeto+nave11 sin margen extra, alcance180; NAVNN11/version13.

@@ -121,7 +121,7 @@ static void debugSensors(int preview) {
 /* P/v14 muestra sensores predictivos amarillos y rayos fisicos cian. */
 #ifndef NAVIA_LEGACY
 static void debugFlightSensors() {
-    Vec3 origin,direction; float length,physical; int i,target;
+    Vec3 origin,direction,nearVector; Body detector; float length,physical; int i,target;
     for(i=0;i<FLIGHT_RAYS;++i) {
         flightRay(i,&origin,&direction);
         physical=flightCast(origin,direction,0,FLIGHT_RANGE,1,&target);
@@ -130,6 +130,13 @@ static void debugFlightSensors() {
         length=flightCast(origin,direction,bodies[0].radius,FLIGHT_RANGE,1,&target);
         if(target>=0) debugSegment(origin.x,origin.y,origin.z,origin.x+direction.x*length,
             origin.y+direction.y*length,origin.z+direction.z*length,YELLOW);
+    }
+    if(aiProximitySensors || !arcadeAiControl) {
+        detector=bodies[0]; detector.radius*=PROXIMITY_MULTIPLIER;
+        debugSphere(&detector,LIGHTBLUE);
+        target=flightNearest(&nearVector);
+        if(target>=0) debugSegment(detector.position.x,detector.position.y,detector.position.z,
+            detector.position.x+nearVector.x,detector.position.y+nearVector.y,detector.position.z+nearVector.z,LIGHTRED);
     }
 }
 
@@ -188,7 +195,7 @@ static void drawCollisionDebug() {
         debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
     }
     setfillstyle(SOLID_FILL,BLACK); bar(0,302,639,323); /* Encima del HUD para no perder la segunda fila. */
-    centered(304,arcadeSpaceFlight ? "P14: 17 RAYOS 3D | X/Z: VUELO | +Y: FRENTE" :
+    centered(304,arcadeSpaceFlight ? (aiProximitySensors || !arcadeAiControl ? "R15: 17 RAYOS + ESFERA AZUL 3X | ROJO: PROXIMO" : "P14: 17 RAYOS 3D | X/Z: VUELO | +Y: FRENTE") :
         arcadeDebugLab ? "LAB CONGELADO | SIN RED NI APRENDIZAJE" : preview ? "F3: PREVIA N13; SIN RED CARGADA" : aiLateralSensors ?
         "F3: N13, 7 RAYOS; 3 FRONTALES; SIN TRASEROS" :
         (aiHullSensors ? "F3: M12, CENTRO = SECTOR DE 45 GRADOS" : "F3: RED ANTERIOR + ALAS M PREV (CIAN PUNTOS)"),LIGHTCYAN,1);

@@ -9,7 +9,7 @@ int main() {
     meshes[3].faceCount=meshes[4].faceCount=1;
     if(!readKeyNetwork("A:\\MODEL.Q")) return 2;
     file=fopen("A:\\FL3.LOG","w"); if(!file) return 3;
-    for(i=0;i<12;++i) {
+    for(i=0;i<15;++i) {
         arcadeInteractive=1; arcadeAiControl=1; startGame(); arcadeAiControl=0;
         for(j=1;j<BODY_COUNT;++j) { bodies[j].active=0; bodies[j].respawn=9999; }
         lifeWait=energyWait=9999;
@@ -29,10 +29,19 @@ int main() {
             bodies[FIRST_ROCK].active=0; shieldCharged=0;
         }
         if(i==11) { bodies[0].position.x=119; bodies[FIRST_ROCK].active=0; }
+        if(i>=12) {
+            bodies[FIRST_ROCK].position.x=20; bodies[FIRST_ROCK].position.y=30; bodies[FIRST_ROCK].position.z=20;
+            if(i==13) { bodies[FIRST_ROCK].position.x=48; bodies[FIRST_ROCK].position.y=bodies[FIRST_ROCK].position.z=0; }
+            if(i==14) {
+                bodies[FIRST_ROCK].position.x=10; bodies[FIRST_ROCK].position.y=30; bodies[FIRST_ROCK].position.z=0;
+                bodies[FIRST_ROCK+1]=bodies[FIRST_ROCK]; bodies[FIRST_ROCK+1].position.x=-10;
+            }
+            bodies[FIRST_ROCK].previous=bodies[FIRST_ROCK].position;
+        }
         for(step=0;step<5;++step) {
             keyObserve(keyInput); action=keyAction(0);
             fprintf(file,"I %d %d %d",i,step,action);
-            for(j=0;j<48;++j) fprintf(file," %.8g",keyInput[j]);
+            for(j=0;j<nnSizes[0];++j) fprintf(file," %.8g",keyInput[j]);
             for(j=0;j<6;++j) fprintf(file," %.8g",keyActivation[nnHidden+1][j]);
             fprintf(file,"\n");
             action=i==6 ? 32 : i==8 ? 16 : i==11 ? 9 : i==4 ? 5 : 0;
@@ -46,7 +55,7 @@ int main() {
     }
     /* El catalogo debe aceptar P y conservar el modo al validar una carga fallida. */
     if(!loadCatalogNetwork("PTEST.Q","P14")) { fclose(file); return 4; }
-    if(!aiFlightSensors || !arcadeAiReady || nnSizes[0]!=48 || nnSizes[nnHidden+1]!=6) return 5;
+    if(!aiFlightSensors || !arcadeAiReady || nnSizes[0]!=(aiProximitySensors ? 51 : 48) || nnSizes[nnHidden+1]!=6) return 5;
     if(loadCatalogNetwork("MISSING.Q","MISSING") || !aiFlightSensors) return 6;
     fprintf(file,"OK\n"); fclose(file); return 0;
 }

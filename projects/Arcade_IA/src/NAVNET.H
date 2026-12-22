@@ -11,7 +11,7 @@
 #ifdef NAVIA_LEGACY
 #define NN_WEIGHT_CAPACITY 1062
 #else
-#define NN_WEIGHT_CAPACITY 1447
+#define NN_WEIGHT_CAPACITY 1495
 #endif
 static const float nnRate = 0.0005f, nnLeak = 0.01f;
 struct NeuralHeader { LearningHeader progress; unsigned int hidden, width, parameters; };
@@ -25,7 +25,9 @@ static float far nnPrevious[NN_WEIGHT_CAPACITY];
 /* El modal BGI necesita heap near para guardar antes de lanzar experiencias. */
 static float far nnActivation[NN_MAX_LAYERS][NN_MAX_WIDTH];
 /* Buffers de aprendizaje fuera del heap cercano requerido por BGI. */
+#ifdef NAVIA_LEGACY
 static float far nnScratch[NN_MAX_LAYERS][NN_MAX_WIDTH], nnDelta[NN_MAX_LAYERS][NN_MAX_WIDTH];
+#endif
 static float nnLastMaxChange;
 static unsigned long nnUpdates;
 static char netPath[64], netBackup[64], netTemp[64], netBad[64], netLog[64];
@@ -45,14 +47,14 @@ static int networkShape(int hidden, int width) {
     int l;
     if (hidden < 1 || hidden > NN_MAX_HIDDEN || width < 4 || width > NN_MAX_WIDTH) return 0;
     nnHidden = hidden; nnWidth = width; nnParameters = 0;
-    nnSizes[0] = aiKeyMode ? (aiFlightSensors ? FLIGHT_INPUTS : aiLateralSensors ? LATERAL_INPUTS : aiHullSensors ? HULL_INPUTS : KEY_INPUTS) : NN_INPUTS;
+    nnSizes[0] = aiKeyMode ? (aiProximitySensors ? PROXIMITY_INPUTS : aiFlightSensors ? FLIGHT_INPUTS : aiLateralSensors ? LATERAL_INPUTS : aiHullSensors ? HULL_INPUTS : KEY_INPUTS) : NN_INPUTS;
     for (l = 1; l <= hidden+1; ++l) {
         nnSizes[l] = l <= hidden ? width : (aiKeyMode ? POLICY_OUTPUTS : AI_ACTIONS);
         nnOffsets[l] = nnParameters;
         nnParameters += (nnSizes[l-1]+1)*nnSizes[l];
     }
     if (aiKeyMode) nnParameters += width+1; /* Valor de estado interno; no es otra tecla. */
-    char prefix = aiKeyMode ? (aiFlightSensors ? 'P' : aiLateralSensors ? 'N' : aiHullSensors ? 'M' : (aiSectorSensors ? 'L' : 'K')) : (aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'));
+    char prefix = aiKeyMode ? (aiProximitySensors ? 'R' : aiFlightSensors ? 'P' : aiLateralSensors ? 'N' : aiHullSensors ? 'M' : (aiSectorSensors ? 'L' : 'K')) : (aiShortSensors ? 'C' : (nnBounded ? 'B' : 'S'));
     sprintf(netPath,"A:\\logs\\ai\\%c%d%02d.Q",prefix,hidden,width);
     sprintf(netBackup,"A:\\logs\\ai\\%c%d%02d.BAK",prefix,hidden,width);
     sprintf(netTemp,"A:\\logs\\ai\\%c%d%02d.TMP",prefix,hidden,width);
@@ -93,10 +95,12 @@ static void networkForward(const float far *weights, int observation,
     }
 }
 
+#ifdef NAVIA_LEGACY
+/* ARCADE no aprende: conservar inicializacion y backprop solo en NAVIA DOS. */
 static void newNetworkLearning(int hidden, int width) {
     int l, n, i, base;
     float scale;
-    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = 0; nnBounded = 1; aiShortSensors = 1; networkShape(hidden,width); memset(&learning,0,sizeof(learning));
+    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = aiProximitySensors = 0; nnBounded = 1; aiShortSensors = 1; networkShape(hidden,width); memset(&learning,0,sizeof(learning));
     strcpy(learning.magic,"NAVNN06"); learning.version = 8UL;
     learning.states = AI_NEURAL_STATES; learning.actions = AI_ACTIONS;
     learning.rng = aiRng; aiNeural = 1; nnUpdates = 0UL;
@@ -149,6 +153,8 @@ static void networkFit(int observation, int action, float target) {
     if (nnUpdates%1000UL == 0UL) _fmemcpy(nnTarget,nnWeights,nnParameters*sizeof(float));
 }
 
+#endif
+
 static unsigned long networkChecksum(NeuralHeader header) {
     unsigned long hash;
     unsigned int i;
@@ -192,7 +198,7 @@ static int readNetwork(const char *path, unsigned long expectedVersion = 0UL) {
         header.hidden < 1 || header.hidden > NN_MAX_HIDDEN || header.width < 4 || header.width > NN_MAX_WIDTH) {
         fclose(file); return 0;
     }
-    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = 0; nnBounded = header.progress.version != 4UL; aiShortSensors = header.progress.version == 8UL;
+    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = aiProximitySensors = 0; nnBounded = header.progress.version != 4UL; aiShortSensors = header.progress.version == 8UL;
     networkShape(header.hidden,header.width);
     if (header.parameters != nnParameters) { fclose(file); return 0; }
     for (i = 0; i < nnParameters; ++i) {
@@ -215,15 +221,15 @@ static int readNetworkSelection(int *hidden, int *width) {
     FILE *file = fopen(netSelection,"r");
     unsigned int h, w, version = 4;
     int ok;
-    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = 0;
+    aiKeyMode = aiSectorSensors = aiHullSensors = aiLateralSensors = aiFlightSensors = aiProximitySensors = 0;
     if (!file) return 0;
     ok = fscanf(file,"%u %u %u",&h,&w,&version) >= 2;
     fclose(file);
-    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH || (version != 4 && version != 6 && version != 8 && version != 10 && version != 11 && version != 12 && version != 13 && version != 14)) return 0;
+    if (!ok || h < 1 || h > NN_MAX_HIDDEN || w < 4 || w > NN_MAX_WIDTH || (version != 4 && version != 6 && version != 8 && version != 10 && version != 11 && version != 12 && version != 13 && version != 14 && version != 15)) return 0;
 #ifdef NAVIA_LEGACY
     if (version >= 12) return 0; /* M se aprende en Python; no via NAVEXP06 de 21 entradas. */
 #endif
-    aiKeyMode = version >= 10; aiSectorSensors = version >= 11; aiHullSensors = version == 12; aiLateralSensors = version == 13; aiFlightSensors = version == 14;
+    aiKeyMode = version >= 10; aiSectorSensors = version >= 11; aiHullSensors = version == 12; aiLateralSensors = version == 13; aiFlightSensors = version == 14 || version == 15; aiProximitySensors = version == 15;
     nnBounded = version != 4; aiShortSensors = version >= 8;
     *hidden = h; *width = w; return 1;
 }
@@ -232,7 +238,7 @@ static int writeNetworkSelection() {
     FILE *file = fopen(netSelection,"w");
     int ok;
     if (!file) return 0;
-    ok = fprintf(file,"%d %d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0,aiKeyMode ? (aiFlightSensors ? 14 : aiLateralSensors ? 13 : aiHullSensors ? 12 : (aiSectorSensors ? 11 : 10)) : (aiShortSensors ? 8 : (nnBounded ? 6 : 4))) > 0;
+    ok = fprintf(file,"%d %d %d\n",aiNeural ? nnHidden : 0,aiNeural ? nnWidth : 0,aiKeyMode ? (aiProximitySensors ? 15 : aiFlightSensors ? 14 : aiLateralSensors ? 13 : aiHullSensors ? 12 : (aiSectorSensors ? 11 : 10)) : (aiShortSensors ? 8 : (nnBounded ? 6 : 4))) > 0;
     if (fclose(file) != 0) ok = 0;
     return ok;
 }

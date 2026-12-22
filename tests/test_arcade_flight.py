@@ -25,8 +25,8 @@ ROOT=WORKSPACE/'projects/Arcade_IA'
 
 
 class FlightTests(unittest.TestCase):
-    def quiet(self,count=1):
-        env=FlightBatch(count); env.active[:]=False; env.respawn[:]=9999
+    def quiet(self,count=1,version=14):
+        env=FlightBatch(count,version=version); env.active[:]=False; env.respawn[:]=9999
         env.life_wait[:]=env.energy_wait[:]=9999
         return env
 
@@ -96,7 +96,7 @@ class FlightTests(unittest.TestCase):
                                   batch_size='32',warmup_decisions='128',evaluate_every='100000').items(): settings[key]=value
             ini=folder/'navia.ini'
             with ini.open('w',encoding='utf-8') as stream: config.write(stream)
-            args=['--config',str(ini),'--folder',str(folder),'--no-deploy']
+            args=['--native-v14','--config',str(ini),'--folder',str(folder),'--no-deploy']
             with contextlib.redirect_stdout(io.StringIO()): self.assertEqual(flight_main([*args,'--new']),0)
             status=json.loads((folder/'STATUS.json').read_text())
             self.assertEqual(status['state'],'finished'); self.assertEqual(status['reason'],'tiempo cumplido')
@@ -109,24 +109,32 @@ class FlightTests(unittest.TestCase):
 
     def test_latest_training_is_published_and_selected_without_touching_user_models(self):
         # Redirigir las dos raices: el catalogo y PLAY.CFG de prueba son desechables.
+        for version in (14,15):
+            self.check_catalog_profile(version)
+
+    def check_catalog_profile(self,version):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp); (root/'config').mkdir()
             config=configparser.ConfigParser(); config.read(ROOT/'config/navia.ini',encoding='utf-8')
-            settings=config['native14']
+            settings=config[f'native{version}']
             for key,value in dict(environments='4',replay_capacity='128',batch_size='32',warmup_decisions='128').items(): settings[key]=value
             ini=root/'config/navia.ini'
             with ini.open('w',encoding='utf-8') as stream: config.write(stream)
-            folder=root/'logs/ai/native14'
+            folder=root/f'logs/ai/native{version}'
             with patch.object(train_flight,'ROOT',root),patch.object(model_catalog,'ROOT',root),contextlib.redirect_stdout(io.StringIO()):
-                self.assertEqual(flight_main(['--new','--steps','128','--config',str(ini),'--folder',str(folder)]),0)
+                self.assertEqual(flight_main([f'--native-v{version}','--new','--steps','128','--config',str(ini),'--folder',str(folder)]),0)
             name=(root/'logs/ai/PLAY.CFG').read_text().strip()
             selected=(root/'logs/ai/MODELS'/name).read_bytes()
             self.assertEqual(selected,(folder/'LAST.Q').read_bytes())
-            self.assertEqual(decode_keys(selected)[0]['version'],14)
-            self.assertEqual((root/'config/NAVIA.CFG').read_text().strip(),'14')
+            self.assertEqual(decode_keys(selected)[0]['version'],version)
+            self.assertEqual((root/'config/NAVIA.CFG').read_text().strip(),str(version))
 
     @unittest.skipUnless(os.environ.get('VSBOX_TEST_DOSBOX')=='1','Requiere Turbo C/DOSBox')
     def test_dos_sensors_physics_forward_and_catalog(self):
+        for version in (14,15):
+            with self.subTest(version=version): self.check_dos_profile(version)
+
+    def check_dos_profile(self,version):
         spec=importlib.util.spec_from_file_location('flight_builder',WORKSPACE/'tools/build.py')
         builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
         with tempfile.TemporaryDirectory(prefix='vsbox-p14-') as tmp:
@@ -135,7 +143,8 @@ class FlightTests(unittest.TestCase):
             for source,name in ((ROOT/'src/ARCADE.CPP','ARCADE.CPP'),(WORKSPACE/'src/paint_polygons.h','PPOLY.H'),
                                 (WORKSPACE/'src/paint_polygons.c','PPOLY.C'),(WORKSPACE/'tests/fixtures/FL3TEST.CPP','FL3TEST.CPP'),
                                 (ROOT/'models/roca.obj','models/roca.obj')): shutil.copy2(source,folder/name)
-            learner=FlightLearner(hidden=3,width=16,capacity=128)
+            learner=FlightLearner(hidden=3,width=16,capacity=128,version=version)
+            input_count=learner.states.shape[1]
             learner.weights[-1][:]=learner.rng.uniform(-.5,.5,learner.weights[-1].shape); learner.project()
             learner.export(folder/'MODEL.Q'); shutil.copy2(folder/'MODEL.Q',folder/'logs/ai/MODELS/PTEST.Q')
             batch=['t:','cd BIN','TCC -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\FL3TEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\BUILD.LOG',
@@ -151,7 +160,7 @@ class FlightTests(unittest.TestCase):
                 fields=line.split(); case,step=map(int,fields[1:3])
                 if fields[0]=='I':
                     if step==0:
-                        env=self.quiet(); env.active[0,0]=case!=7; env.radius[0,0]=15; env.kind[0,0]=2
+                        env=self.quiet(version=version); env.active[0,0]=case!=7; env.radius[0,0]=15; env.kind[0,0]=2
                         env.rock[0,0]=(26 if case==1 else 35 if case==2 else 45 if case==4 else 0,
                                        0 if case in (1,6) else -80 if case==3 else 130 if case==4 else 100,
                                        35 if case==5 else -40 if case==4 else 0)
@@ -163,8 +172,14 @@ class FlightTests(unittest.TestCase):
                             if case==9: env.lives[0]=1
                             else: env.charged[0]=False
                         if case==11: env.active[:]=False; env.ship[0,0]=119
-                    inputs=env.inputs(); np.testing.assert_allclose(inputs[0],list(map(float,fields[4:52])),atol=3e-6,rtol=3e-5,err_msg=f'inputs {case}/{step}')
-                    np.testing.assert_allclose(learner.forward(inputs)[0,:6],list(map(float,fields[52:])),atol=3e-6,rtol=3e-5)
+                        if case>=12:
+                            env.rock[0,0]=(20,30,20)
+                            if case==13: env.rock[0,0]=(48,0,0)
+                            if case==14:
+                                env.rock[0,0]=(10,30,0); env.rock[0,1]=(-10,30,0)
+                                env.radius[0,1]=15; env.kind[0,1]=2; env.active[0,1]=True
+                    inputs=env.inputs(); np.testing.assert_allclose(inputs[0],list(map(float,fields[4:4+input_count])),atol=3e-6,rtol=3e-5,err_msg=f'inputs {case}/{step}')
+                    np.testing.assert_allclose(learner.forward(inputs)[0,:6],list(map(float,fields[4+input_count:])),atol=3e-6,rtol=3e-5)
                     self.assertEqual(learner.actions_for(inputs)[0],int(fields[3]))
                     env.step([32 if case==6 else 16 if case==8 else 9 if case==11 else 5 if case==4 else 0])
                 else:

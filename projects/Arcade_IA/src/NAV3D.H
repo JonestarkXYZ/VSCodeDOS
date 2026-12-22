@@ -4,6 +4,9 @@
    Los sensores predicen el contacto de esferas; el rayo de apuntado es fino. */
 #define FLIGHT_RAYS 17
 #define FLIGHT_INPUTS 48
+#define PROXIMITY_INPUTS 51
+#define PROXIMITY_MULTIPLIER 3.0f
+#define PROXIMITY_SCALE 120.0f
 #define FLIGHT_RANGE 360.0f
 #ifndef NAVIA_LEGACY
 static float flightDistance[FLIGHT_RAYS];
@@ -62,6 +65,26 @@ static int flightAim() {
     return target;
 }
 
+static int flightNearest(Vec3 *relative) {
+    /* Esfera sensora independiente: ningun Body ni radio de colision cambia.
+       Desempatar por indice mantiene el mismo resultado que argmin NumPy. */
+    Body *rock; Vec3 p; int id,target=-1;
+    double length2,reach; float clearance,nearest=1000000.0f;
+    relative->x=relative->y=relative->z=0;
+    for(id=FIRST_ROCK;id<BODY_COUNT;++id) {
+        rock=&bodies[id]; if(!rock->active) continue;
+        p.x=rock->position.x-bodies[0].position.x;
+        p.y=rock->position.y-bodies[0].position.y;
+        p.z=rock->position.z-bodies[0].position.z;
+        reach=(double)bodies[0].radius*PROXIMITY_MULTIPLIER+rock->radius;
+        length2=(double)p.x*p.x+(double)p.y*p.y+(double)p.z*p.z;
+        if(length2>reach*reach) continue;
+        clearance=(float)sqrt(length2)-rock->radius;
+        if(clearance<nearest) { nearest=clearance; target=id; *relative=p; }
+    }
+    return target;
+}
+
 static void flightObserve(float *input) {
     Vec3 origin,direction; int ray,target,kind;
     for(ray=0;ray<FLIGHT_RAYS;++ray) {
@@ -83,7 +106,13 @@ static void flightObserve(float *input) {
     input[44]=(95.0f+clamp((float)score*.015f,0,65))/160.0f;
     target=flightAim(); input[45]=target<0 ? -1.0f : bodies[target].rockKind==1 ? -.5f : bodies[target].rockKind==2 ? .5f : 0.0f;
     input[46]=flightAimDistance/650.0f; input[47]=energyWait/14.0f;
-    for(ray=0;ray<FLIGHT_INPUTS;++ray) input[ray]=clamp(input[ray],-1,1);
+    if(aiProximitySensors) {
+        flightNearest(&origin);
+        input[48]=origin.x/PROXIMITY_SCALE;
+        input[49]=origin.y/PROXIMITY_SCALE;
+        input[50]=origin.z/PROXIMITY_SCALE;
+    }
+    for(ray=0;ray<(aiProximitySensors ? PROXIMITY_INPUTS : FLIGHT_INPUTS);++ray) input[ray]=clamp(input[ray],-1,1);
 }
 #else
 /* El entrenador DOS conserva L: P solo se aprende en el simulador nativo. */

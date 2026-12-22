@@ -26,13 +26,15 @@ MAP_FILES = {"readme.md", "proyecto.json", "red.tsv", "archivos.jsonl",
              "evidencias.jsonl", "contratos.json", "dinamicos.json", "revision.json",
              "simbolos.jsonl", "comportamientos.jsonl"}
 DESCRIPTIONS = {
-    'projects/Arcade_IA/src/NAV3D.H': 'P14: 17 rayos XYZ, punteria fisica y 48 entradas de vuelo XZ',
-    'projects/Arcade_IA/tools/ai/flight_environment.py': 'Fisica P14 por lotes: disco XZ, profundidad Y, escudo, pickups y sensores exactos',
-    'projects/Arcade_IA/tools/ai/flight_network.py': 'P14: seis teclas, valor interno, replay SGD y exportacion DOS aislada',
-    'projects/Arcade_IA/tools/ai/train_flight.py': 'Entrada habitual P14 sin ventanas: reloj, guardado, evaluacion y repaso por deficit',
+    "projects/Arcade_IA/docs/PROXIMIDAD_IA.md": "Plan y contrato R15: esfera sensora, vector XYZ, incentivo causal y transferencia P14",
+    "tests/test_arcade_proximity.py": "R15: hueco entre rayos, proximidad sin dano, recompensa causal y transferencia de pesos",
+    'projects/Arcade_IA/src/NAV3D.H': 'P14/R15: rayos XYZ y esfera sensora3X; 48/51 entradas versionadas',
+    'projects/Arcade_IA/tools/ai/flight_environment.py': 'Fisica P14/R15 por lotes; detector cercano y recompensa por movimiento propio',
+    'projects/Arcade_IA/tools/ai/flight_network.py': 'P14/R15: seis teclas, transferencia de politica 48->51 y replay nuevo',
+    'projects/Arcade_IA/tools/ai/train_flight.py': 'Entrada habitual R15, P14 opcional; reloj, guardado, evaluacion y repaso por deficit',
     'projects/Arcade_IA/docs/VUELO_3D_IA.md': 'Plan, contrato P14, audio de objetivo/despedida y limites de verificacion',
-    'tests/fixtures/FL3TEST.CPP': 'Paridad DOS P14 de sensores, salidas, fisica y catalogo',
-    'tests/test_arcade_flight.py': 'Contrato P14, reanudacion exacta y contraste Turbo C/NumPy',
+    'tests/fixtures/FL3TEST.CPP': 'Paridad DOS P14/R15 de sensores, salidas, fisica y catalogo',
+    'tests/test_arcade_flight.py': 'Contratos P14/R15, reanudacion exacta y contraste Turbo C/NumPy',
     "docs/MAPA_INTERNO.md": "Plan, formatos y limites de los indices internos y de comportamiento",
     "docs/NAVIA_VISUAL_Y_PRUEBAS.md": "Restauracion del entrenamiento visual, curriculum y consolidacion de pruebas",
     "tools/project_map_details.py": "Extraccion AST/lexica de simbolos, estructura de datos y llamadas verificables",
@@ -55,28 +57,28 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/tools/ai/__init__.py": "Paquete del entrenador numerico NAVIA sin interfaz",
     "projects/Arcade_IA/tools/ai/environment.py": "Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360",
     "projects/Arcade_IA/tools/ai/network.py": "Redes softsign, formatos versionados y persistencia atomica con reintentos Windows",
-    "projects/Arcade_IA/tools/ai/train.py": "Entrada P/v14 habitual y variantes N/M/L/v9; servicios compartidos",
+    "projects/Arcade_IA/tools/ai/train.py": "Entrada R/v15 habitual, P14 opcional y variantes N/M/L/v9",
     "projects/Arcade_IA/tools/ai/train_sectors.py": "N horizontal: siete rayos, recuperacion acotada y repaso; M/L aislados",
-    "projects/Arcade_IA/tools/ai/model_catalog.py": "Catalogo L/M/N solo por fecha, LAST por tanda y respaldos conservados",
+    "projects/Arcade_IA/tools/ai/model_catalog.py": "Catalogo L/M/N/P/R por fecha, LAST por tanda y respaldos conservados",
     "projects/Arcade_IA/tools/ai/training_start.py": "Terminal: continuar por fecha o desde cero; decisiones explicitas para procesos sin terminal",
     "projects/Arcade_IA/tools/ai/feedback.py": "Calibracion reanudable y adopcion acotada de feedback contrastado sin reiniciar busqueda",
     "projects/Arcade_IA/tools/ai/adaptive.py": "Rota deficits, amplia propuestas/bloques y compara ramas reanudables con presupuesto",
     "projects/Arcade_IA/tools/ai/sector_environment.py": "Fisica L/M/N, rayos exactos N y ejercicios horizontales por deficit",
     "projects/Arcade_IA/tools/ai/sector_network.py": "SGD L/M/N, N de 19 entradas y seis mascaras; guias desde sensores",
     "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Planes de entrenamiento y laboratorio; alcance y validacion geometrica actual",
-    "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md": "Arranque P14, compatibilidad N/M/L, F3/F6, repaso y evaluacion",
+    "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md": "Arranque R15 y transferencia P14; compatibilidad, F3/F6, repaso y evaluacion",
     "projects/Arcade_IA/tools/ai/requirements.txt": "Dependencia NumPy fijada para el Python local",
     "projects/Arcade_IA/tools/linux/train_arcade_ai.py": "Entrada Linux al entrenamiento numerico compartido",
-    "projects/Arcade_IA/config/navia.ini": "P14 nueve horas sin ventanas; N/M/L/v9 conservan secciones separadas",
+    "projects/Arcade_IA/config/navia.ini": "R15 nueve horas; P14 y N/M/L/v9 conservan secciones separadas",
     "projects/Arcade_IA/docs/RANGO_RED.md": "Contrato de softsign, Q transformado, versiones acotadas y verificacion real",
     "projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md": "Uso vigente, entradas continuas, curriculum y limites de validacion",
     "projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md": "Plan previo al entrenamiento nativo y su contrato DOS",
     "tests/test_navia_native.py": "Rangos y gradiente numerico; curriculum, compatibilidad y paridad Python/DOS",
     "tests/fixtures/FASTTEST.CPP": "Contraste DOS de sensores, salidas y transiciones preparadas",
     "tests/fixtures/FASTEVAL.CPP": "Evaluacion sin BGI de partidas completas con redes y referencias",
-    "projects/Arcade_IA/src/NAVNET.H": "Arquitectura/persistencia P14, N13, M y L/K aisladas",
-    "projects/Arcade_IA/src/NAVKEY.H": "Inferencia P14 de 48 entradas/seis teclas; N/M/L/K aisladas",
-    "projects/Arcade_IA/src/NAVCAT.H": "Catalogo por fecha, validacion P/N/M/L y bloqueo de reglas incompatibles",
+    "projects/Arcade_IA/src/NAVNET.H": "Arquitectura/persistencia R15 de51 entradas, P14 y formatos anteriores aislados",
+    "projects/Arcade_IA/src/NAVKEY.H": "Inferencia R15/P14 de51/48 entradas y seis teclas; formatos anteriores aislados",
+    "projects/Arcade_IA/src/NAVCAT.H": "Catalogo por fecha, validacion R/P/N/M/L y bloqueo de reglas incompatibles",
     "projects/Arcade_IA/src/NAVDBG.H": "F3/F6, disco y anillos de camara; laboratorio cenital de sensores y BMP/LOG",
     "projects/Arcade_IA/config/DEBUG.INI": "Plantilla de laboratorio: nave X, rocas XYZ/radio y perfil M/N",
     "projects/Arcade_IA/tools/windows/debug_arcade.py": "Compila ARCADE, abre laboratorio o contrasta escenas y capturas BGI reales",
@@ -84,7 +86,7 @@ DESCRIPTIONS = {
     "tests/test_arcade_geometry.py": "Regresiones N de tangencia, prediccion de alas y descarte posterior/altura",
     "tests/fixtures/SECTEST.CPP": "Geometria 360 grados, paredes aprendidas, curacion real, observador y protocolo L",
     "tests/test_navia_sensors.py": "Ejecuta regresiones L/v11 con Turbo C y DOSBox en montaje aislado",
-    "projects/Arcade_IA/src/NAVPOL.H": "Sensores/controles versionados, P14 seis teclas y acciones antiguas aisladas",
+    "projects/Arcade_IA/src/NAVPOL.H": "Sensores/controles versionados, R15/P14 seis teclas y acciones antiguas aisladas",
     "projects/Arcade_IA/src/NAVIA.CPP": "Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado",
     "projects/Arcade_IA/src/NAVPAR.H": "NAVCOOR6/NAVEXP05 continuo, transacciones y recibos; lectores anteriores aislados",
     "tests/fixtures/KEYTEST.CPP": "Verifica cinco teclas, sensores, feedback, gradiente, lotes parciales y framebuffer BGI",
@@ -474,7 +476,7 @@ def collect_edges(paths, ids):
     add("projects/Arcade_IA/tools/ai/train_sectors.py", "r", "projects/Arcade_IA/config/navia.ini",
         "config/navia.ini", "Lee native13 anterior o native12/native11 explicitos")
     add("projects/Arcade_IA/src/NAVPOL.H", "i", "projects/Arcade_IA/src/NAV3D.H", '#include "NAV3D.H"',
-        "Sensores y observacion P14 separados del protocolo clasico")
+        "Sensores P14/R15 separados de los protocolos clasicos")
     for module, targets in {
         "train": ("train_flight",),
         "train_flight": ("flight_environment", "flight_network", "sector_environment", "train", "train_sectors", "model_catalog", "training_start"),
@@ -484,8 +486,11 @@ def collect_edges(paths, ids):
         for target in targets:
             add(f"projects/Arcade_IA/tools/ai/{module}.py", "i", f"projects/Arcade_IA/tools/ai/{target}.py",
                 f"from projects.Arcade_IA.tools.ai.{target} import", "Dependencia verificada del entrenador P14")
+    for module in ("flight_environment", "flight_network", "train_flight", "model_catalog"):
+        add("tests/test_arcade_proximity.py", "t", f"projects/Arcade_IA/tools/ai/{module}.py",
+            f"projects.Arcade_IA.tools.ai.{module}", "Detector R15, recompensa causal, transferencia, exportacion y continuacion")
     add("projects/Arcade_IA/tools/ai/train_flight.py", "r", "projects/Arcade_IA/config/navia.ini",
-        "config/navia.ini", "Configuracion habitual native14 con tiempo por ejecucion")
+        "config/navia.ini", "Configuracion habitual native15 y P14 anterior con tiempo por ejecucion")
     add("tests/fixtures/FL3TEST.CPP", "i", "projects/Arcade_IA/src/ARCADE.CPP", '#include "ARCADE.CPP"',
         "Contrasta el motor real contra NumPy en un montaje aislado")
     for module in ("flight_environment", "flight_network", "train_flight", "model_catalog"):
@@ -656,8 +661,13 @@ def build_bundle(date, old_revision=None):
         "siguiente_id": next_id
     }
     contracts = {"contratos": [
+        {"id": "navia_proximidad", "origen": "projects/Arcade_IA/tools/ai/flight_environment.py",
+         "entrada": "R/v15 habitual, native15; continuar R15 o ampliar P14 sin modificar origen",
+         "regla": "NAVNN13/version15/R*.Q: 51 entradas, seis teclas, mismos cuerpos/fisica P14. Detector esferico de3*radio_nave33; interseccion contra asteroides activos sin pickups. Elegir minima distancia a superficie con desempate por indice. Entradas48/49/50 son XYZ centro_roca-centro_nave /120, limitadas a[-1,1], cero al no detectar. No modifica hitbox11 ni causa dano. Premio acotado+/-0.08 por separacion XZ propia con roca anterior fija, solo dentro del corredor delantero radio_roca+19; no paga espera, avance Y, destruccion ni cambio de objetivo. La guia cercana prevalece sobre punteria. P14->R15 conserva capas, sesgos y contadores, anade tres columnas cero antes del sesgo; politica inicial conservada numericamente, replay/metricas nuevos. F3/F6 esfera azul y segmento rojo. Se mantiene P14 y respaldo; continuar aprende nuevas entradas. No acredita mejora sin nueva evaluacion.",
+         "salidas": ["projects/Arcade_IA/logs/ai/native15/LAST.npz", "projects/Arcade_IA/logs/ai/native15/LAST.Q", "projects/Arcade_IA/logs/ai/native15/STATUS.json"],
+         "evidencia": "flightNearest, FlightBatch.proximity, FlightBatch.step, FlightLearner.from_flight, flightObserve y train"},
         {"id": "navia_vuelo_3d", "origen": "projects/Arcade_IA/tools/ai/train_flight.py",
-         "entrada": "Habitual P/v14, native14: X/Z de vuelo, profundidad Y; --new o --resume compatibles",
+         "entrada": "P/v14 anterior --native-v14, native14: X/Z de vuelo, profundidad Y; --new o --resume compatibles",
          "regla": "NAVNN12/version14/P*.Q: 48 entradas, seis teclas y valor interno. 17 rayos 3D de alcance360 sin traseros, esferas objeto+nave11. Punteria fina +Y desde Y+19, objeto fisico mas cercano de alcance650. Movimiento diagonal normalizado, disco120, camara12/35/80, tres vidas, disparo y escudo de un contacto recargado por energia. Simulacion numerica de20ms, decisiones de6 pasos; SGD/replay, guias de entrenamiento desde sensores y evaluacion reservada sin exploracion. Curriculum de cuatro ejercicios por deficit y partidas mixtas; feedback fijo sin ramas. Reloj por ejecucion; Ctrl+C/STOP y limite guardan pesos, replay, escenas, RNG y curriculum. Catalogo por fecha; P no importa N/M/L. Estado muestra evaluated_decisions para no atribuir mediciones antiguas a pesos nuevos. No hay observador P ni prueba de calidad sin entrenar.",
          "salidas": ["projects/Arcade_IA/logs/ai/native14/LAST.npz", "projects/Arcade_IA/logs/ai/native14/LAST.Q", "projects/Arcade_IA/logs/ai/native14/STATUS.json", "projects/Arcade_IA/logs/ai/native14/REPORT.json", "projects/Arcade_IA/logs/ai/native14/REPORT.txt"],
          "evidencia": "FlightBatch, FlightLearner, flightObserve, flightAim, train y evaluate"},
@@ -908,10 +918,11 @@ def build_bundle(date, old_revision=None):
                      ".agents/simbolos.jsonl", ".agents/comportamientos.jsonl", ".agents/revision.json"],
          "evidencia": "build_bundle, main, extract y validate_details"}]}
     dynamics = {"operaciones": [
+        {"origen": "projects/Arcade_IA/tools/ai/train_flight.py", "contrato": "navia_proximidad", "destino": "native15 habitual: R15 de51 entradas; continuar admite ampliar P14 y renueva replay/evaluaciones"},
         {"origen": "projects/Arcade_IA/tools/ai/train_flight.py", "contrato": "navia_vuelo_3d", "destino": "native14 habitual: 17 rayos XYZ, vuelo XZ, seis teclas, reloj y continuacion completa"},
         {"origen": "projects/Arcade_IA/src/NAVIA.CPP", "contrato": "navia_teclas", "destino": "Inicio normal y train/train-ui usan L/version 11 con 21 entradas y cinco teclas; NET.CFG selecciona la misma politica en ARCADE"},
         {"origen": "projects/Arcade_IA/tools/windows/live_arcade.py", "contrato": "navia_sesiones_gui", "destino": "SPAWN.REQ reserva sesiones por token, lanza --experience y contrasta DONE/IMPORT/ACK antes de publicar SUMMARY.DAT y GROUP*.json"},
-        {"origen": "tools/build.py", "contrato": "navia_vuelo_3d", "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_flight.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"},
+        {"origen": "tools/build.py", "contrato": "navia_proximidad", "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_flight.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"},
         {"origen": "projects/Arcade_IA/tools/ai/adaptive.py", "contrato": "navia_central", "destino": "native11/ADAPT-{id}-{side}.npz conserva base/control/candidate hasta confirmar seleccion en LAST; ADAPTIVE.jsonl conserva intervenciones y mediciones"},
         {"origen": "projects/Arcade_IA/tools/ai/model_catalog.py", "contrato": "arcade_catalogo", "destino": "--catalog o guardado habitual publica MODELS.IDX/JSON y MODELS/*.Q; NAVCAT.H carga la eleccion PLAY.CFG antes de NET.CFG"},
         {"origen": "projects/Arcade_IA/tools/ai/train_sectors.py", "contrato": "navia_lateral", "destino": "native13 usa N/v13 de siete rayos y A/D; sin convertir L/M ni abrir ramas costosas"},
@@ -1020,7 +1031,8 @@ flowchart TD
     W --> NN{"NAVIA sin --legacy y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NP["P/v14: native14; 17 rayos 3D; XZ/disparo/escudo"]
+    NT --> NP["R/v15: native15; 51 entradas; esfera 3X y vector XYZ"]
+    NT --> PP["--native-v14: P/v14; 48 entradas y vuelo XZ"]
     NT --> NB["--native-v13: LAST/BEST; 7 rayos; A/D; M/L aislados"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
@@ -1080,7 +1092,8 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
 - NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py por defecto:
-  P/v14 habitual en native14: 48 entradas, 17 rayos 3D, seis teclas, vuelo X/Z y profundidad Y.
+  R/v15 habitual en native15: 51 entradas, detector esferico 3X y vector relativo XYZ; transferencia P14 conservadora.
+  P/v14 anterior en native14: 48 entradas, 17 rayos 3D, seis teclas, vuelo X/Z y profundidad Y.
   N/v13 anterior, native13 y 19 entradas; siete rayos exactos sin posteriores,
   tres frontales paralelos (centro y alas), dos diagonales y dos laterales.
   Radio objeto+nave11 sin margen extra, alcance180; NAVNN11/version13.

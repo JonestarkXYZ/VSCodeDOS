@@ -1,6 +1,23 @@
-# NAVIA P/v14: vuelo 3D sin ventanas
+# NAVIA R/v15: proximidad y continuaci?n de P14
 
-El flujo habitual ahora usa [native14] de config/navia.ini y logs/ai/native14.
+El perfil habitual ahora es [native15] en config/navia.ini, con 51 entradas:
+conserva las 48 de P14 y a?ade X/Y/Z relativos del asteroide m?s pr?ximo que
+intersecta una esfera de radio 3 * 11. Es un detector, no una colisi?n nueva.
+Su gu?a e incentivo ense?an separaci?n X/Z debida al movimiento de la nave.
+
+Elegir **Continuar una IA guardada** aprovecha la ?ltima pol?tica. Al ampliar
+P14, los pesos nuevos empiezan en cero y se conserva el resto; replay y m?tricas
+se renuevan. Las siguientes continuaciones recuperan R15 completo. No hace falta
+comenzar desde cero. `--native-v14` conserva P14 y su carpeta anterior; los otros
+perfiles siguen accesibles con sus flags. Nueve horas y Ctrl+C/--stop se mantienen.
+
+Detalle, l?mites y comprobaciones: projects/Arcade_IA/docs/PROXIMIDAD_IA.md.
+
+---
+
+# NAVIA P/v14 anterior: --native-v14
+
+El flujo anterior usa [native14] de config/navia.ini y logs/ai/native14.
 W/A/S/D controlan X/Z, Y es profundidad. Son 17 rayos 3D de alcance 360,
 48 entradas y seis controles (incluido G). No se convierten pesos de N/M/L.
 Para estrenarlo, ejecutar NAVIA y elegir **Desde cero**. El INI conserva nueve

@@ -71,8 +71,9 @@ static int loadCatalogNetwork(const char *name, const char *label) {
     if (!ok || !((!memcmp(header.progress.magic,"NAVNN09",8) && header.progress.version == 11UL) ||
         (!memcmp(header.progress.magic,"NAVNN10",8) && header.progress.version == 12UL) ||
         (!memcmp(header.progress.magic,"NAVNN11",8) && header.progress.version == 13UL) ||
-        (!memcmp(header.progress.magic,"NAVNN12",8) && header.progress.version == 14UL)) ||
-        header.progress.states != (header.progress.version == 14UL ? FLIGHT_INPUTS : header.progress.version == 13UL ? LATERAL_INPUTS : header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != (header.progress.version == 14UL ? 6 : KEY_OUTPUTS) ||
+        (!memcmp(header.progress.magic,"NAVNN12",8) && header.progress.version == 14UL) ||
+        (!memcmp(header.progress.magic,"NAVNN13",8) && header.progress.version == 15UL)) ||
+        header.progress.states != (header.progress.version == 15UL ? PROXIMITY_INPUTS : header.progress.version == 14UL ? FLIGHT_INPUTS : header.progress.version == 13UL ? LATERAL_INPUTS : header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != (header.progress.version >= 14UL ? 6 : KEY_OUTPUTS) ||
         header.hidden < 1 || header.hidden > 3 || header.width < 4 || header.width > 16) {
         fclose(file); return 0;
     }
@@ -91,13 +92,13 @@ static int loadCatalogNetwork(const char *name, const char *label) {
     ok = ok && fgetc(file) == EOF && !ferror(file);
     if (fclose(file) != 0) ok = 0;
     if (!ok || hash != header.progress.checksum) return 0;
-    if (settingsReturn == PAUSED && ((header.progress.version == 14UL) != arcadeSpaceFlight)) {
+    if (settingsReturn == PAUSED && ((header.progress.version >= 14UL) != arcadeSpaceFlight)) {
         return 0; /* Cambiar las reglas requiere empezar una partida nueva. */
     }
     /* La carga fallida conserva intactos pesos, arquitectura y controles anteriores. */
     aiNeural = aiKeyMode = nnBounded = aiShortSensors = aiSectorSensors = 1;
     aiHullSensors = header.progress.version == 12UL;
-    aiLateralSensors = header.progress.version == 13UL; aiFlightSensors = header.progress.version == 14UL;
+    aiLateralSensors = header.progress.version == 13UL; aiFlightSensors = header.progress.version >= 14UL; aiProximitySensors = header.progress.version == 15UL;
     networkShape(header.hidden,header.width);
     _fmemcpy(nnWeights,catalogWeights,expected*sizeof(float));
     _fmemcpy(nnTarget,catalogWeights,expected*sizeof(float));

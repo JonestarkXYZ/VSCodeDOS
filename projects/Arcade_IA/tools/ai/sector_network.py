@@ -21,7 +21,7 @@ def decode_keys(data):
     if len(data)<KEY_HEADER.size: raise ValueError('Cabecera L/v11 incompleta')
     magic,version,inputs,outputs,episodes,decisions,rng,best,crc,hidden,width,count=KEY_HEADER.unpack_from(data)
     expected=(inputs+1)*width+(hidden-1)*(width+1)*width+(width+1)*(outputs+1)
-    if ((magic,version,inputs,outputs) not in ((b'NAVNN09\0',11,21,5),(b'NAVNN10\0',12,25,5),(b'NAVNN11\0',13,19,5),(b'NAVNN12\0',14,48,6)) or
+    if ((magic,version,inputs,outputs) not in ((b'NAVNN09\0',11,21,5),(b'NAVNN10\0',12,25,5),(b'NAVNN11\0',13,19,5),(b'NAVNN12\0',14,48,6),(b'NAVNN13\0',15,51,6)) or
             not 1<=hidden<=3 or not 4<=width<=16 or count!=expected or
             len(data)!=KEY_HEADER.size+4*count):
         raise ValueError('Modelo distinto de L/v11 o arquitectura invalida')

@@ -1,9 +1,21 @@
 {
   "contratos": [
     {
+      "id": "navia_proximidad",
+      "origen": "projects/Arcade_IA/tools/ai/flight_environment.py",
+      "entrada": "R/v15 habitual, native15; continuar R15 o ampliar P14 sin modificar origen",
+      "regla": "NAVNN13/version15/R*.Q: 51 entradas, seis teclas, mismos cuerpos/fisica P14. Detector esferico de3*radio_nave33; interseccion contra asteroides activos sin pickups. Elegir minima distancia a superficie con desempate por indice. Entradas48/49/50 son XYZ centro_roca-centro_nave /120, limitadas a[-1,1], cero al no detectar. No modifica hitbox11 ni causa dano. Premio acotado+/-0.08 por separacion XZ propia con roca anterior fija, solo dentro del corredor delantero radio_roca+19; no paga espera, avance Y, destruccion ni cambio de objetivo. La guia cercana prevalece sobre punteria. P14->R15 conserva capas, sesgos y contadores, anade tres columnas cero antes del sesgo; politica inicial conservada numericamente, replay/metricas nuevos. F3/F6 esfera azul y segmento rojo. Se mantiene P14 y respaldo; continuar aprende nuevas entradas. No acredita mejora sin nueva evaluacion.",
+      "salidas": [
+        "projects/Arcade_IA/logs/ai/native15/LAST.npz",
+        "projects/Arcade_IA/logs/ai/native15/LAST.Q",
+        "projects/Arcade_IA/logs/ai/native15/STATUS.json"
+      ],
+      "evidencia": "flightNearest, FlightBatch.proximity, FlightBatch.step, FlightLearner.from_flight, flightObserve y train"
+    },
+    {
       "id": "navia_vuelo_3d",
       "origen": "projects/Arcade_IA/tools/ai/train_flight.py",
-      "entrada": "Habitual P/v14, native14: X/Z de vuelo, profundidad Y; --new o --resume compatibles",
+      "entrada": "P/v14 anterior --native-v14, native14: X/Z de vuelo, profundidad Y; --new o --resume compatibles",
       "regla": "NAVNN12/version14/P*.Q: 48 entradas, seis teclas y valor interno. 17 rayos 3D de alcance360 sin traseros, esferas objeto+nave11. Punteria fina +Y desde Y+19, objeto fisico mas cercano de alcance650. Movimiento diagonal normalizado, disco120, camara12/35/80, tres vidas, disparo y escudo de un contacto recargado por energia. Simulacion numerica de20ms, decisiones de6 pasos; SGD/replay, guias de entrenamiento desde sensores y evaluacion reservada sin exploracion. Curriculum de cuatro ejercicios por deficit y partidas mixtas; feedback fijo sin ramas. Reloj por ejecucion; Ctrl+C/STOP y limite guardan pesos, replay, escenas, RNG y curriculum. Catalogo por fecha; P no importa N/M/L. Estado muestra evaluated_decisions para no atribuir mediciones antiguas a pesos nuevos. No hay observador P ni prueba de calidad sin entrenar.",
       "salidas": [
         "projects/Arcade_IA/logs/ai/native14/LAST.npz",

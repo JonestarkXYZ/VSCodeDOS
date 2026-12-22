@@ -1,5 +1,14 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Detector de proximidad R/v15
+
+La red R15 conserva el vuelo P14 y a?ade una esfera sensora de radio33 y tres
+entradas relativas X/Y/Z. F3/F6 muestran esfera azul y segmento rojo hacia la
+roca elegida. No cambia la hitbox de da?o. La ?ltima P14 puede ampliarse sin
+perder su pol?tica inicial; el detector influye al entrenar sus conexiones nuevas.
+Detalle: projects/Arcade_IA/docs/PROXIMIDAD_IA.md.
+
+
 ## Sensores 3D, objetivo y despedida (P/v14)
 
 P/v14 pilota las mismas reglas de PERSONA: X/Z, profundidad Y, disco, disparo

@@ -2,6 +2,11 @@
   "operaciones": [
     {
       "origen": "projects/Arcade_IA/tools/ai/train_flight.py",
+      "contrato": "navia_proximidad",
+      "destino": "native15 habitual: R15 de51 entradas; continuar admite ampliar P14 y renueva replay/evaluaciones"
+    },
+    {
+      "origen": "projects/Arcade_IA/tools/ai/train_flight.py",
       "contrato": "navia_vuelo_3d",
       "destino": "native14 habitual: 17 rayos XYZ, vuelo XZ, seis teclas, reloj y continuacion completa"
     },
@@ -17,7 +22,7 @@
     },
     {
       "origen": "tools/build.py",
-      "contrato": "navia_vuelo_3d",
+      "contrato": "navia_proximidad",
       "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_flight.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"
     },
     {

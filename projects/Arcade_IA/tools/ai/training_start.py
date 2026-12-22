@@ -22,9 +22,10 @@ def choose_start(args,settings,folder):
         else:
             if not sys.stdin.isatty():
                 raise ValueError('Seleccion de inicio sin terminal: indica --new o --resume')
-            print('\nNAVIA: ORIGEN DEL ENTRENAMIENTO\n1. Continuar una IA guardada\n2. Desde cero (recomendado)')
+            preferred='1' if getattr(args,'model_version',0)==15 else '2'
+            print('\nNAVIA: ORIGEN DEL ENTRENAMIENTO\n1. Continuar una IA guardada\n2. Desde cero')
             while True:
-                answer=input('Elegir [2]: ').strip() or '2'
+                answer=input(f'Elegir [{preferred}]: ').strip() or preferred
                 if answer in ('1','2'): break
                 print('Escribe 1 o 2.')
             if answer=='2': args.new=True; return
@@ -45,7 +46,7 @@ def choose_start(args,settings,folder):
             if len(header)!=12: continue
             version=struct.unpack_from('<I',header,8)[0]
             wanted=getattr(args,'model_version',12)
-            if version!=wanted and not (wanted==12 and version==11): continue
+            if version!=wanted and (wanted,version) not in ((12,11),(15,14)): continue
             source=Path(entry.get('checkpoint',''))
             if (source.is_file() and [source.stat().st_mtime_ns,source.stat().st_size]==entry.get('signature')):
                 path=source

@@ -30,12 +30,12 @@ static int aiNeural;
 #define KEY_INPUTS 21
 #define HULL_INPUTS 25
 #define LATERAL_INPUTS 19
-static int aiFlightSensors; /* P/v14, six controls and flight X/Z. */
+static int aiFlightSensors, aiProximitySensors; /* P/v14, six controls and flight X/Z. */
 #ifdef NAVIA_LEGACY
 #define KEY_MAX_INPUTS 25
 #define POLICY_OUTPUTS KEY_OUTPUTS
 #else
-#define KEY_MAX_INPUTS 48
+#define KEY_MAX_INPUTS 51
 #define POLICY_OUTPUTS (aiFlightSensors ? 6 : KEY_OUTPUTS)
 #endif
 #define KEY_OUTPUTS 5

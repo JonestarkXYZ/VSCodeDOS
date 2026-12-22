@@ -1,4 +1,4 @@
-"""P/v14: vuelo X/Z, avance +Y, esferas y pasos de 20 ms como ARCADE."""
+"""P14/R15: vuelo X/Z, avance +Y y detector R15 sin alterar colisiones."""
 import numpy as np
 from projects.Arcade_IA.tools.ai.environment import Batch, F, swept, EMPTY
 
@@ -12,6 +12,8 @@ ORIGINS=np.zeros((17,3),F)
 ORIGINS[1]=(-14.56,-9.36,0); ORIGINS[2]=(14.56,-9.36,0)
 ORIGINS[3]=(0,1.04,3.64); ORIGINS[4]=(0,-.52,-1.30)
 KINDS=np.array([0,-.5,.5,1,.75],F)
+PROXIMITY_RADIUS=F(33)  # Detector solamente: tres radios fisicos de nave (11).
+PROXIMITY_SCALE=F(120)
 
 
 def ray_entries(relative,directions,radii):
@@ -27,10 +29,10 @@ def ray_entries(relative,directions,radii):
 class FlightBatch(Batch):
     """Reservas y checkpoint comunes; ninguna escena de N/L/M se reinterpreta."""
     def __init__(self,count=128,seed=1601,max_seconds=60,independent=False,shaping=False,version=14):
-        if version!=14: raise ValueError('FlightBatch requiere P/v14')
+        if version not in (14,15): raise ValueError('FlightBatch requiere P/v14 o R/v15')
         self.shaping=shaping
         super().__init__(count,seed,max_seconds,independent=independent,version=9)
-        self.version=14
+        self.version=version
         for name in ('life','energy'):
             setattr(self,name,np.zeros((count,3),F))
             setattr(self,name+'_active',np.zeros(count,bool))
@@ -103,6 +105,18 @@ class FlightBatch(Batch):
         target=entries.argmin(axis=1); distance=entries.min(axis=1)
         return target,distance
 
+    def proximity(self,rows):
+        """Asteroide por superficie mas proxima dentro del detector, nunca pickups."""
+        rows=np.asarray(rows,int)
+        relative=self.rock[rows]-self.ship[rows,None,:]
+        length2=np.square(relative.astype(np.float64)).sum(axis=2)
+        valid=self.active[rows]&(length2<=np.square(self.radius[rows].astype(np.float64)+PROXIMITY_RADIUS))
+        clearance=np.sqrt(length2).astype(F)-self.radius[rows]
+        distances=np.where(valid,clearance,np.inf)
+        target=distances.argmin(axis=1); detected=valid.any(axis=1)
+        vector=relative[np.arange(len(rows)),target].copy(); vector[~detected]=0
+        return target,detected,vector
+
     def inputs(self,rows=None):
         if not hasattr(self,'life'): return np.zeros((self.n,48),F)
         rows=np.arange(self.n) if rows is None else np.asarray(rows,int); size=len(rows)
@@ -114,7 +128,7 @@ class FlightBatch(Batch):
         entries=ray_entries(rel,DIRECTIONS,radii[:,:,None])
         entries=np.where(active[:,:,None],entries,np.inf)
         target=entries.argmin(axis=1); distance=np.minimum(entries.min(axis=1),360)
-        data=np.zeros((size,48),F); data[:,:34:2]=1-2*distance/360
+        data=np.zeros((size,51 if self.version==15 else 48),F); data[:,:34:2]=1-2*distance/360
         data[:,1:34:2]=np.where(distance<360,KINDS[kinds[np.arange(size)[:,None],target]],-1)
         data[:,34]=self.ship[rows,0]/120; data[:,35]=self.ship[rows,2]/120
         data[:,36]=np.linalg.norm(self.ship[rows][:,[0,2]],axis=1)/120
@@ -125,6 +139,7 @@ class FlightBatch(Batch):
         target,distance=self.aim(rows)
         data[:,45]=np.where(distance<650,KINDS[self.kind[rows,target]],-1)
         data[:,46]=np.minimum(distance,650)/650; data[:,47]=self.energy_wait[rows]/14
+        if self.version==15: data[:,48:51]=self.proximity(rows)[2]/PROXIMITY_SCALE
         return np.clip(data,-1,1)
 
     def _camera(self,running):
@@ -167,12 +182,23 @@ class FlightBatch(Batch):
         running=(self.lives>0)&(self.ticks<self.episode_ticks)
         before={name:getattr(self,name).copy() for name in ('kills','hits','gains','absorbed','shots','dodges')}
         previous=self.last.copy(); ship_before=self.ship.copy(); life_before=self.life.copy()
+        if self.version==15:
+            rows=np.arange(self.n); target,detected,relative=self.proximity(rows)
+            fixed_rock=self.rock[rows,target].copy(); radius=self.radius[rows,target]
+            lateral=np.linalg.norm(relative[:,[0,2]],axis=1)
+            threat=detected&(relative[:,1]>=0)&(lateral<radius+F(19))&running
         _,aim_distance=self.aim(np.arange(self.n)); reward=np.zeros(self.n,F)
         for unused in range(6): self._tick(actions)
         reward+=(self.kills-before['kills'])*F(.5)+(self.dodges-before['dodges'])*F(.08)
         reward-=(self.hits-before['hits'])*F(2)+(self.lives==0)*running*F(5)
         reward+=(self.gains-before['gains'])*F(1)+(self.absorbed-before['absorbed'])*F(.2)
         reward-=(self.shots-before['shots'])*np.where(aim_distance<650,F(.001),F(.03))
+        if self.version==15:
+            # Aislar el movimiento de la nave: ni el avance Y, ni destruir/cambiar
+            # de objetivo, ni esperar quieto pagan una falsa separacion positiva.
+            after=np.linalg.norm((fixed_rock-self.ship)[:,[0,2]],axis=1)
+            gain=np.clip((after-lateral)/F(12),-1,1)
+            reward+=np.where(threat&self.active[rows,target],F(.08)*gain,F(0))
         radial=np.linalg.norm(self.ship[:,[0,2]],axis=1); old_radial=np.linalg.norm(ship_before[:,[0,2]],axis=1)
         escaped=radial<=104
         achieved=((self.lesson==1)&escaped)|((self.lesson==2)&(self.dodges>0)&(self.hits==0))|((self.lesson==3)&(self.kills>0))|((self.lesson==4)&(self.gains>0))

@@ -1,4 +1,4 @@
-"""Entrenamiento P/v14 sin ventanas; las versiones antiguas conservan su entrada."""
+"""Entrenamiento R/v15 sin ventanas; --native-v14 conserva P anterior."""
 import argparse
 import configparser
 from datetime import datetime, timezone
@@ -20,12 +20,13 @@ from projects.Arcade_IA.tools.ai.train_sectors import ProgressDisplay, duration
 from projects.Arcade_IA.tools.ai.model_catalog import publish_catalog
 from projects.Arcade_IA.tools.ai.training_start import choose_start
 
-PROFILE='P14-flight-xz-y-depth-17-rays-six-keys'
+PROFILES={14:'P14-flight-xz-y-depth-17-rays-six-keys',15:'R15-flight-proximity3-relative-xyz-causal-reward'}
+PROFILE=PROFILES[14]  # Compatibilidad de metadatos del entrenamiento anterior.
 
 
 def evaluate(learner,count=16,first=600000,random=False,lesson=0,cancel=lambda:False):
     """Semillas reservadas, sin exploracion ni actualizaciones; referencia aleatoria legal."""
-    env=FlightBatch(count,seed=first,independent=True)
+    env=FlightBatch(count,seed=first,independent=True,version=learner.version)
     if lesson: env.reset(np.arange(count),lessons=np.full(count,lesson,np.int8))
     finished=np.zeros(count,bool); histogram=np.zeros(64,np.int64)
     rng=np.random.default_rng(first+4000000)
@@ -46,6 +47,7 @@ def evaluate(learner,count=16,first=600000,random=False,lesson=0,cancel=lambda:F
 
 def train(args,settings,folder):
     """Guardar pesos, replay, escenas y curriculum, incluso al recibir Ctrl+C."""
+    version=args.model_version; profile=PROFILES[version]; label='R/v15' if version==15 else 'P/v14'
     with writer(folder), orderly_interrupts() as interrupted:
         stop=folder/'STOP'; stop.unlink(missing_ok=True)
         if args.new and (folder/'LAST.npz').exists():
@@ -54,16 +56,22 @@ def train(args,settings,folder):
             for name in ('LAST.npz','LAST.Q','STATUS.json','REPORT.json','REPORT.txt'):
                 if (folder/name).exists(): shutil.copy2(folder/name,backup/name)
         kwargs=dict(capacity=settings.getint('replay_capacity'),rate=settings.getfloat('learning_rate'))
-        meta={}
+        meta={}; converted=False
         if args.import_model: learner=FlightLearner.import_dos(args.import_model,**kwargs)
         elif args.resume_from or (args.resume and (folder/'LAST.npz').exists()):
             learner,meta=FlightLearner.load(args.resume_from or folder/'LAST.npz')
-            if meta.get('profile')!=PROFILE: raise ValueError('Checkpoint de otro contrato de vuelo')
+            if meta.get('profile')!=PROFILES.get(learner.version): raise ValueError('Checkpoint de otro contrato de vuelo')
         else:
             learner=FlightLearner(seed=settings.getint('seed'),hidden=settings.getint('hidden_layers'),
-                                  width=settings.getint('width'),**kwargs)
+                                  width=settings.getint('width'),version=version,**kwargs)
+        if version==15 and learner.version==14:
+            source_version=learner.version
+            learner=FlightLearner.from_flight(learner,**kwargs); converted=True
+            meta=dict(profile=profile,transfer=dict(version=source_version,decisions=learner.decisions,
+                      source=str(args.resume_from or args.import_model)))
+        if learner.version!=version: raise ValueError('Modelo de otro perfil: P14 o R15')
         count=args.environments or settings.getint('environments')
-        env=FlightBatch(count,seed=settings.getint('seed'),shaping=True)
+        env=FlightBatch(count,seed=settings.getint('seed'),shaping=True,version=version)
         lessons=Lessons(settings.getint('lesson_min_decisions'),settings.getfloat('lesson_success'),
                         settings.getfloat('normal_fraction'),saved=meta.get('lessons'))
         if meta.get('environment'): env.restore(meta['environment'])
@@ -76,35 +84,35 @@ def train(args,settings,folder):
         next_save=started; next_show=started; next_eval=learner.decisions+settings.getint('evaluate_every')
         quality=meta.get('quality'); skills=meta.get('skills',{}); baseline=meta.get('baseline')
         measured=meta.get('evaluated_decisions'); loss=None; reason='limite de muestras'; state='running'
-        start_origin='continuacion' if meta else 'pesos importados' if args.import_model else 'desde cero'
+        start_origin='P14 ampliada: memoria nueva' if converted else 'continuacion' if meta else 'pesos importados' if args.import_model else 'desde cero'
 
         def cancelled():
             return interrupted[0] or stop.exists() or time.perf_counter()>=deadline
 
         def save(complete=False):
-            extra=dict(profile=PROFILE,lessons=lessons.snapshot(),environment=env.snapshot(),
+            extra=dict(profile=profile,transfer=meta.get('transfer'),lessons=lessons.snapshot(),environment=env.snapshot(),
                        quality=quality,skills=skills,baseline=baseline,evaluated_decisions=measured)
             learner.save(folder/'LAST.npz',extra); learner.export(folder/'LAST.Q')
-            status=dict(state=state,pid=os.getpid(),version=14,profile=PROFILE,started_utc=session,
+            status=dict(state=state,pid=os.getpid(),version=version,profile=profile,started_utc=session,
                         decisions=learner.decisions,session_decisions=learner.decisions-first,
                         episodes=learner.episodes,elapsed_seconds=time.perf_counter()-started,
                         remaining_seconds=max(0,deadline-time.perf_counter()) if hours else None,
                         reason=reason,origin=start_origin,quality=quality,evaluated_decisions=measured)
             write_json(folder/'STATUS.json',status)
-            if folder==(ROOT/'logs/ai/native14').resolve():
+            if folder==(ROOT/f'logs/ai/native{version}').resolve():
                 publish_catalog(folder,complete=complete,session=session)
                 if settings.getboolean('auto_deploy') and not args.no_deploy:
                     # Publicar la ultima tanda por fecha; no cambiar sus pesos por BEST.
                     ai=ROOT/'logs/ai'
                     with writer(ai):
-                        atomic_bytes(ai/f'P{learner.hidden}{learner.width:02d}.Q',(folder/'LAST.Q').read_bytes())
-                        atomic_bytes(ai/'NET.CFG',f'{learner.hidden} {learner.width} 14\n'.encode())
-                        atomic_bytes(ROOT/'config/NAVIA.CFG',b'14\n')
+                        atomic_bytes(ai/f'{"R" if version==15 else "P"}{learner.hidden}{learner.width:02d}.Q',(folder/'LAST.Q').read_bytes())
+                        atomic_bytes(ai/'NET.CFG',f'{learner.hidden} {learner.width} {version}\n'.encode())
+                        atomic_bytes(ROOT/'config/NAVIA.CFG',f'{version}\n'.encode())
                         catalog=json.loads((ai/'MODELS.json').read_text())
                         row=next((r for r in catalog['history'] if r.get('session')==f'{folder}:{session}'),None)
                         if row: atomic_bytes(ai/'PLAY.CFG',(row['name']+'\n').encode('ascii'))
 
-        print(f'NAVIA P/v14 {start_origin}: {count} simulaciones X/Z, sin ventanas. Ctrl+C guarda.',flush=True)
+        print(f'NAVIA {label} {start_origin}: {count} simulaciones X/Z, sin ventanas. Ctrl+C guarda.',flush=True)
         states=env.inputs()
         with ProgressDisplay() as display:
             try:
@@ -145,9 +153,9 @@ def train(args,settings,folder):
                         elapsed=now-started; remaining=duration(max(0,deadline-now)) if hours else 'sin limite'
                         q=quality or {}; names=('paredes','esquiva','punteria','recuperacion')
                         display.update([f'Transcurrido: {duration(elapsed)} | Restante: {remaining}',
-                            f'NAVIA P/v14 | step {learner.decisions-first} / {steps or "sin limite"} | {start_origin}',
+                            f'NAVIA {label} | step {learner.decisions-first} / {steps or "sin limite"} | {start_origin}',
                             f'{(learner.decisions-first)/max(elapsed,.001):.0f} muestras/s | replay {learner.count}/{learner.capacity} | perdida {loss}',
-                            '17 rayos 3D | 6 controles | feedback fijo | repaso por deficit',
+                            ('17 rayos + esfera 3X | 51 entradas | incentivo de separacion' if version==15 else '17 rayos 3D | 6 controles | feedback fijo | repaso por deficit'),
                             f'Puntos medios: {q.get("points","pendiente")} | borde: {q.get("edge_fraction","pendiente")}',
                             'Habilidades: '+', '.join(f'{name} {skills.get(name,{}).get("success_rate",0):.0%}' for name in names)])
                         next_show=now+1
@@ -158,7 +166,7 @@ def train(args,settings,folder):
                 # La parada nunca inicia una evaluacion ilimitada ni restaura otros pesos.
                 if state!='error': state='finished'
                 save(complete=state=='finished')
-        report=dict(reason=reason,version=14,decisions=learner.decisions,quality=quality,
+        report=dict(reason=reason,version=version,decisions=learner.decisions,quality=quality,
                     evaluated_decisions=measured,baseline=baseline,skills=skills)
         write_json(folder/'REPORT.json',report)
         text=f'Fin: {reason}. Pesos/replay guardados en {folder / "LAST.npz"}.\n'
@@ -177,18 +185,23 @@ def main(argv=None):
     actions.add_argument('--evaluate',type=int); actions.add_argument('--random',type=int); actions.add_argument('--skills',action='store_true')
     start=parser.add_mutually_exclusive_group(); start.add_argument('--new',action='store_true'); start.add_argument('--resume',action='store_true')
     parser.add_argument('--steps',type=int); parser.add_argument('--episodes',type=int); parser.add_argument('--environments',type=int)
-    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native14')
+    versions=parser.add_mutually_exclusive_group()
+    versions.add_argument('--native-v14',action='store_true',help='Conservar P/v14 de 48 entradas')
+    versions.add_argument('--native-v15',action='store_true',help='R/v15 de proximidad, perfil habitual')
+    parser.add_argument('--folder',type=Path)
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--resume-from',type=Path); parser.add_argument('--import-model',type=Path)
     parser.add_argument('--no-deploy',action='store_true'); parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)
-    args=parser.parse_args(argv); args.model_version=14; folder=args.folder.resolve()
+    args=parser.parse_args(argv); args.model_version=14 if args.native_v14 else 15
+    version=args.model_version; section=f'native{version}'
+    folder=(args.folder or ROOT/f'logs/ai/{section}').resolve()
     if args.status:
-        print((folder/'STATUS.json').read_text() if (folder/'STATUS.json').exists() else 'Sin entrenamiento P/v14 guardado.'); return 0
+        print((folder/'STATUS.json').read_text() if (folder/'STATUS.json').exists() else 'Sin entrenamiento de este perfil guardado.'); return 0
     if args.stop:
         folder.mkdir(parents=True,exist_ok=True); (folder/'STOP').write_text('stop\n'); print('Parada solicitada; se guardara el aprendizaje.'); return 0
     config=configparser.ConfigParser(); config.read(args.config,encoding='utf-8')
-    if 'native14' not in config: parser.error('Falta [native14] en navia.ini')
-    settings=config['native14']
+    if section not in config: parser.error(f'Falta [{section}] en navia.ini')
+    settings=config[section]
     for name,lo,hi in (('environments',1,512),('hidden_layers',1,3),('width',4,16),('batch_size',4,4096),
                        ('replay_capacity',128,1000000),('updates_per_train',1,64),('warmup_decisions',128,1000000),
                        ('evaluate_every',128,100000000),('validation_episodes',2,128),('skill_episodes',2,128),
@@ -221,7 +234,7 @@ def main(argv=None):
         options={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}
         with (folder/'stdout.log').open('ab') as out,(folder/'stderr.log').open('ab') as err:
             process=subprocess.Popen(command,cwd=WORKSPACE,stdout=out,stderr=err,**options)
-        print(f'NAVIA P/v14 iniciado: PID {process.pid}.'); return 0
+        print(f'NAVIA v{version} iniciado: PID {process.pid}.'); return 0
     folder.mkdir(parents=True,exist_ok=True)
     if args.log_redirected: return train(args,settings,folder)
     with (folder/'stdout.log').open('a',encoding='utf-8') as out,(folder/'stderr.log').open('a',encoding='utf-8') as err:

@@ -1,5 +1,9 @@
 # Vuelo 3D e IA P/v14
 
+Actualizaci?n: R/v15 a?ade tres coordenadas de proximidad con transferencia
+conservadora desde P14. Ver projects/Arcade_IA/docs/PROXIMIDAD_IA.md.
+El contrato P14 descrito aqu? sigue disponible mediante --native-v14.
+
 Plan de implementación: conservar L/M/N y sus partidas clásicas; añadir P/v14
 para movimiento X/Z, profundidad Y, límite circular de radio 120 y escudo.
 
