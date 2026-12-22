@@ -6,17 +6,21 @@ from projects.Arcade_IA.tools.ai.feedback import FACTORS
 
 DIRECTIONS=np.array([[-.707107,.707107],[0,1],[.707107,.707107],[-1,0],
                      [1,0],[-.707107,-.707107],[.707107,-.707107],[0,-1]],dtype=F)
+# Puntas nominales de nave.obj: (+/-2.8,0,-1.8), escala 5.2. Banking solo visual.
+WING_X=F(14.56); WING_Z=F(-9.36)
+HULL_BEARINGS=np.concatenate((DIRECTIONS,np.array([[-.5,1],[.5,1]],F)))
 LESSONS=('normal','paredes','esquiva','punteria','recuperacion')
 
 
 class SectorBatch(Batch):
     """Cada fila es una partida independiente; no hay ventanas ni reloj de pared."""
-    def __init__(self,count=128,seed=1601,max_seconds=60,independent=False,shaping=False):
+    def __init__(self,count=128,seed=1601,max_seconds=60,independent=False,shaping=False,version=11):
         # Reutilizar reservas/colisiones del motor anterior sin reinterpretar sus sensores.
         self.shaping=shaping  # Ayudas de recompensa exclusivas de ejercicios de entrenamiento.
         self.feedback={name:1. for name in FACTORS}  # Evaluacion conserva siempre estos valores iniciales.
         super().__init__(count,seed,max_seconds,independent=independent,version=9)
-        self.version=11
+        if version not in (11,12): raise ValueError('Sensores requieren L/v11 o M/v12')
+        self.version=version
         self.life=np.zeros((count,3),F)
         self.life_active=np.zeros(count,bool)
         self.life_wait=np.zeros(count,F)
@@ -71,12 +75,18 @@ class SectorBatch(Batch):
                 self.active[row,0]=True
                 self.rock[row,0]=self.ship[row]+np.array([draw(-8,9),0,draw(85,151)],F)
                 self.radius[row,0]=draw(12,22); self.kind[row,0]=draw(0,3)
-                if label==3:
+                if label==2:
+                    # Esquivar exige una amenaza que no desaparezca al disparar.
+                    self.kind[row,0]=2; self.ammo[row]=0; self.reload[row]=0
+                elif label==3:
                     self.kind[row,0]=draw(0,2); self.ammo[row]=1
                 elif label==4:
                     self.active[row,0]=False; self.lives[row]=draw(1,3)
                     self.life_active[row]=True
-                    self.life[row]=self.ship[row]+np.array([draw(-12,13),3,draw(90,151)],F)
+                    # Recoger requiere alinearse: esperar quieto ya no basta para aprobar.
+                    offset=draw(35,61)*(draw(0,2)*2-1)
+                    self.life[row]=self.ship[row]+np.array([offset,3,draw(90,131)],F)
+                    self.life[row,0]=np.clip(self.life[row,0],-90,90)
                     self.ammo[row]=0; self.reload[row]=F(draw(70,96)/10)
 
     def inputs(self,rows=None):
@@ -108,12 +118,24 @@ class SectorBatch(Batch):
         nearest=np.where(last_overlap>=0,last_overlap,nearest)
         indices=np.arange(size)[:,None]; kind=kinds[indices,nearest]
         encoded=np.array([0,-.5,.5,1],F)[kind]
-        data=np.empty((size,21),F)
+        data=np.empty((size,25 if self.version==12 else 21),F)
         data[:,0:16:2]=1-F(2)*distance/F(180)
         data[:,1:16:2]=np.where(distance<180,encoded,F(-1))
-        data[:,16]=-ship[:,0]/F(108); data[:,17]=-data[:,16]
-        data[:,18]=F(2)*(ship[:,2]+F(20))/F(120)-F(1); data[:,19]=-data[:,18]
-        data[:,20]=F(2)*self.ammo[selected]/F(3)-F(1)
+        if self.version==12:
+            # Dos sondas paralelas: interseccion rayo/esfera inflada, no distancia al centro.
+            for slot,origin in enumerate((-WING_X,WING_X),8):
+                lateral=rel[:,:,0]-origin; along=rel[:,:,2]-WING_Z
+                cross2=lateral*lateral+rel[:,:,1]*rel[:,:,1]
+                half=np.sqrt(np.maximum(radii*radii-cross2,F(0)))
+                valid=active&(cross2<=radii*radii)&(along+half>=0)
+                entries=np.where(valid,np.clip(along-half,0,180),F(180))
+                target=np.argmin(entries,axis=1); hit=entries.min(axis=1)
+                kind=kinds[np.arange(size),target]
+                data[:,2*slot]=1-F(2)*hit/F(180)
+                data[:,2*slot+1]=np.where(hit<180,np.array([0,-.5,.5,1],F)[kind],F(-1))
+        data[:,-5]=-ship[:,0]/F(108); data[:,-4]=-data[:,-5]
+        data[:,-3]=F(2)*(ship[:,2]+F(20))/F(120)-F(1); data[:,-2]=-data[:,-3]
+        data[:,-1]=F(2)*self.ammo[selected]/F(3)-F(1)
         return np.clip(data,-1,1)
 
     def _update_life(self,old_ship,running,speed):

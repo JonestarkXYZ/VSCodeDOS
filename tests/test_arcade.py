@@ -30,6 +30,8 @@ class ArcadeTests(unittest.TestCase):
                 ('src/NAVPOL.H', 'NAVPOL.H'),
                 ('src/NAVNET.H', 'NAVNET.H'),
                 ('src/NAVKEY.H', 'NAVKEY.H'),
+                ('src/NAVCAT.H', 'NAVCAT.H'),  # Dependencia del selector de modelos del juego.
+                ('src/NAVDBG.H', 'NAVDBG.H'),  # Diagnostico F3 incluido por ARCADE.
                 ('src/NAVFAST.H', 'NAVFAST.H'),
                 ('../../tests/fixtures/ARCTEST.CPP', 'ARCTEST.CPP'),
                 ('../../src/paint_polygons.c', 'PPOLY.C'),

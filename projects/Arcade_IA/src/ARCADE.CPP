@@ -67,7 +67,7 @@ static const char scorePath[] = "A:\\logs\\ARCADE.DAT";
 
 /* Anadir pantallas al final conserva los valores de los estados existentes. */
 enum GameState { MENU, PLAYING, PAUSED, ENTER_NAME, SAVED, EXIT_GAME,
-                 CONFIGURATION, HIGH_SCORES, SELECT_PILOT, AI_SETTINGS, DYING, INTRO };
+                 CONFIGURATION, HIGH_SCORES, SELECT_PILOT, AI_SETTINGS, DYING, INTRO, AI_MODELS };
 /* ROCK_GREEN conserva el ID de los modelos antiguos; ahora se dibuja amarillo. */
 enum RockKind { ROCK_RED, ROCK_GREEN, ROCK_ARMORED };
 struct Vec3 { float x, y, z; };
@@ -439,11 +439,16 @@ static int shipLifeCapacity() { return aiSectorSensors ? 3 : ARCADE_START_LIVES;
 
 /* Control de partida: la tabla se consulta en RAM, sin actualizarla ni guardarla. */
 static int arcadeAiControl, arcadeAiReady, arcadeAiRemaining;
+static int arcadeCollisionDebug; /* F3: diagnostico apagado al iniciar; coste solo si se activa. */
 static int arcadeMouseReady, arcadeMousePrevious;
 static char arcadeAiNotice[80] = "Modelo IA sin cargar";
 
+#include "NAVCAT.H"
+
 static int reloadArcadeAI() {
-    int h, w, selected = readNetworkSelection(&h,&w);
+    int h, w, selected;
+    if (loadCatalogChoice()) return 1;
+    selected = readNetworkSelection(&h,&w);
 #ifndef NAVIA_LEGACY
     /* NAVIA 5 se despliega aparte: un modelo ausente nunca carga otro formato. */
     nfReady = 0;
@@ -493,10 +498,12 @@ static int arcadeButtonCount() {
     if (state == MENU) return 4;
     if (state == PAUSED || state == CONFIGURATION) return 3;
     if (state == SELECT_PILOT || state == AI_SETTINGS) return 3;
+    if (state == AI_MODELS) return catalogCount+3;
     return state == HIGH_SCORES ? 1 : 0;
 }
 
 static int arcadeButtonTop(int index) {
+    if (state == AI_MODELS) return 88+30*index;
     return state == HIGH_SCORES ? 260 : 120+40*index;
 }
 
@@ -1208,8 +1215,21 @@ static void activateArcadeButton() {
         if (menuChoice == 1) { state = AI_SETTINGS; menuChoice = 0; }
         if (menuChoice == 2) returnFromSettings();
     } else if (state == AI_SETTINGS) {
-        if (menuChoice == 1) reloadArcadeAI();
+        if (menuChoice == 1) { readCatalogPage(0); state = AI_MODELS; menuChoice = 0; }
         if (menuChoice == 2) { state = CONFIGURATION; menuChoice = 1; }
+    } else if (state == AI_MODELS) {
+        if (menuChoice < catalogCount) {
+            if (loadCatalogNetwork(catalogRows[menuChoice].name,catalogRows[menuChoice].label)) {
+                if (!saveCatalogChoice(&catalogRows[menuChoice]))
+                    strcpy(arcadeAiNotice,"MODELO CARGADO; SELECCION NO GUARDADA");
+                state = AI_SETTINGS; menuChoice = 1;
+            } else strcpy(arcadeAiNotice,"ERROR: MODELO AUSENTE O INVALIDO");
+        } else if (menuChoice == catalogCount) {
+            readCatalogPage(catalogPage > 0 ? catalogPage-1 : 0); menuChoice = catalogCount;
+        } else if (menuChoice == catalogCount+1) {
+            readCatalogPage((catalogPage+1)*CATALOG_PAGE_SIZE < catalogTotal ? catalogPage+1 : catalogPage);
+            menuChoice = catalogCount+1;
+        } else { state = AI_SETTINGS; menuChoice = 1; }
     } else if (state == SELECT_PILOT) {
         if (menuChoice == 0) { arcadeAiControl = 0; beginArcadeGame(); }
         else if (menuChoice == 1) {
@@ -1222,6 +1242,7 @@ static void activateArcadeButton() {
 static void handleUI() {
     int i, count = arcadeButtonCount(), direction;
     char letter;
+    if (pressed[61]) arcadeCollisionDebug = !arcadeCollisionDebug; /* F3, scan code BIOS. */
 #ifdef ARCADE_HAS_AUDIO
     /* M conserva su funcion de letra en el registro de iniciales. */
     if (state != ENTER_NAME && state != SAVED && state != EXIT_GAME && pressed[50])
@@ -1239,6 +1260,7 @@ static void handleUI() {
             else if (state == PAUSED) state = PLAYING;
             else if (state == CONFIGURATION) returnFromSettings();
             else if (state == AI_SETTINGS) { state = CONFIGURATION; menuChoice = 1; }
+            else if (state == AI_MODELS) { state = AI_SETTINGS; menuChoice = 1; }
             else if (state == SELECT_PILOT) { state = MENU; menuChoice = 0; }
             else { state = MENU; menuChoice = 2; }
         } else if (pressed[28]) activateArcadeButton();
@@ -1383,7 +1405,7 @@ static void drawSettings() {
     drawArcadeButton(1,"IA");
     drawArcadeButton(2,"VOLVER");
     centered(246,"ROJO: PUNTOS  AMARILLO: MUNICION",LIGHTGRAY,1);
-    centered(267,"AJUSTES SOLO PARA ESTA SESION",LIGHTGRAY,1);
+    centered(267,"LA ELECCION DE IA QUEDA GUARDADA",LIGHTGRAY,1);
     centered(289,"ESC: VOLVER",CYAN,1);
 }
 
@@ -1403,14 +1425,32 @@ static void drawAISettings() {
 #endif
     panel(70,80,570,318); centered(94,"IA",YELLOW,2);
     drawArcadeButton(0,arcadeAiControl ? "CONTROL: IA" : "CONTROL: PERSONA");
-    drawArcadeButton(1,"CARGAR MODELO"); drawArcadeButton(2,"VOLVER");
+    drawArcadeButton(1,"ELEGIR ENTRENAMIENTO"); drawArcadeButton(2,"VOLVER");
     sprintf(text,"%.58s",arcadeAiNotice); centered(243,text,LIGHTGRAY,1);
-    if (aiSectorSensors) strcpy(text,"SENSORES: 180 | 8 SECTORES | VIDAS");
+    if (aiHullSensors) strcpy(text,"M12: 8 SECTORES + 2 ALAS | F3: VER");
+    else if (aiSectorSensors) strcpy(text,"SENSORES: 180 | 8 SECTORES | F3: VER");
     else sprintf(text,"RAYCAST: %d UNIDADES | %d RAYOS",aiShortSensors ? 180 : 360,rays);
     centered(260,text,CYAN,1);
     sprintf(text,"ESTADO: %s",arcadeAiReady ? "MODELO DISPONIBLE" : "SIN MODELO VALIDO");
     centered(277,text,arcadeAiReady ? LIGHTGREEN : LIGHTRED,1);
     centered(300,"ESC: VOLVER A CONFIGURACION",LIGHTGRAY,1);
+}
+
+static void drawAIModels() {
+    int i;
+    char text[80];
+    panel(65,48,575,340); centered(62,"ENTRENAMIENTOS IA",YELLOW,2);
+    for (i = 0; i < catalogCount; ++i) drawArcadeButton(i,catalogRows[i].label);
+    drawArcadeButton(catalogCount,catalogPage ? "PAGINA ANTERIOR" : "PRIMERA PAGINA");
+    drawArcadeButton(catalogCount+1,(catalogPage+1)*CATALOG_PAGE_SIZE < catalogTotal ?
+                     "PAGINA SIGUIENTE" : "ULTIMA PAGINA");
+    drawArcadeButton(catalogCount+2,"VOLVER");
+    sprintf(text,"PAGINA %d/%d | %d MODELOS",catalogPage+1,
+            catalogTotal ? (catalogTotal+CATALOG_PAGE_SIZE-1)/CATALOG_PAGE_SIZE : 1,catalogTotal);
+    centered(306,text,LIGHTGRAY,1);
+    centered(323,catalogTotal ? "FECHA Y HORA DEL GUARDADO" :
+             "SIN CATALOGO: NAVIA --catalog",LIGHTCYAN,1);
+    if (!strncmp(arcadeAiNotice,"ERROR:",6)) centered(342,arcadeAiNotice,LIGHTRED,1);
 }
 
 static void drawHighScores() {
@@ -1440,35 +1480,28 @@ static void drawGameOver() {
     if (scoreMessage[0]) centered(269,scoreMessage,state == SAVED ? LIGHTGREEN : LIGHTRED,1);
 }
 
-/* Solo el observador del entrenamiento dibuja los rayos del agente. */
+#include "NAVDBG.H"
+
+/* El observador siempre dibuja; el juego solo al activar F3. */
 static void drawPolicySensors() {
-    PPPoint a, b;
-    float dx, dz, depth, length;
-    int i;
-    observeState();
-    for (i = 0; i < (aiNeural ? AI_RAYS : 3); ++i) {
-        rayDirection(i,&dx,&dz); length = rayDistance[i];
-        /* Recortar en el plano cercano conserva tambien los rayos traseros. */
-        while (length > 5.0f && !projectWorld(bodies[0].position.x+dx*length,5.0f,
-               bodies[0].position.z+dz*length,&b,&depth)) length *= 0.8f;
-        if (projectWorld(bodies[0].position.x,5.0f,bodies[0].position.z,&a,&depth) && length > 5.0f) {
-            setcolor(rayKind[i] == AI_LIFE_KIND ? LIGHTGREEN : (rayBin(rayDistance[i]) ? LIGHTRED : GREEN)); line(a.x,a.y,b.x,b.y);
-        }
-    }
+    debugSensors(0);
 }
 
 static void renderFrame() {
     setactivepage(page); cleardevice();
     drawFloor(); drawBodies();
+    if (arcadeCollisionDebug && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
     if (state == MENU) drawMenu();
     else if (state == HIGH_SCORES) drawHighScores();
     else if (state == SELECT_PILOT) drawPilotSelection();
     else if (state == AI_SETTINGS && settingsReturn == MENU) drawAISettings();
+    else if (state == AI_MODELS && settingsReturn == MENU) drawAIModels();
     else if (state == CONFIGURATION && settingsReturn == MENU) drawSettings();
     else {
         if(state == DYING) drawShipExplosion();
         drawHUD();
         if (state == AI_SETTINGS) drawAISettings();
+        else if (state == AI_MODELS) drawAIModels();
         else if (state == PAUSED) drawPause();
         else if (state == CONFIGURATION) drawSettings();
         else if (state == ENTER_NAME || state == SAVED) drawGameOver();

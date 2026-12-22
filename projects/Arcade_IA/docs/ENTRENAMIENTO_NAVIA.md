@@ -1,6 +1,6 @@
 # NAVIA numerico v9: referencia conservada
 
-El flujo actual L/v11 esta en
+El flujo actual M/v12 (tres frentes, 25 entradas y F3 en ARCADE) esta en
 [ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md) y su plan en
 projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md. NAVIA abre entrenamiento sin
 ventanas por defecto. Esta guia conserva el flujo numerico v9 anterior:

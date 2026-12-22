@@ -306,3 +306,75 @@ Crear tarea dedicada de VSCode usando el lanzador Python local, actualizar
 guia/mapas, hacer commit y ejecutar esa tarea en una terminal del editor.
 Verificar STATUS, PID y avance de steps/cuenta regresiva antes de finalizar;
 no cerrar el proceso ni esperar a completar la tanda en esta conversacion.
+
+## Lessons6 y selector de entrenamientos para ARCADE
+
+Evidencia: tanda completa, 936 mediciones, esquiva 25% y recuperacion 6.25%
+sin avance. Las 96 comparaciones insistieron en curacion/dano/muerte o el mismo
+aumento de tasa. Cargar modelo en ARCADE solo relee NET.CFG; LAST no aprobado
+no se despliega automaticamente, ni existe un listado de checkpoints DOS.
+
+1. Crear lessons6 conservando sensores/controles y formato NAVNN09. Respaldar y
+   continuar LAST y feedback final; filtrar replay de ejercicios, invalidar sus
+   mediciones/anclas anteriores y recuperar una tasa util para el metodo nuevo.
+   Esquiva usa obstaculos indestructibles; recuperacion exige alinearse con una
+   vida desplazada lateralmente. Mantener validacion sin exploracion y holdout.
+2. Ensenar movimiento solo al entrenar con las observaciones disponibles: ayuda
+   de paredes limitada a ejes necesarios, esquiva hacia un lado libre y recogida
+   de vida segun sectores. No introducir piloto automatico ni sensores ocultos.
+3. Rotar habilidades debiles, ampliar propuestas de tasas/factores y bloques tras
+   rechazos. Mantener comparaciones parejas, limites, persistencia y presupuesto
+   dentro de las ocho horas. Reservar margen para una evaluacion del estado final
+   sin rebasar el limite; interrupciones siguen priorizando el guardado.
+4. Exportar catalogo DOS 8.3 independiente de NET.CFG: ultima red, BEST, SKILLS y
+   tandas archivadas. Seleccion manual persistente, etiquetas experimentales y
+   lista paginada en ARCADE. No sobrescribir el modelo aprobado al elegir otro.
+   Publicar tambien los checkpoints actuales ya guardados sin entrenar/evaluar.
+5. Actualizar guia y mapas/submapas. Solo revision estatica y mapa; sin pruebas,
+   compilacion DOS ni inicio de otra tanda en esta revision.
+   Incluir NAVCAT.H en las listas de copia de los arneses DOS existentes para
+   mantener sus dependencias; no agregar casos ni ejecutar esos arneses.
+
+## Tres frentes y diagnostico F3: M/v12
+
+1. Conservar L/v11, ocho sectores y colisiones fisicas. Anadir dos sondas
+   paralelas +Z desde las puntas nominales de alas (x=+/-14.56, z=-9.36,
+   nave.obj por escala 5.2). Mantener distancia conservadora, radio de colision
+   y margen de ocho unidades. Fisica y sensores Python/DOS deben coincidir.
+2. M/v12 usa NAVNN10, 25 entradas y M*.Q en native12; L/K no cambian sus
+   entradas ni protocolos DOS. Transferir explicitamente los pesos L al primer
+   M con columnas nuevas cero, sin replay/escenas/metricas antiguas; conservar
+   feedback y el original. Separar referencias y volver a medir habilidades.
+3. F3 alterna diagnostico solo visual: sensores de la politica cargada, origen
+   de sondas, sectores, esferas reales de colision y limites. Con persona sin
+   politica, mostrar la geometria M identificada como previsualizacion.
+   No cambiar colisiones, acciones ni aprendizaje al alternar F3.
+4. Ampliar lectores/exportacion/catalogo a M y mantener seleccion de redes L.
+   El entrenamiento habitual sera native12, ocho horas; --native-v11 conserva
+   el flujo anterior. Mantener NAVIA DOS --legacy en L/v11, sin inventar un
+   protocolo nuevo de experiencias o live. Actualizar guias/mapas, sin pruebas,
+   compilacion DOS ni entrenamiento durante esta revision.
+
+## Inicio elegido, nombres por fecha y reinicio de nueve horas
+
+1. Antes de aprender, terminal elige continuar una IA guardada o crear una
+   desde cero; mostrar modo, origen y fecha. --new/--resume permiten hacerlo
+   explicitamente sin preguntas; sin terminal no asumir una respuesta.
+   Retirar transferencia L->M automatica: solo se permite si elige continuar.
+2. Catalogo visible solo por fecha/hora, sin BEST/SKILLS/EXP o jerarquia de
+   calidad. Publicar LAST y una copia por tanda; mantener anclas tecnicas
+   internas para el aprendizaje, sin ofrecerlas como IAs distintas al jugar.
+3. Peticion explicita del usuario: respaldar el ultimo LAST completo con su
+   exportacion e informes fuera de logs/ai, verificar copias y registrar hashes.
+   Solo despues eliminar las otras IAs/estados de entrenamiento y selecciones
+   obsoletas dentro de logs/ai, conservando fuentes, recursos, puntajes y EXE.
+   Registrar rutas concretas antes de borrarlas y comprobar su contencion.
+4. Publicar solo el respaldo ultimo con fecha/hora y seleccionarlo en ARCADE.
+   Configurar native12 en steps=0, time_hours=9, inicio desde cero como opcion
+   recomendada. No iniciar la tanda; el usuario la ejecutara. Mantener Ctrl+C,
+   guardados y presupuesto adaptativo dentro del tiempo. Actualizar guias/mapas
+   y revisar estaticamente; sin pruebas ni compilacion DOS.
+   Resultado de la operacion: respaldo verificado; revision automatica rechazo
+   tanto borrar carpetas como borrar solo archivos. No se ejecuto eliminacion.
+   Se preparo script manual con hashes y lista concreta, y se redujo el catalogo
+   a la ultima fecha sin afirmar que los pesos antiguos hayan desaparecido.

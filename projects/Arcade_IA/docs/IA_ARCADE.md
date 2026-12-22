@@ -1,13 +1,27 @@
 # IA limitada para NEON RAID
 
-## Entrenamiento rapido L/v11
+## Entrenamiento rapido M/v12
 
 El modo habitual ya no abre BGI ni actores DOS. Usa el aprendiz central y los
 ejercicios de [ENTRENAMIENTO_RAPIDO.md](ENTRENAMIENTO_RAPIDO.md), segun
 projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md. Mantiene los sensores, controles
-y formato L/v11. `--legacy` conserva la interfaz DOS descrita en las secciones
+y formato anterior L/v11 mediante --native-v11. El modo habitual M/v12 agrega
+dos sondas desde alas y 25 entradas, aislado en native12. F3 en ARCADE muestra
+colisiones y sensores activos; L sigue mostrando ocho, M diez. `--legacy`
+conserva la interfaz DOS descrita en las secciones
 historicas siguientes. No se ejecutaron pruebas de esta implementacion por
 peticion del usuario; sus resultados de pilotaje quedan pendientes.
+
+## Seleccion manual de entrenamientos
+
+ARCADE incorpora Configuracion > IA > Elegir entrenamiento: lista paginada solo
+por fecha y hora del guardado. BEST/SKILLS no aparecen como categorias ni nombres.
+NAVCAT.H valida L/v11 y M/v12
+antes de reemplazar la politica; PLAY.CFG conserva la eleccion sin modificar
+NET.CFG ni el despliegue aprobado. La fecha identifica una copia, no su calidad. El entrenador
+publica el catalogo al guardar; --catalog exporta los checkpoints existentes sin
+simular ni entrenar. Uso y limites en ENTRENAMIENTO_RAPIDO.md. Esta incorporacion
+no se ha compilado ni probado en DOSBox por indicacion del usuario.
 
 ## Plan de sensores, paredes y vidas (2026-12-18)
 

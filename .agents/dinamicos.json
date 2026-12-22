@@ -21,6 +21,26 @@
       "destino": "native11/ADAPT-{id}-{side}.npz conserva base/control/candidate hasta confirmar seleccion en LAST; ADAPTIVE.jsonl conserva intervenciones y mediciones"
     },
     {
+      "origen": "projects/Arcade_IA/tools/ai/model_catalog.py",
+      "contrato": "arcade_catalogo",
+      "destino": "--catalog o guardado habitual publica MODELS.IDX/JSON y MODELS/*.Q; NAVCAT.H carga la eleccion PLAY.CFG antes de NET.CFG"
+    },
+    {
+      "origen": "projects/Arcade_IA/tools/ai/train_sectors.py",
+      "contrato": "navia_hull",
+      "destino": "native12 crea M/v12; continuar una L elegida transfiere politica/feedback sin replay ni aprobaciones. --new no importa pesos"
+    },
+    {
+      "origen": "projects/Arcade_IA/tools/ai/training_start.py",
+      "contrato": "navia_inicio",
+      "destino": "Terminal elige continuar por fecha o desde cero; --new/--resume y la eleccion concretada evitan preguntar en background"
+    },
+    {
+      "origen": "projects/Arcade_IA/src/ARCADE.CPP",
+      "contrato": "arcade_diagnostico",
+      "destino": "F3 alterna NAVDBG.H en partida/pausa sin cambiar la politica; red anterior muestra alas propuestas punteadas"
+    },
+    {
       "origen": ".vscode/tasks.json",
       "contrato": "python_local",
       "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"
@@ -170,7 +190,7 @@
   "variantes": [
     {
       "opcion": "NAVIA nativa",
-      "efecto": "El CPP inicia L/v11 numerico sin ventanas; --native es alias, --native-v9 conserva v9 y --legacy abre BGI. Compile/prepare-only conservan Turbo C"
+      "efecto": "El CPP inicia M/v12 numerico; --native es alias, --native-v11 conserva L, --native-v9 conserva v9 y --legacy abre BGI. Compile/prepare-only conservan Turbo C"
     },
     {
       "opcion": "--prepare-only",

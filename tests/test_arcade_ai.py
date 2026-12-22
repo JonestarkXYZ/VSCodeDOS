@@ -117,6 +117,8 @@ class ArcadeAITests(unittest.TestCase):
                 ('src/NAVPOL.H','NAVPOL.H'),
                 ('src/NAVNET.H','NAVNET.H'),
                 ('src/NAVKEY.H','NAVKEY.H'),
+                ('src/NAVCAT.H','NAVCAT.H'),  # ARCADE incluido por el arnes tambien lo necesita.
+                ('src/NAVDBG.H','NAVDBG.H'),  # Dependencia visual; no agrega casos de prueba.
                 ('src/NAVFAST.H','NAVFAST.H'),
                 ('src/NAVPAR.H','NAVPAR.H'),
                 ('../../tests/fixtures/AITEST.CPP','AITEST.CPP'),('../../src/paint_polygons.c','PPOLY.C'),

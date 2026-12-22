@@ -1,5 +1,5 @@
 # Python local: environments/windows/venv/Scripts/python.exe (Linux: venv/bin/python).
-"""Aprendiz central L/v11: Q factorizado, replay amplio y archivos DOS NAVNN09."""
+"""Aprendiz L/v11 y M/v12: Q factorizado, replay y formatos DOS aislados."""
 from pathlib import Path
 import json
 import struct
@@ -20,7 +20,7 @@ def decode_keys(data):
     if len(data)<KEY_HEADER.size: raise ValueError('Cabecera L/v11 incompleta')
     magic,version,inputs,outputs,episodes,decisions,rng,best,crc,hidden,width,count=KEY_HEADER.unpack_from(data)
     expected=(inputs+1)*width+(hidden-1)*(width+1)*width+(width+1)*6
-    if ((magic,version,inputs,outputs)!=(b'NAVNN09\0',11,21,5) or
+    if ((magic,version,inputs,outputs) not in ((b'NAVNN09\0',11,21,5),(b'NAVNN10\0',12,25,5)) or
             not 1<=hidden<=3 or not 4<=width<=16 or count!=expected or
             len(data)!=KEY_HEADER.size+4*count):
         raise ValueError('Modelo distinto de L/v11 o arquitectura invalida')
@@ -28,7 +28,7 @@ def decode_keys(data):
     weights=np.frombuffer(data,dtype='<f4',offset=KEY_HEADER.size).copy()
     if checksum(checked)!=crc or not np.isfinite(weights).all() or (np.abs(weights)>1).any():
         raise ValueError('Checksum o pesos L/v11 invalidos')
-    return dict(hidden=hidden,width=width,episodes=episodes,decisions=decisions,
+    return dict(version=version,hidden=hidden,width=width,episodes=episodes,decisions=decisions,
                 dos_rng=rng,best_kills=best),weights
 
 
@@ -37,11 +37,12 @@ class SectorLearner(Learner):
     replay_fields=Learner.replay_fields+('lessons',)
 
     def __init__(self,seed=1601,hidden=3,width=16,capacity=65536,rate=.02,version=11):
-        if version!=11: raise ValueError('SectorLearner requiere formato L/v11')
+        if version not in (11,12): raise ValueError('SectorLearner requiere L/v11 o M/v12')
         super().__init__(seed=seed,hidden=hidden,width=width,capacity=capacity,rate=rate,version=version)
         self.lessons=np.zeros(capacity,np.int8)
         self.dos_rng=123456789
         self.wall_guidance=0.  # El contrato del entrenador activa esta ayuda, no el lector DOS.
+        self.dodge_guidance=0.; self.recovery_guidance=0.
         self.last_guidance_loss=None
         # Inicializacion del contrato DOS: capas ocultas aleatorias, salidas cero.
         for w in self.weights[:-1]:
@@ -86,7 +87,7 @@ class SectorLearner(Learner):
         """Recuperar solo politica/objetivo validados, sin retroceder RNG ni contadores."""
         with np.load(path,allow_pickle=False) as data:
             meta=json.loads(str(data['meta'])); extra=meta.get('extra',{})
-            if (meta['format'],meta['hidden'],meta['width'])!=(11,self.hidden,self.width):
+            if (meta['format'],meta['hidden'],meta['width'])!=(self.version,self.hidden,self.width):
                 raise ValueError('Arquitectura de politica de recuperacion incompatible')
             if profile is not None and extra.get('contract',{}).get('profile')!=profile:
                 raise ValueError('Politica de recuperacion de otro contrato de entrenamiento')
@@ -148,7 +149,7 @@ class SectorLearner(Learner):
     @staticmethod
     def wall_targets(states):
         """Objetivo de entrenamiento derivado solo de las posiciones que observa la red."""
-        x=-states[:,16]*F(108); z=(states[:,18]+F(1))*F(60)-F(20)
+        x=-states[:,-5]*F(108); z=(states[:,-3]+F(1))*F(60)-F(20)
         inward=np.column_stack((z<F(-4),x>F(92),z>F(84),x<F(-92)))
         # El eje con margen recuperado queda neutral; no se ensena a disparar en paredes.
         return np.where(inward,F(.25),F(-.25))
@@ -166,12 +167,16 @@ class SectorLearner(Learner):
         delta[:,:5]=error[:,None]*signs*F(.1)*np.square(1-np.abs(values[:,:5]))
         delta[:,5]=error*F(.5)*np.square(1-np.abs(values[:,5]))
         self.last_guidance_loss=None
-        walls=self.lessons[idx]==1
-        if self.wall_guidance and walls.any():
-            # Senal directa para escapar del minimo local de inmovilidad, solo en estas muestras.
-            residual=values[walls,:4]-self.wall_targets(self.states[idx[walls]])
-            delta[walls,:4]+=F(self.wall_guidance)*residual*np.square(1-np.abs(values[walls,:4]))
-            self.last_guidance_loss=float(F(.5)*np.mean(residual*residual))
+        if self.wall_guidance or self.dodge_guidance or self.recovery_guidance:
+            # El maestro solo ajusta pesos en replay; inferencia y ARCADE usan la red sola.
+            targets,mask=self.movement_targets(self.states[idx],self.lessons[idx])
+            strengths=np.select((self.lessons[idx]==1,self.lessons[idx]==2,self.lessons[idx]==4),
+                                (self.wall_guidance,self.dodge_guidance,self.recovery_guidance),default=0).astype(F)
+            active=mask&(strengths[:,None]>0)
+            if active.any():
+                residual=(values[:,:4]-targets)*active
+                delta[:,:4]+=strengths[:,None]*residual*np.square(1-np.abs(values[:,:4]))
+                self.last_guidance_loss=float(F(.5)*np.mean(np.square(residual[active])))
         np.clip(delta,-1,1,out=delta)
         gradients=[]
         for layer in range(len(self.weights)-1,-1,-1):
@@ -189,6 +194,39 @@ class SectorLearner(Learner):
         if self.updates%1000==0: self.target=[w.copy() for w in self.weights]
         return float(np.mean(F(.5)*error*error))
 
+    @staticmethod
+    def movement_targets(states,lessons):
+        """Etiquetas derivadas de entradas L/M; sin posiciones ocultas de objetos."""
+        from projects.Arcade_IA.tools.ai.sector_environment import DIRECTIONS, HULL_BEARINGS
+        targets=SectorLearner.wall_targets(states); mask=np.zeros((len(states),4),bool)
+        x=-states[:,-5]*F(108); z=(states[:,-3]+1)*F(60)-F(20)
+        walls=lessons==1
+        mask[:,0]=mask[:,2]=walls&((z<-4)|(z>84))
+        mask[:,1]=mask[:,3]=walls&(np.abs(x)>92)
+        directions=HULL_BEARINGS if states.shape[1]==25 else DIRECTIONS
+        proximity=states[:,:-5:2]; kinds=states[:,1:-5:2]
+        visible=proximity>F(-.999)
+        gray=visible&(kinds==F(.5))&(directions[:,1]>0)
+        weight=gray*(proximity+1); total=weight.sum(axis=1)
+        bearing=(weight*directions[:,0]).sum(axis=1)/np.maximum(total,F(.00001))
+        away=np.where(bearing>F(.05),-1,np.where(bearing<F(-.05),1,np.where(x>0,-1,1)))
+        away=np.where(x>92,-1,np.where(x<-92,1,away))
+        dodge=(lessons==2)&(total>0)
+        targets[dodge]=F(-.25)
+        targets[dodge,1]=np.where(away[dodge]<0,F(.25),F(-.25))
+        targets[dodge,3]=np.where(away[dodge]>0,F(.25),F(-.25))
+        mask[dodge]=True
+        green=visible&(kinds==F(1))
+        weight=green*(proximity+1); total=weight.sum(axis=1)
+        bearing=(weight*directions[:,0]).sum(axis=1)/np.maximum(total,F(.00001))
+        healing=(lessons==4)&(total>0)
+        # Alinear el eje horizontal y dejar que la vida se acerque; no huir hacia atras.
+        targets[healing]=F(-.25)
+        targets[healing,1]=np.where(bearing[healing]<F(-.12),F(.25),F(-.25))
+        targets[healing,3]=np.where(bearing[healing]>F(.12),F(.25),F(-.25))
+        mask[healing]=True
+        return targets,mask
+
     def save(self,path,extra=None):
         # El RNG LCG se conserva aparte del generador NumPy reanudable.
         extra=dict(extra or {},dos_rng=self.dos_rng)
@@ -205,7 +243,7 @@ class SectorLearner(Learner):
     @classmethod
     def import_dos(cls,path,capacity=65536,rate=.02,seed=1601):
         meta,values=decode_keys(Path(path).read_bytes())
-        obj=cls(seed=seed,hidden=meta['hidden'],width=meta['width'],capacity=capacity,rate=rate)
+        obj=cls(seed=seed,hidden=meta['hidden'],width=meta['width'],capacity=capacity,rate=rate,version=meta['version'])
         offset=0
         for w in obj.weights:
             w[:]=values[offset:offset+w.size].reshape(w.shape); offset+=w.size
@@ -218,7 +256,28 @@ class SectorLearner(Learner):
         values=np.concatenate([w.ravel() for w in self.weights]).astype('<f4')
         # Los contadores Python siguen completos en NPZ; la cabecera DOS es uint32.
         counters=[min(int(value),0xffffffff) for value in (self.episodes,self.decisions,self.best_kills)]
-        data=bytearray(KEY_HEADER.pack(b'NAVNN09\0',11,21,5,counters[0],counters[1],
+        data=bytearray(KEY_HEADER.pack(b'NAVNN10\0' if self.version==12 else b'NAVNN09\0',
+                                      self.version,self.states.shape[1],5,counters[0],counters[1],
                                       self.dos_rng,counters[2],0,self.hidden,self.width,len(values))+values.tobytes())
         struct.pack_into('<I',data,36,checksum(data)); decode_keys(data)
         atomic_bytes(path,data)
+
+    @staticmethod
+    def expand_front_inputs(matrix):
+        """21->25: conservar ocho sectores/posiciones y dejar las dos alas con peso cero."""
+        expanded=np.zeros((matrix.shape[0],26),F)
+        expanded[:,:16]=matrix[:,:16]
+        expanded[:,20:25]=matrix[:,16:21]; expanded[:,-1]=matrix[:,-1]
+        return expanded
+
+    @classmethod
+    def from_sectors(cls,source,capacity,rate,seed=1601):
+        """Transferencia explicita de politica L; replay y evidencias no se reinterpretan."""
+        if source.version!=11: raise ValueError('La transferencia de alas requiere una red L/v11')
+        obj=cls(seed=seed,hidden=source.hidden,width=source.width,capacity=capacity,rate=rate,version=12)
+        for group in ('weights','target'):
+            for index,(new,old) in enumerate(zip(getattr(obj,group),getattr(source,group))):
+                new[:]=cls.expand_front_inputs(old) if index==0 else old
+        obj.rng.bit_generator.state=source.rng.bit_generator.state
+        for name in ('episodes','decisions','updates','best_kills','dos_rng'): setattr(obj,name,getattr(source,name))
+        return obj

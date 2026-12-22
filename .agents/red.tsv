@@ -36,9 +36,9 @@ F	54	projects/3D/SHOW3D.CPP	Visor OBJ con luz direccional o colores por cara, gi
 F	15	projects/3D/TRIGLUT.H	Tabla trigonométrica y funciones auxiliares
 F	88	projects/Arcade_IA/README.md	Estructura, recursos, comandos y dependencias compartidas del juego
 F	111	projects/Arcade_IA/audio/sounds.json	Dos pistas y efectos de combate, municion agotada, seleccion y movimiento
-F	75	projects/Arcade_IA/config/navia.ini	Limites native11, SGD, evaluacion, recuperacion y feedback; conserva training de v9
+F	75	projects/Arcade_IA/config/navia.ini	M de nueve horas con inicio elegido; parametros L/v9 conservados
 F	76	projects/Arcade_IA/docs/ENTRENAMIENTO_NAVIA.md	Uso vigente, entradas continuas, curriculum y limites de validacion
-F	125	projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md	Arranque L/v11, importacion explicita, ejercicios y evaluacion sin exploracion
+F	125	projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md	Arranque M/v12, compatibilidad L, F3, ejercicios y evaluacion
 F	64	projects/Arcade_IA/docs/IA_ARCADE.md	Diseno, recompensas, comandos y limites del aprendizaje de NAVIA
 F	58	projects/Arcade_IA/docs/JUEGO_ARCADE.md	Plan, controles, persistencia y validacion del arcade 3D
 F	77	projects/Arcade_IA/docs/PLAN_NAVIA_NATIVO.md	Plan previo al entrenamiento nativo y su contrato DOS
@@ -50,23 +50,27 @@ F	59	projects/Arcade_IA/models/bala.obj	Proyectil octaedrico de 6 vertices y 8 t
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, entrada con camara orbital, HUD, vida verde, audio y configuracion IA
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, audio, configuracion IA y selector persistente de entrenamientos
+F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo paginado L/M, carga validada y eleccion DOS persistente
+F	134	projects/Arcade_IA/src/NAVDBG.H	F3: esferas fisicas, limites, sensores activos y previa punteada de alas M
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
-F	120	projects/Arcade_IA/src/NAVKEY.H	21 entradas, cinco teclas y Q factorizado; L/v11 y K/v10 aislados
-F	70	projects/Arcade_IA/src/NAVNET.H	Arquitectura/persistencia L/v11, K/v10 y redes antiguas v4/6/8
+F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia M de 25 entradas y L/K de 21; cinco teclas y Q factorizado
+F	70	projects/Arcade_IA/src/NAVNET.H	Arquitectura/persistencia M/v12, L/K y redes antiguas aisladas
 F	72	projects/Arcade_IA/src/NAVPAR.H	NAVCOOR6/NAVEXP05 continuo, transacciones y recibos; lectores anteriores aislados
 F	69	projects/Arcade_IA/src/NAVPOL.H	Sensores y control compartidos; cinco teclas nuevas y acciones antiguas aisladas
 F	82	projects/Arcade_IA/tools/ai/__init__.py	Paquete del entrenador numerico NAVIA sin interfaz
-F	131	projects/Arcade_IA/tools/ai/adaptive.py	Estancamiento, refuerzo y ramas control/candidato reanudables con presupuesto y seleccion segura
+F	131	projects/Arcade_IA/tools/ai/adaptive.py	Rota deficits, amplia propuestas/bloques y compara ramas reanudables con presupuesto
 F	83	projects/Arcade_IA/tools/ai/environment.py	Simulacion ARCADE v9 de alcance 180 y compatibilidad v5/7 de alcance 360
 F	130	projects/Arcade_IA/tools/ai/feedback.py	Calibracion reanudable y adopcion acotada de feedback contrastado sin reiniciar busqueda
+F	133	projects/Arcade_IA/tools/ai/model_catalog.py	Catalogo L/M solo por fecha, LAST por tanda y respaldos conservados
 F	84	projects/Arcade_IA/tools/ai/network.py	Redes softsign, formatos versionados y persistencia atomica con reintentos Windows
 F	85	projects/Arcade_IA/tools/ai/requirements.txt	Dependencia NumPy fijada para el Python local
-F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/v11, recompensas de ejercicios y practica por deficit con refuerzo conservado
-F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD proyectado L/v11, guia auxiliar de paredes, exploracion legal y recuperacion de politica
-F	86	projects/Arcade_IA/tools/ai/train.py	Entrada L/v11 habitual, servicios de persistencia y variante explicita native-v9
-F	129	projects/Arcade_IA/tools/ai/train_sectors.py	L/v11 lessons5: guia paredes, recuperacion SKILLS y ajustes contrastados reanudables
+F	127	projects/Arcade_IA/tools/ai/sector_environment.py	Fisica L/M, sectores, sondas de alas y ejercicios por deficit
+F	128	projects/Arcade_IA/tools/ai/sector_network.py	SGD L/M, transferencia explicita 21->25 entradas y guias desde sensores
+F	86	projects/Arcade_IA/tools/ai/train.py	Entrada M/v12 habitual y variantes L/v11/v9; servicios compartidos
+F	129	projects/Arcade_IA/tools/ai/train_sectors.py	M/v12 y L/v11: inicio elegido, ejercicios, ajustes, cierre medido y catalogo
+F	135	projects/Arcade_IA/tools/ai/training_start.py	Terminal: continuar por fecha o desde cero; decisiones explicitas para procesos sin terminal
 F	87	projects/Arcade_IA/tools/linux/train_arcade_ai.py	Entrada Linux al entrenamiento numerico compartido
 F	71	projects/Arcade_IA/tools/windows/live_arcade.py	Aisla NAVIA; lanza experiencias, verifica DONE/IMPORT/ACK y supervisa observadores
 F	68	projects/Arcade_IA/tools/windows/train_arcade_ai.py	Entrada Windows al entrenador nativo; conserva DOS con --legacy
@@ -298,6 +302,7 @@ E	58	d	107
 E	58	d	111
 E	58	d	118
 E	58	d	119
+E	58	d	134
 E	61	c	49
 E	61	c	50
 E	61	c	65
@@ -305,9 +310,13 @@ E	61	c	69
 E	61	c	70
 E	61	c	78
 E	61	c	107
+E	61	c	132
+E	61	c	134
 E	61	i	50
 E	61	i	69
 E	61	i	107
+E	61	i	132
+E	61	i	134
 E	61	r	57
 E	61	r	59
 E	61	r	60
@@ -327,6 +336,8 @@ E	63	r	70
 E	63	r	107
 E	63	r	111
 E	63	r	119
+E	63	r	132
+E	63	r	134
 E	63	t	61
 E	64	d	23
 E	64	d	38
@@ -362,6 +373,8 @@ E	67	r	59
 E	67	r	60
 E	67	r	69
 E	67	r	70
+E	67	r	132
+E	67	r	134
 E	67	t	61
 E	67	t	65
 E	67	t	66
@@ -399,6 +412,8 @@ E	73	t	72
 E	74	c	68
 E	74	i	23
 E	74	r	73
+E	74	r	132
+E	74	r	134
 E	74	t	65
 E	74	t	71
 E	74	t	72
@@ -432,6 +447,8 @@ E	81	i	82
 E	81	i	83
 E	81	i	84
 E	81	r	80
+E	81	r	132
+E	81	r	134
 E	81	t	23
 E	81	t	78
 E	81	t	83
@@ -516,6 +533,8 @@ E	121	c	72
 E	121	c	120
 E	121	i	65
 E	122	r	121
+E	122	r	132
+E	122	r	134
 E	123	c	61
 E	123	c	65
 E	123	c	69
@@ -523,8 +542,11 @@ E	123	c	72
 E	123	c	120
 E	123	i	65
 E	124	r	123
+E	124	r	132
+E	124	r	134
 E	125	d	23
 E	125	d	44
+E	125	d	61
 E	125	d	65
 E	125	d	68
 E	125	d	75
@@ -532,23 +554,32 @@ E	125	d	87
 E	125	d	126
 E	125	d	130
 E	125	d	131
+E	125	d	132
+E	125	d	133
+E	125	d	134
+E	125	d	135
 E	127	c	83
 E	127	i	83
 E	127	i	130
 E	128	c	84
 E	128	i	84
+E	128	i	127
 E	129	c	84
 E	129	c	86
 E	129	c	127
 E	129	c	128
 E	129	c	130
 E	129	c	131
+E	129	c	133
+E	129	c	135
 E	129	i	84
 E	129	i	86
 E	129	i	127
 E	129	i	128
 E	129	i	130
 E	129	i	131
+E	129	i	133
+E	129	i	135
 E	129	r	75
 E	130	c	128
 E	130	i	128
@@ -556,3 +587,13 @@ E	131	c	127
 E	131	c	128
 E	131	i	127
 E	131	i	128
+E	132	c	69
+E	132	c	70
+E	133	c	84
+E	133	c	86
+E	133	c	128
+E	133	i	84
+E	133	i	86
+E	133	i	128
+E	134	c	61
+E	134	c	69

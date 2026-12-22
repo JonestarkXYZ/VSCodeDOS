@@ -73,21 +73,21 @@ class Learner:
     def __init__(self, seed=1, hidden=2, width=16, capacity=32768, rate=.0003, version=9):
         if not 1<=hidden<=3 or not 4<=width<=16 or not 128<=capacity<=1000000:
             raise ValueError('Arquitectura o capacidad fuera de rango')
-        if version not in (5,7,9,11): raise ValueError('Version de red no admitida')
-        if version==11 and type(self) is Learner:
+        if version not in (5,7,9,11,12): raise ValueError('Version de red no admitida')
+        if version in (11,12) and type(self) is Learner:
             raise ValueError('L/v11 requiere SectorLearner; no reinterpretar sus cinco teclas como v9')
         self.version=version
         self.hidden=hidden; self.width=width; self.capacity=capacity; self.rate=rate
-        self.margin=0 if version in (7,9,11) else .005
+        self.margin=0 if version in (7,9,11,12) else .005
         self.rng=np.random.default_rng(seed); self.decisions=self.episodes=self.updates=self.best_kills=0
         self.count=self.head=0
-        inputs,outputs=(21,6) if version==11 else (32,10)
+        inputs,outputs=((25 if version==12 else 21),6) if version in (11,12) else (32,10)
         sizes=[inputs]+[width]*hidden+[outputs]
         self.weights=[]
         for i,(a,b) in enumerate(zip(sizes,sizes[1:])):
             w=np.zeros((b,a+1),np.float32)
             if i<hidden: w[:,:a]=self.rng.uniform(-np.sqrt(6/a),np.sqrt(6/a),(b,a))
-            if version in (7,9,11): np.clip(w,-1,1,out=w)
+            if version in (7,9,11,12): np.clip(w,-1,1,out=w)
             self.weights.append(w)
         self.target=[w.copy() for w in self.weights]
         self.m=[np.zeros_like(w) for w in self.weights]; self.v=[w.copy() for w in self.m]
@@ -98,12 +98,12 @@ class Learner:
     def forward(self, states, weights=None, cache=False):
         states=np.asarray(states,np.float32)
         if not np.isfinite(states).all(): raise ValueError('Entrada neuronal no finita')
-        if self.version in (7,9,11): states=np.clip(states,-1,1)
+        if self.version in (7,9,11,12): states=np.clip(states,-1,1)
         activations=[states]
         weights=self.weights if weights is None else weights
         for i,w in enumerate(weights):
             values=states@w[:,:-1].T+w[:,-1]
-            states=(softsign(values) if self.version in (7,9,11) else
+            states=(softsign(values) if self.version in (7,9,11,12) else
                     np.where(values>=0,values,.01*values) if i<self.hidden else values)
             activations.append(states)
         return activations if cache else states
@@ -181,7 +181,7 @@ class Learner:
         temporary=path.with_name(path.name+'.tmp')
         with temporary.open('wb') as stream:
             # Replay L/v11 sin comprimir: el guardado no dedica CPU a comprimir megabytes.
-            save_npz=np.savez if self.version==11 else np.savez_compressed
+            save_npz=np.savez if self.version in (11,12) else np.savez_compressed
             save_npz(stream,**arrays); stream.flush(); os.fsync(stream.fileno())
         replace_file(temporary,path)
 
@@ -189,7 +189,7 @@ class Learner:
     def load(cls, path):
         with np.load(path,allow_pickle=False) as data:
             meta=json.loads(str(data['meta']))
-            if meta['format'] not in (5,7,9,11): raise ValueError('No es un entrenamiento NAVIA compatible')
+            if meta['format'] not in (5,7,9,11,12): raise ValueError('No es un entrenamiento NAVIA compatible')
             obj=cls(hidden=meta['hidden'],width=meta['width'],capacity=meta['capacity'],rate=meta['rate'],version=meta['format'])
             obj.margin=meta.get('margin',.005)
             if not 0<=obj.margin<=1: raise ValueError('Margen de accion invalido')
@@ -199,14 +199,14 @@ class Learner:
                 for i,w in enumerate(getattr(obj,group)):
                     stored=data[f'{group}_{i}']
                     if stored.shape!=w.shape or not np.isfinite(stored).all(): raise ValueError('Pesos invalidos')
-                    if group in ('weights','target') and np.abs(stored).max()>(1 if obj.version in (7,9,11) else 8): raise ValueError('Pesos fuera de rango')
+                    if group in ('weights','target') and np.abs(stored).max()>(1 if obj.version in (7,9,11,12) else 8): raise ValueError('Pesos fuera de rango')
                     if group=='v' and (stored<0).any(): raise ValueError('Estado Adam invalido')
                     w[:]=stored
             for name in obj.replay_fields:
                 arr=data[name]
                 if arr.shape!=getattr(obj,name)[:obj.count].shape or not np.isfinite(arr).all(): raise ValueError('Replay invalido')
                 if name in ('states','next') and (np.abs(arr)>1.0001).any(): raise ValueError('Entradas fuera de rango')
-                if name=='actions' and ((arr<0)|(arr>=(32 if obj.version==11 else 10))).any(): raise ValueError('Accion de replay invalida')
+                if name=='actions' and ((arr<0)|(arr>=(32 if obj.version in (11,12) else 10))).any(): raise ValueError('Accion de replay invalida')
                 getattr(obj,name)[:obj.count]=arr
             obj.rng.bit_generator.state=meta['rng']
             return obj,meta['extra']

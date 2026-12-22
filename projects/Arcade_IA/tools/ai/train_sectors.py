@@ -1,5 +1,5 @@
 # Python local: environments/windows/venv/Scripts/python.exe (Linux: venv/bin/python).
-"""Entrenamiento central L/v11 sin ventanas, con ejercicios y evaluacion separada."""
+"""Entrenamiento M/v12 habitual y L/v11 explicito, sin ventanas y con evaluacion separada."""
 from __future__ import annotations
 import argparse
 import configparser
@@ -17,7 +17,45 @@ import traceback
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT.parents[1]
-TRAINING_PROFILE='L11-lessons5-guided-skills-sgd'
+TRAINING_PROFILE='L11-lessons6-observable-guidance-sgd'
+
+
+def start_hull(source,metadata,folder,settings):
+    """Crear M en carpeta nueva, con politica/feedback L conservados y respaldo inicial."""
+    import numpy as np
+    from projects.Arcade_IA.tools.ai.sector_network import SectorLearner
+    from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
+    source.export(folder/'INITIAL.Q')
+    learner=SectorLearner.from_sectors(source,settings.getint('replay_capacity'),
+                                       settings.getfloat('learning_rate'),settings.getint('seed'))
+    meta=dict(initial_sha256=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest(),
+              progress=metadata.get('progress',0),transfer=dict(source='L/v11',
+              decisions=source.decisions,policy_only=True,old_evidence=False))
+    if metadata.get('feedback'):
+        saved=RewardFeedback.continue_saved(metadata['feedback'],source.decisions,learner.decisions,project=True)
+        if saved.get('anchor'):
+            for group in ('weights','target'):
+                saved['anchor'][group][0]=SectorLearner.expand_front_inputs(
+                    np.asarray(saved['anchor'][group][0],np.float32)).tolist()
+        meta['feedback']=saved
+    print('M/v12: transferencia explicita desde L; pesos/feedback conservados. '
+          'Replay, escenas y evaluaciones nuevos; L original intacto.',flush=True)
+    return learner,meta
+
+
+def start_saved(source,metadata,folder,settings,version):
+    """Continuar pesos elegidos fuera de la carpeta actual, con memoria y referencias nuevas."""
+    from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
+    if source.version==11 and version==12: return start_hull(source,metadata,folder,settings)
+    if source.version!=version: raise ValueError('La IA elegida usa otra version de sensores')
+    source.export(folder/'INITIAL.Q'); source.count=source.head=0
+    source.rate=settings.getfloat('learning_rate')
+    meta=dict(initial_sha256=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest(),
+              progress=metadata.get('progress',0),transfer=dict(source='IA elegida',policy_only=True))
+    if metadata.get('feedback'):
+        meta['feedback']=RewardFeedback.continue_saved(metadata['feedback'],source.decisions,
+                                                       source.decisions,project=True)
+    return source,meta
 
 
 class TrainingStopped(Exception):
@@ -37,9 +75,11 @@ def backup_training(folder,label):
     backup.mkdir(parents=True)
     for name in ('LAST.npz','BEST.npz','BEST.PREV.npz','BEST.Q','CANDIDATE.Q','INITIAL.Q',
                  'STATUS.json','METRICS.jsonl','RESULTADO.LOG','RESULTADO.json',
-                 'FEEDBACK.jsonl','FEEDBACK_BEST.json','RECOVERY.jsonl','SKILLS.npz'):
+                 'FEEDBACK.jsonl','FEEDBACK_BEST.json','RECOVERY.jsonl','SKILLS.npz','SKILLS.Q','ADAPTIVE.jsonl'):
         path=folder/name
         if path.exists(): shutil.copy2(path,backup/name)
+    for path in folder.glob('ADAPT-*.npz'):
+        shutil.copy2(path,backup/path.name)
     return backup
 
 
@@ -59,9 +99,9 @@ def migrate_lessons(learner,meta,folder):
 
 
 def migrate_stability(learner,meta,folder,contract):
-    """Actualizar lessons1..4 conservando LAST y su feedback, sin anclarse al BEST inmovil."""
+    """Actualizar ejercicios conservando LAST/feedback; las mediciones antiguas no son comparables."""
     import numpy as np
-    backup=backup_training(folder,'lessons5-skills')
+    backup=backup_training(folder,'lessons6-observable')
     saved_feedback=meta.get('feedback')
     projection_changed=not learner.controls_projected()
     if projection_changed: learner.project_controls(include_target=True)
@@ -79,6 +119,11 @@ def migrate_stability(learner,meta,folder,contract):
                                                        learner.decisions,project=projection_changed)
     if meta.get('curriculum'):
         meta['curriculum']['scores']=[0.]*4; meta['curriculum']['passes']=[0]*4
+        meta['curriculum']['practice_boost']=[0.]*4
+    if meta.get('adaptive'):
+        # Archivar una rama pendiente antes de invalidar sus ejercicios y referencia.
+        meta['adaptive'].update(reference=None,stale=0,ready=False,boosted=False,trial=None,
+                                focus=None,focus_cursor=0,rejection_streak=0,last_change=learner.decisions)
     if meta.get('recovery'):
         meta['recovery']['bad_evaluations']=0; meta['recovery']['profile_count']=0
     previous=meta.get('contract',{}).get('profile')
@@ -87,7 +132,7 @@ def migrate_stability(learner,meta,folder,contract):
                 best_complete=False,best_eligible=False,
                 migration=dict(source='LAST',backup=str(backup),profile=TRAINING_PROFILE,previous_profile=previous,
                                feedback_preserved=True))
-    print(f'Actualizando a lessons5 desde LAST: pesos, feedback, contadores/RNG conservados; '
+    print(f'Actualizando a lessons6 desde LAST: pesos, feedback, contadores/RNG conservados; '
           f'{removed} muestras obsoletas retiradas. Respaldo: {backup}',flush=True)
 
 
@@ -259,7 +304,7 @@ def evaluate(learner,count=32,first=100000,policy='network',lesson=0,cancel=None
     reports=[]; histogram=np.zeros(32,np.int64)
     for offset in range(0,count,128):
         size=min(128,count-offset)
-        env=SectorBatch(size,seed=first+offset,independent=True)
+        env=SectorBatch(size,seed=first+offset,independent=True,version=learner.version)
         if lesson: env.reset(np.arange(size),lessons=np.full(size,lesson,np.int8))
         finished=np.zeros(size,bool)
         while not finished.all():
@@ -361,7 +406,7 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
             best=dict(quality=extra.get('quality'),eligible=bool(extra.get('eligible')),
                       curriculum_complete=bool(extra.get('curriculum_complete')),decisions=meta['decisions'],
                       current_rules=extra.get('contract',{}).get('profile')==TRAINING_PROFILE,
-                      model=f"L{meta['hidden']}{meta['width']:02d}.Q",holdout=None,selected=False)
+                      model=f"{'M' if meta['format']==12 else 'L'}{meta['hidden']}{meta['width']:02d}.Q",holdout=None,selected=False)
             if (folder/'BEST.Q').exists():
                 digest=hashlib.sha256((folder/'BEST.Q').read_bytes()).hexdigest()
                 path=folder/f"HOLDOUT-{digest}-{settings.getint('holdout_episodes')}.json"
@@ -372,7 +417,7 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
                 target=ROOT/'logs/ai'/best['model']; selection=ROOT/'logs/ai/NET.CFG'
                 if target.exists() and selection.exists():
                     shape=selection.read_text(encoding='ascii').split()
-                    best['selected']=(shape==[str(meta['hidden']),str(meta['width']),'11'] and
+                    best['selected']=(shape==[str(meta['hidden']),str(meta['width']),str(meta['format'])] and
                                       hashlib.sha256(target.read_bytes()).hexdigest()==digest)
         except (OSError,ValueError,KeyError) as exc:
             best=dict(read_error=str(exc))
@@ -384,7 +429,7 @@ def final_report(folder,learner,quality,quality_decisions,curriculum,skill_resul
                 current_evaluation=current,evaluated_decisions=quality_decisions,quality=quality,
                 curriculum=snapshot,skills=skill_results,best=best,deployment=deployment,
                 scope='Simulador numerico; partidas con limite de tiempo. No garantiza puntaje futuro en ARCADE.')
-    lines=['','RESULTADO FINAL NAVIA L/v11',f'Fin: {reason}',f'Red actual: {verdict}']
+    lines=['',f'RESULTADO FINAL NAVIA v{learner.version}',f'Fin: {reason}',f'Red actual: {verdict}']
     if recovery is not None:
         lines.append(f"Recuperaciones del perfil: {recovery.get('profile_count',0)} "
                      f"(historicas: {recovery['count']}); tasa efectiva: {learner.rate:g}.")
@@ -517,18 +562,18 @@ def deploy(folder,settings,cancel=None):
     with writer(ai):
         if (ai/'NAVIA.LCK').exists():
             raise RuntimeError('Cierra el entrenamiento DOS antes de desplegar; sus archivos siguen en uso.')
-        name=f'L{learner.hidden}{learner.width:02d}.Q'; target=ai/name
+        name=f'{"M" if learner.version==12 else "L"}{learner.hidden}{learner.width:02d}.Q'; target=ai/name
         backup=ai/'archive'/datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S-%f-before-native11')
         backup.mkdir(parents=True)
         for old in (target,ai/'NET.CFG',ROOT/'config/NAVIA.CFG'):
             if old.exists(): shutil.copy2(old,backup/old.name)
         if target.exists(): atomic_bytes(target.with_suffix('.BAK'),target.read_bytes())
         atomic_bytes(target,data)
-        atomic_bytes(ai/'NET.CFG',f'{learner.hidden} {learner.width} 11\n'.encode('ascii'))
+        atomic_bytes(ai/'NET.CFG',f'{learner.hidden} {learner.width} {learner.version}\n'.encode('ascii'))
         # ARCADE reconoce L/v11 por NET.CFG y no lo interpreta como NAVIA9.Q.
-        atomic_bytes(ROOT/'config/NAVIA.CFG',b'11\n')
+        atomic_bytes(ROOT/'config/NAVIA.CFG',f'{learner.version}\n'.encode('ascii'))
         write_json(ai/f'{target.stem}.VAL',result)
-    print('Modelo L/v11 desplegado. ARCADE: Configuracion > IA > Cargar modelo.',flush=True)
+    print(f'Modelo v{learner.version} desplegado. ARCADE: Configuracion > IA > Elegir entrenamiento.',flush=True)
 
 
 def train(args,settings,folder):
@@ -537,6 +582,7 @@ def train(args,settings,folder):
     from projects.Arcade_IA.tools.ai.sector_environment import SectorBatch,Lessons
     from projects.Arcade_IA.tools.ai.feedback import RewardFeedback
     from projects.Arcade_IA.tools.ai.adaptive import AdaptiveTraining
+    from projects.Arcade_IA.tools.ai.model_catalog import publish_catalog
     from projects.Arcade_IA.tools.ai.train import writer,orderly_interrupts,write_json
     with writer(folder),orderly_interrupts() as stop_requested,ProgressDisplay() as display:
         started=time.perf_counter()
@@ -545,6 +591,9 @@ def train(args,settings,folder):
         time_limit=(settings.getfloat('time_hours',fallback=0)*3600
                     if requested_steps==0 and args.episodes is None else 0.)
         deadline=started+time_limit if time_limit else None
+        # Reservar el cierre para medir LAST, sin superar el plazo real de la tanda.
+        final_reserve=min(settings.getfloat('final_evaluation_seconds',fallback=30),time_limit*.05)
+        final_window=lambda: deadline is not None and time.perf_counter()>=deadline-final_reserve
         mode=('episodes' if args.episodes is not None else 'time' if deadline is not None else
               'steps' if requested_steps else 'continuous')
         finish_reason='limite de episodios' if mode=='episodes' else 'limite de decisiones'
@@ -567,32 +616,52 @@ def train(args,settings,folder):
             return False
 
         meta={}; checkpoint=folder/'LAST.npz'
-        if checkpoint.exists():
+        start_description=('DESDE CERO' if args.new else 'CONTINUAR IA GUARDADA' if args.resume_from else
+                           'CONTINUAR PESOS GUARDADOS' if args.import_model else 'CONTINUAR ENTRENAMIENTO')
+        if checkpoint.exists() and (args.new or (args.resume_from is not None and args.resume_from!=checkpoint) or
+                                    (args.resume and args.import_model is not None)):
+            backup=backup_training(folder,'inicio-elegido')
+            # Solo archivos ya copiados; no tocar el bloqueo ni los logs abiertos de consola.
+            for path in backup.iterdir():
+                if path.is_file(): (folder/path.name).unlink(missing_ok=True)
+            print(f'Estado anterior conservado en: {backup}',flush=True)
+        if args.resume_from is not None and args.resume_from!=checkpoint:
+            source,source_meta=SectorLearner.load(args.resume_from)
+            print(f'Inicio: CONTINUAR IA GUARDADA | {args.resume_from} | memoria nueva',flush=True)
+            learner,meta=start_saved(source,source_meta,folder,settings,args.model_version)
+        elif checkpoint.exists():
             if args.import_model: raise ValueError('--import-model solo se usa al iniciar una carpeta nueva')
+            print(f'Inicio: CONTINUAR ENTRENAMIENTO | {checkpoint} | estado completo',flush=True)
             learner,meta=SectorLearner.load(checkpoint)
         elif args.import_model:
+            print(f'Inicio: CONTINUAR PESOS GUARDADOS | {args.import_model}',flush=True)
             learner=SectorLearner.import_dos(args.import_model,capacity=settings.getint('replay_capacity'),
                                             rate=settings.getfloat('learning_rate'),seed=settings.getint('seed'))
             # Copia inmutable del punto de partida para impedir promover una regresion.
             learner.export(folder/'INITIAL.Q')
             meta['initial_sha256']=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest()
+            if args.model_version==12 and learner.version==11:
+                learner,meta=start_hull(learner,{},folder,settings)
         else:
+            print('Inicio: DESDE CERO | pesos, memoria y calibracion nuevos',flush=True)
             learner=SectorLearner(seed=settings.getint('seed'),hidden=settings.getint('hidden_layers'),
                                   width=settings.getint('width'),capacity=settings.getint('replay_capacity'),
-                                  rate=settings.getfloat('learning_rate'))
+                                  rate=settings.getfloat('learning_rate'),version=args.model_version)
             # Incluso una red nueva debe competir contra la L actualmente seleccionada.
             selection=ROOT/'logs/ai/NET.CFG'
             if selection.exists():
                 values=selection.read_text(encoding='ascii').split()
-                if len(values)==3 and values[2]=='11':
+                if len(values)==3 and values[2] in ('11','12'):
                     hidden,width=map(int,values[:2])
                     if not 1<=hidden<=3 or not 4<=width<=16:
                         raise ValueError('NET.CFG selecciona una arquitectura L/v11 invalida')
-                    previous=ROOT/'logs/ai'/f'L{hidden}{width:02d}.Q'
+                    previous=ROOT/'logs/ai'/f'{"M" if values[2]=="12" else "L"}{hidden}{width:02d}.Q'
                     if previous.exists():
                         reference=SectorLearner.import_dos(previous)
                         reference.export(folder/'INITIAL.Q')
                         meta['initial_sha256']=hashlib.sha256((folder/'INITIAL.Q').read_bytes()).hexdigest()
+        if learner.version!=args.model_version:
+            raise ValueError('Checkpoint de otra version de sensores; selecciona --native-v11 o una carpeta M nueva')
         count=args.environments or settings.getint('environments')
         contract=dict(profile=TRAINING_PROFILE,environments=count,
                       capacity=settings.getint('replay_capacity'),rate=settings.getfloat('learning_rate'),
@@ -603,12 +672,15 @@ def train(args,settings,folder):
                       epsilon_start=settings.getfloat('exploration_start'),epsilon_end=settings.getfloat('exploration_end'),
                       epsilon_steps=settings.getint('exploration_steps'),
                       lesson_exploration=settings.getfloat('lesson_exploration',fallback=.15),
-                      wall_guidance=settings.getfloat('wall_guidance',fallback=.5),
+                      wall_guidance=settings.getfloat('wall_guidance',fallback=.25),
+                      dodge_guidance=settings.getfloat('dodge_guidance',fallback=.25),
+                      recovery_guidance=settings.getfloat('recovery_guidance',fallback=.25),
                       recovery_patience=settings.getint('recovery_patience',fallback=3),
                       recovery_min_rate=settings.getfloat('recovery_min_rate',fallback=.0005))
         old_profile=meta.get('contract',{}).get('profile')
         migrate=old_profile in ('L11-lessons1-sgd-batch','L11-lessons2-sgd-batch',
-                               'L11-lessons3-feedback-sgd-batch','L11-lessons4-projected-stable-sgd')
+                               'L11-lessons3-feedback-sgd-batch','L11-lessons4-projected-stable-sgd',
+                               'L11-lessons5-guided-skills-sgd')
         if meta.get('contract') is not None and meta['contract']!=contract and not migrate:
             raise ValueError('Configuracion distinta del checkpoint L/v11; usa otra --folder.')
         if learner.capacity!=contract['capacity']:
@@ -622,10 +694,12 @@ def train(args,settings,folder):
             # INITIAL.Q conserva el modelo original; solo la nueva politica se proyecta.
             learner.project_controls(include_target=True)
         learner.wall_guidance=contract['wall_guidance']
+        learner.dodge_guidance=contract['dodge_guidance']
+        learner.recovery_guidance=contract['recovery_guidance']
         feedback=RewardFeedback(learner,settings,meta.get('feedback'))
         if not learner.controls_projected():
             raise ValueError('El checkpoint actual no conserva los controles vinculados.')
-        env=SectorBatch(count,seed=settings.getint('seed'),shaping=True)
+        env=SectorBatch(count,seed=settings.getint('seed'),shaping=True,version=learner.version)
         env.feedback=dict(feedback.factors)
         curriculum=Lessons(settings.getint('lesson_min_decisions'),settings.getfloat('lesson_success'),
                            settings.getfloat('normal_fraction'),meta.get('curriculum'))
@@ -653,7 +727,8 @@ def train(args,settings,folder):
             curriculum.passes=[0]*4; curriculum.scores=[0.]*4
         last_save=time.perf_counter(); last_status=last_save; last_status_warning=None
         feedback_published=False; last_feedback_warning=None
-        job=dict(state='running',pid=os.getpid(),version=11,profile=TRAINING_PROFILE,environments=count,
+        job=dict(state='running',pid=os.getpid(),version=learner.version,profile=TRAINING_PROFILE,environments=count,
+                 start_mode=start_description,
                  started_utc=started_utc,headless=True,mode=mode,time_limit_seconds=time_limit)
         stopped=False
 
@@ -745,12 +820,15 @@ def train(args,settings,folder):
             tuning=job['adaptive']; proposal=tuning['proposal']
             adaptive_lines=[f"Adaptacion: {tuning['phase']} | Sin avance: {tuning['stale']}/{tuning['patience']} | "
                             f"Cambios: {tuning['accepted']} aceptados, {tuning['rejected']} descartados"]
+            if tuning['focus']:
+                adaptive_lines[0]+=f" | Refuerzo: {tuning['focus']}"
             if proposal is not None:
                 adaptive_lines.append(f"Prueba {proposal['name']}: {proposal['before']:g} -> {proposal['after']:g} | "
                                       f"Bloque: {tuning['branch_steps']:,}/{tuning['branch_target']:,} steps | "
                                       f"Presupuesto: {duration(tuning['remaining_seconds'])}")
             details=[*adaptive_lines,*feedback_lines] if proposal is not None else [*feedback_lines,*adaptive_lines]
-            display.update([timer,f'{step} | {phase} | NAVIA L/v11',*details,
+            display.update([timer,f'{step} | {phase} | NAVIA {"M/v12" if learner.version==12 else "L/v11"}',
+                            f"Inicio: {job['start_mode']}",*details,
                             'Aciertos: '+', '.join(f'{name} {score:.0%}' for name,score in
                                 zip(('paredes','esquiva','punteria','recuperacion'),curriculum.scores)),
                             f"{job['decisions_per_second']:.0f} decisiones/s | Replay: {learner.count:,} / {learner.capacity:,}",
@@ -760,7 +838,8 @@ def train(args,settings,folder):
                             f"Fase: {job['curriculum']['name']}",
                             f"Tasa efectiva: {learner.rate:g} | Recuperaciones del perfil: {recovery['profile_count']}",
                             f"Ancla de habilidades: {'SKILLS' if skill_anchor else 'pendiente de paredes dominadas'} | "
-                            f"Guia paredes: {learner.wall_guidance:g}"],force=force)
+                            f"Guias paredes/esquiva/vida: {learner.wall_guidance:g}/"
+                            f"{learner.dodge_guidance:g}/{learner.recovery_guidance:g}"],force=force)
 
         def publish_feedback():
             """Publicar el perfil elegido; si esta bloqueado, LAST conserva los mismos datos."""
@@ -787,6 +866,17 @@ def train(args,settings,folder):
             else:
                 feedback_published=True
 
+        def catalog(complete=False):
+            """La lista del juego es auxiliar; un bloqueo no pierde el entrenamiento."""
+            if folder!=(ROOT/f'logs/ai/native{learner.version}').resolve(): return
+            try:
+                job['catalog_models']=publish_catalog(folder,complete=complete,session=started_utc)
+                job.pop('catalog_warning',None)
+            except (OSError,ValueError,RuntimeError) as exc:
+                job['catalog_warning']=str(exc)
+                print(f'AVISO: catalogo ARCADE pendiente; LAST conserva el aprendizaje. {exc}',
+                      file=sys.stderr,flush=True)
+
         def save():
             extra=dict(contract=contract,curriculum=curriculum.snapshot(),environment=env.snapshot(),
                        progress=progress,update_credit=credit,champion=champion,stale=stale,
@@ -795,10 +885,12 @@ def train(args,settings,folder):
                        feedback=feedback.snapshot(),
                        adaptive=adaptive.snapshot(),
                        recovery=dict(recovery),migration=meta.get('migration'),
+                       transfer=meta.get('transfer'),
                        skill_anchor=skill_anchor,skill_pending=skill_pending,
                        initial_sha256=meta.get('initial_sha256'),last_quality=last_quality,
                        quality_decisions=quality_decisions)
-            learner.save(checkpoint,extra); learner.export(folder/'CANDIDATE.Q'); publish_feedback(); status()
+            learner.save(checkpoint,extra); learner.export(folder/'CANDIDATE.Q')
+            publish_feedback(); catalog(); status()
 
         def measure_adaptive(candidate,episodes,first,cancel):
             """Semillas de ajuste separadas; la aprobacion mantiene su holdout intacto."""
@@ -818,7 +910,7 @@ def train(args,settings,folder):
                 selected=adaptive.run(learner,env,curriculum,progress,credit,feedback,contract,
                                       settings.getint('warmup_decisions'),settings.getfloat('save_seconds'),
                                       measure_adaptive,cancelled,save,
-                                      lambda phase:show(phase,force=True),TrainingStopped)
+                                      lambda phase:show(phase,force=True),TrainingStopped,final_window=final_window)
             finally:
                 compute_seconds+=time.perf_counter()-begun
             if selected is not None:
@@ -840,7 +932,7 @@ def train(args,settings,folder):
             adaptive.complete(learner.decisions)
             save(); adaptive.cleanup(); show('Entrenando',force=True)
 
-        print(f'NAVIA L/v11: {count} simulaciones numericas, un aprendiz, replay {learner.capacity}.',flush=True)
+        print(f'NAVIA v{learner.version}: {count} simulaciones numericas, un aprendiz, replay {learner.capacity}.',flush=True)
         print('Sin ventanas. Ctrl+C guarda; --status consulta; --stop solicita parada.',flush=True)
         print(f"Feedback {'reanudado' if meta.get('feedback') else 'nuevo'}: fase {feedback.phase}; "
               f"{feedback.accepted_trials+feedback.rejected_trials}/{feedback.config['trials']} pruebas; "
@@ -872,13 +964,28 @@ def train(args,settings,folder):
                 if cancelled():
                     stopped=finish_reason!='limite de tiempo'; break
                 if args.episodes and learner.episodes-episodes_start>=args.episodes: break
+                if final_window():
+                    show('Evaluacion final antes del cierre',force=True)
+                    begun=time.perf_counter()
+                    try:
+                        quality=evaluate(learner,contract['validation'],cancel=cancelled)
+                        measured_skills=skills(learner,contract['skill_episodes'],cancel=cancelled)
+                        if cancelled(): raise TrainingStopped()
+                    finally:
+                        validation_seconds+=time.perf_counter()-begun
+                    last_quality=quality; quality_decisions=learner.decisions; skill_results=measured_skills
+                    curriculum.consider(skill_results)
+                    finish_reason='limite de tiempo; evaluacion final completada'
+                    break
                 # Continuar primero una prueba parcial; no dejar que su base quede atras.
                 if feedback.phase=='final' and adaptive.wants_trial() and (adaptive.available() or
                         adaptive.state['trial'] is not None):
                     remaining=limit-learner.decisions if limit is not None else None
-                    needed=((adaptive.config['steps']+count-1)//count)*count
-                    bounded_out=bool(args.episodes) or (remaining is not None and remaining<needed)
                     pending=adaptive.state['trial']
+                    branch_steps=(pending['steps'] if pending is not None else min(10000000,
+                                  adaptive.config['steps']*2**min(2,adaptive.state['rejection_streak']//4)))
+                    needed=((branch_steps+count-1)//count)*count
+                    bounded_out=bool(args.episodes) or (remaining is not None and remaining<needed)
                     feedback_disabled=(pending is not None and pending['proposal']['kind']=='feedback' and
                                        not feedback.enabled)
                     if (bounded_out or feedback_disabled) and pending is not None:
@@ -994,6 +1101,7 @@ def train(args,settings,folder):
                                                   decisions=learner.decisions,curriculum=curriculum.snapshot())
                             learner.save(folder/'SKILLS.npz',dict(contract=contract,**candidate_anchor,
                                          feedback=feedback.summary(learner.decisions)))
+                            learner.export(folder/'SKILLS.Q')
                             # Publicar la referencia en LAST solo cuando el archivo ya existe completo.
                             skill_anchor=candidate_anchor
                             skill_pending=0
@@ -1072,13 +1180,14 @@ def train(args,settings,folder):
             show('Error' if job['state']=='failed' else finish_reason,force=True)
             display.finish()
         deployment=dict(state='not_requested',message='Automatico desactivado; no se solicito desplegar.')
-        if folder!=(ROOT/'logs/ai/native11').resolve():
+        if folder!=(ROOT/f'logs/ai/native{learner.version}').resolve():
             deployment['message']='Carpeta de experimento; no se despliega automaticamente.'
         elif not (folder/'BEST.npz').exists():
             deployment['message']='Sin mejor candidato disponible para desplegar.'
         if (settings.getboolean('auto_deploy') and not args.no_deploy and
-                folder==(ROOT/'logs/ai/native11').resolve() and (folder/'BEST.npz').exists()):
+                folder==(ROOT/f'logs/ai/native{learner.version}').resolve() and (folder/'BEST.npz').exists()):
             try:
+                if finish_reason.startswith('limite de tiempo'): raise TrainingStopped()
                 deploy(folder,settings,cancel=cancelled)
                 deployment=dict(state='deployed',message='Mejor candidato aprobado y seleccionado para ARCADE.')
             except TrainingStopped:
@@ -1091,6 +1200,7 @@ def train(args,settings,folder):
         job['result_report']=final_report(folder,learner,last_quality,quality_decisions,curriculum,
                                            skill_results,baselines,settings,finish_reason,deployment,feedback,
                                            recovery=recovery,skill_anchor=skill_anchor,adaptive=adaptive)
+        catalog(complete=True)
         status()
         # Ultima linea breve tras guardar e informar: el cierre queda visible.
         print(f'NAVIA FINALIZADO | {finish_reason} | Aprendizaje guardado en {checkpoint}',flush=True)
@@ -1099,31 +1209,42 @@ def train(args,settings,folder):
 
 def main(argv=None):
     """Separar gestion/evaluacion/entrenamiento; no iniciar simulaciones para --status."""
+    global TRAINING_PROFILE
     from projects.Arcade_IA.tools.ai.train import dependencies,ConsoleLog,writer
     parser=argparse.ArgumentParser(description=__doc__)
     actions=parser.add_mutually_exclusive_group()
-    for name in ('status','stop','background','deploy'): actions.add_argument('--'+name,action='store_true')
+    for name in ('status','stop','background','deploy','catalog'): actions.add_argument('--'+name,action='store_true')
     actions.add_argument('--evaluate',type=int); actions.add_argument('--random',type=int)
     actions.add_argument('--skills',action='store_true')
     parser.add_argument('--steps',type=int); parser.add_argument('--episodes',type=int)
     parser.add_argument('--environments',type=int)
     parser.add_argument('--import-model',type=Path,help='Importar L*.Q en una carpeta nueva, conservando el original.')
-    parser.add_argument('--folder',type=Path,default=ROOT/'logs/ai/native11')
+    start=parser.add_mutually_exclusive_group()
+    start.add_argument('--new',action='store_true',help='Pesos y calibracion nuevos; conservar estado anterior en respaldo.')
+    start.add_argument('--resume',action='store_true',help='Continuar la carpeta actual o la IA guardada mas reciente.')
+    parser.add_argument('--resume-from',type=Path,help='Continuar pesos/feedback del checkpoint NPZ elegido.')
+    parser.add_argument('--native-v11',action='store_true',help='Conservar L/v11 y sus ocho sectores.')
+    parser.add_argument('--folder',type=Path)
     parser.add_argument('--config',type=Path,default=ROOT/'config/navia.ini')
     parser.add_argument('--no-deploy',action='store_true')
     parser.add_argument('--log-redirected',action='store_true',help=argparse.SUPPRESS)
-    args=parser.parse_args(argv); folder=args.folder.resolve()
+    args=parser.parse_args(argv)
+    args.model_version=11 if args.native_v11 else 12
+    TRAINING_PROFILE=('L11-lessons6-observable-guidance-sgd' if args.native_v11 else
+                      'M12-lessons6-wing-probes-sgd')
+    folder=(args.folder or ROOT/f'logs/ai/native{args.model_version}').resolve()
     if args.status:
         path=folder/'STATUS.json'
-        print(path.read_text(encoding='utf-8') if path.exists() else 'Sin entrenamiento L/v11 guardado.')
+        print(path.read_text(encoding='utf-8') if path.exists() else f'Sin entrenamiento v{args.model_version} guardado.')
         return 0
     if args.stop:
         folder.mkdir(parents=True,exist_ok=True); (folder/'STOP').write_text('stop\n',encoding='ascii')
         print('Parada solicitada; el aprendiz guardara entre lotes.'); return 0
     dependencies()
     settings=configparser.ConfigParser(); settings.read(args.config,encoding='utf-8')
-    if 'native11' not in settings: parser.error('Falta la seccion [native11] en --config')
-    training=settings['native11']
+    section=f'native{args.model_version}'
+    if section not in settings: parser.error(f'Falta la seccion [{section}] en --config')
+    training=settings[section]
     for key,lower,upper in (('environments',1,512),('replay_capacity',1024,1000000),('batch_size',4,4096),
                             ('hidden_layers',1,3),('width',4,16),('train_every',1,100000),('updates_per_train',1,64),
                             ('warmup_decisions',128,1000000),('evaluate_every',128,100000000),
@@ -1141,7 +1262,9 @@ def main(argv=None):
     training.getboolean('feedback_enabled',fallback=True)
     training.getboolean('adaptive_enabled',fallback=True)
     if not (0<training.getfloat('learning_rate')<=.1 and 0<training.getfloat('lesson_success')<=1 and
-            0<training.getfloat('wall_guidance',fallback=.5)<=2 and
+            all(0<=training.getfloat(key,fallback=.25)<=2 for key in
+                ('wall_guidance','dodge_guidance','recovery_guidance')) and
+            5<=training.getfloat('final_evaluation_seconds',fallback=30)<=600 and
             0<training.getfloat('recovery_min_rate',fallback=.0005)<=training.getfloat('learning_rate') and
             .1<=training.getfloat('normal_fraction')<=.9 and 5<=training.getfloat('save_seconds')<=3600 and
             0<=training.getfloat('exploration_end')<=training.getfloat('exploration_start')<=1 and
@@ -1161,16 +1284,31 @@ def main(argv=None):
     if args.episodes is not None and args.episodes<0: parser.error('--episodes debe ser >=0')
     if args.environments is not None and not 1<=args.environments<=512: parser.error('--environments: 1..512')
     if args.import_model: args.import_model=args.import_model.resolve()
+    if args.resume_from: args.resume_from=args.resume_from.resolve()
+    is_training=not (args.catalog or args.deploy or args.evaluate is not None or args.random is not None or args.skills)
+    if is_training:
+        from projects.Arcade_IA.tools.ai.training_start import choose_start
+        choose_start(args,training,folder)
     if args.background:
         folder.mkdir(parents=True,exist_ok=True)
         actual=list(sys.argv[1:] if argv is None else argv)
+        # La eleccion interactiva ocurre en el padre; el hijo recibe una decision concreta.
+        if args.new and '--new' not in actual: actual.append('--new')
+        if args.resume and '--resume' not in actual: actual.append('--resume')
+        if args.resume_from and '--resume-from' not in actual: actual+=['--resume-from',str(args.resume_from)]
         command=[sys.executable,'-I','-B',str(ROOT/'tools/ai/train.py'),'--log-redirected',
                  *[v for v in actual if v!='--background'],'--folder',str(folder),'--config',str(args.config.resolve())]
         if args.import_model: command+=['--import-model',str(args.import_model)]
         options={'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {'start_new_session':True}
         with (folder/'stdout.log').open('ab') as stdout,(folder/'stderr.log').open('ab') as stderr:
             process=subprocess.Popen(command,cwd=WORKSPACE,stdout=stdout,stderr=stderr,**options)
-        print(f'Aprendiz L/v11 iniciado: PID {process.pid}.'); return 0
+        print(f'Aprendiz v{args.model_version} iniciado: PID {process.pid}.'); return 0
+    if args.catalog:
+        from projects.Arcade_IA.tools.ai.model_catalog import publish_catalog
+        with writer(folder):
+            result=publish_catalog(folder,archives=True,complete=True)
+        print(f"Catalogo ARCADE actualizado: {result} modelos; sin entrenar ni evaluar.")
+        return 0
     if args.deploy:
         with writer(folder): deploy(folder,training)
         return 0

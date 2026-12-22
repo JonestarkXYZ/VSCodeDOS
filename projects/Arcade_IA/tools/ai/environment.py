@@ -218,7 +218,7 @@ class Batch:
         self.cooldown = np.maximum(self.cooldown-running*dt,0)
         self.invulnerable = np.maximum(self.invulnerable-running*dt,0)
         old_ship = self.ship.copy()
-        if self.version==11:
+        if self.version in (11,12):
             # L: teclas W/A/S/D/Espacio simultaneas; las opuestas se cancelan.
             dx=((actions&8)!=0).astype(F)-((actions&2)!=0)
             dz=((actions&1)!=0).astype(F)-((actions&4)!=0)
@@ -232,7 +232,7 @@ class Batch:
         self.ship[:,2] = np.clip(self.ship[:,2]+dz*F(1.7)*running,-20,100)
         attempts = running & shooting & (self.cooldown<=0)
         firing = attempts & (self.ammo>0) & (~self.bactive).any(axis=1)
-        if self.version in (9,11): self.cooldown[attempts]=F(.18)
+        if self.version in (9,11,12): self.cooldown[attempts]=F(.18)
         rows=np.flatnonzero(firing); slots=np.argmax(~self.bactive[rows],axis=1)
         self.bullet[rows,slots]=self.ship[rows]; self.bullet[rows,slots,2]+=19
         self.bactive[rows,slots]=True; self.shots[rows]+=1; self.ammo[rows]-=1
@@ -272,13 +272,13 @@ class Batch:
         rows=np.flatnonzero(damage.any(axis=1)); cols=np.argmax(damage[rows],axis=1)
         self.active[rows,cols]=False; self.respawn[rows,cols]=1
         self.lives[rows]-=1; self.invulnerable[rows]=F(1.4)
-        if self.version==11: self.hits[rows]+=1
+        if self.version in (11,12): self.hits[rows]+=1
         valid=self.active & running[:,None]
         passed=valid & (self.rock[:,:,2]+self.radius<self.ship[:,None,2]-11)&(~self.passed)
         self.passed |= passed
         self.dodges+=(passed & self.threat & (~self.touched) & (self.lives[:,None]>0)).sum(axis=1)
-        behind=valid & (self.rock[:,:,2]<(-220 if self.version in (9,11) else -75))
+        behind=valid & (self.rock[:,:,2]<(-220 if self.version in (9,11,12) else -75))
         self.active[behind]=False; self.respawn[behind]=F(.2)
-        if self.version==11:
+        if self.version in (11,12):
             # El subtipo L anade el pickup sin duplicar colisiones de rocas/balas.
             self._update_life(old_ship,running,speed)

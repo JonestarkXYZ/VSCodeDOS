@@ -54,7 +54,7 @@ flowchart TD
     W --> NN{"NAVIA sin --legacy y sin compile/prepare-only?"}
     L --> NN
     NN -->|Si| NT["projects/Arcade_IA/tools/ai/train.py: escenarios numericos, aprender y validar"]
-    NT --> NB["native11: LAST y BEST separados; holdout antes de seleccionar L*.Q"]
+    NT --> NB["native12: LAST y BEST separados; holdout antes de seleccionar M*.Q"]
     NN -->|No| P["tools/build.py: validar y preparar ACTIVE + RUN.BAT"]
     P --> Q{"¿Selector activado en config/settings.ini?"}
     Q -->|Sí| S["FSSEL.EXE: reutilizar o compilar desde FSSEL.C"]
@@ -104,18 +104,35 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   Las pruebas de todos los proyectos estan en tests/ en la raiz.
   DOSBox monta esa carpeta como A: para modelos, seleccion y estado; C: conserva el build comun.
 - NAVIA con VSBOX_NATIVE_TRAINING usa projects/Arcade_IA/tools/ai/train.py por defecto:
-  train_sectors.py ejecuta L/v11 sin BGI, DOSBox ni selector. Un aprendiz central
+  train_sectors.py ejecuta M/v12 habitual sin BGI, DOSBox ni selector. Un aprendiz central
   procesa 128 simulaciones, replay de 65536 y SGD por lotes con frecuencia ligada
   a transiciones. Paredes, esquiva, punteria y recuperacion progresan por aciertos
   en escenarios reservados, con reinicios mixtos desde el inicio y repaso posterior.
-  SectorBatch comparte fisica con environment.py; SectorLearner conserva 21 entradas,
-  cinco teclas, valor interno, sectores y cabecera NAVNN09. native11 conserva LAST,
+  SectorBatch comparte fisica con environment.py; SectorLearner usa 25 entradas M y 21 L,
+  cinco teclas, valor interno, sectores y NAVNN10 para M/NAVNN09 para L. native12 conserva LAST,
   BEST, escenas, RNG, replay y metricas de bloqueo, inversiones y teclas. --import-model
   importa explicitamente L*.Q sin modificar el original. --evaluate y --skills no
   aprenden ni exploran. Despliegue tras ejercicios, validacion y holdout; respalda y
-  escribe L*.Q, NET.CFG y NAVIA.CFG=11. --native-v9 conserva native9 y su curriculum.
-  projects/Arcade_IA/config/navia.ini separa native11 y training. El uso actual esta
+  escribe M*.Q, NET.CFG y NAVIA.CFG=12. --native-v11 conserva L y --native-v9 conserva v9.
+  projects/Arcade_IA/config/navia.ini separa native12, native11 y training. El uso actual esta
   en projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md.
+  M/v12 conserva ocho sectores y agrega sondas +Z desde puntas nominales de alas:
+  x=+/-14.56,z=-9.36; radio conjunto mas margen8 y alcance180. Entradas 0..15
+  de sectores, 16..19 de alas y 20..24 posicion/municion. Solo continuar una L elegida
+  transfiere politica/feedback con columnas nuevas cero y INITIAL.Q como copia L;
+  no reutiliza replay/escenas/mediciones y no cambia la fuente. --native-v11
+  conserva native11 y el protocolo DOS L; M no usa NAVEXP06 ni NAVLIVE2.
+  training_start.py ofrece continuar una IA por fecha o desde cero (Enter: cero).
+  --new reinicia pesos/memoria/calibracion y respalda el estado previo;
+  --resume continua carpeta actual o ultima IA. NPZ externo conserva pesos/feedback
+  con escenas/memoria nuevas; Q conserva pesos/contadores. Sin terminal requiere
+  eleccion explicita, y background hereda la del padre. Panel/STATUS muestran modo.
+  M esta configurado para nueve horas; ninguna tanda se inicia en esta revision.
+  F3 en ARCADE alterna NAVDBG.H: esferas fisicas reales (radio nave11), limites,
+  sensores y bordes de sectores. Red anterior muestra alas propuestas en cian
+  punteado identificadas como previa; sin red muestra previa M completa.
+  No cambia fisica/acciones/RNG. Banking es visual; sondas nominales no giran.
+  Requiere recompilar; sin pruebas, compilacion DOS ni tanda en esta revision.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo
@@ -128,10 +145,12 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   NAVIA FINALIZADO queda al final tras guardar LAST e informe. STATUS
   conserva el avance. stdout.log y salidas redirigidas reciben texto sin ANSI,
   periodicamente cada cinco segundos y al cambiar de estado.
-  lessons5 admite steps=0 y time_hours (INI actual ocho horas, 0 para parada manual),
+  lessons6 admite steps=0 y time_hours (INI actual ocho horas, 0 para parada manual),
   cuenta regresiva y cancelacion durante mediciones. Guarda antes del informe;
   no inicia holdout al parar. En modo por tiempo/manual no aplica paciencia.
-  Repaso por deficit, suelo de exploracion de ejercicios .15 y dominio con dos
+  Reserva final de 30 s (maximo 5% del plazo) para medir LAST sin nuevo aprendizaje;
+  si no completa no atribuye a LAST una medicion anterior. No agrega holdout.
+  Repaso por deficit, suelo de exploracion de ejercicios .25 y dominio con dos
   mediciones consecutivas de todas las habilidades. Ayudas de recompensa solo
   al aprender; fallar ejercicios cuesta .5 y cada decision .005. Esquinas
   reconocen progreso por eje. Los cuatro ejercicios estan disponibles desde el
@@ -139,14 +158,18 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   y sesgos con margen neutral minimo .02: ningun eje activa ambos sentidos.
   Conserva quieto y movimientos axiales. Explora solo 18
   mascaras reales; formato NAVNN09 y lectores de modelos anteriores no cambian.
-  wall_guidance=.5 ajusta las salidas de movimiento solo en muestras de paredes:
-  aprende a recuperar 16 unidades de margen usando las posiciones ya observadas.
-  No sustituye acciones ni agrega sensores/reglas de pilotaje al juego.
-  Migrar lessons1..4 respalda checkpoints/informes/feedback y conserva LAST,
+  Guias .25 de paredes, esquiva y recuperacion solo en replay de su ejercicio:
+  paredes supervisa los ejes sin margen, evitando etiquetas de reposo generales.
+  Esquiva se enfrenta a indestructibles y recogida exige alinearse con una vida
+  desplazada 35..60 unidades. Las guias usan solo posicion/sectores ya observados.
+  Las guias no sustituyen acciones ni agregan reglas de pilotaje al juego.
+  Migrar lessons1..5 respalda checkpoints/informes/feedback/ramas y conserva LAST,
   hitos/progreso y contadores/RNG. Filtra solo ejercicios y mascaras opuestas
   antiguas del replay; mantiene experiencias normales legales. Reinicia escenas,
   mediciones/referencias y seleccion de ancla; restablece tasa inicial.
   Conserva fase/factores/tiempo/avance del feedback.
+  Invalida referencia/prueba adaptativa y refuerzos incompatibles con escenas nuevas;
+  preserva las cuentas historicas de intervenciones.
   Al convertir format1 a format2 conserva parametros guardados y bloque restante;
   remide solo el ancla si cambia la proyeccion. No reutiliza metricas antiguas.
   recover_migrated_feedback repara una sola vez el reinicio de la primera migracion:
@@ -180,18 +203,32 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   finales mantienen el perfil sin recalibrar. Los defaults del INI inicializan
   busquedas nuevas; al reanudar manda LAST.
   adaptive.py vigila estancamiento de la fase final: tres mediciones y 1500000
-  pasos refuerzan la habilidad debil; si persiste, prueba una tasa o factor 10%.
+  pasos refuerzan una habilidad debil rotativa; si persiste, compara tasa/factor.
+  Registrar referencia nueva no borra refuerzo; mientras falten habilidades,
+  utilidad sola no evita estancamiento ni aprueba candidato. Tasa explora
+  x2/.5/4/.25/1.5/.75 dentro de limites; factores +/-20% ampliable hasta 50%.
   Base/control/candidato parten de pesos, replay, RNG, escenas y curriculum iguales;
-  si cambia feedback, vacia replay en ambas ramas. Entrena 250000 pasos por rama,
+  si cambia feedback, vacia replay en ambas ramas. Entrena 500000 pasos por rama,
+  doble tras cuatro rechazos y cuadruple tras ocho (hasta 10000000),
   mide bancos reservados para ajuste (32 normales y 32 por habilidad) y conserva
   candidato que mejora emparejado sin perder dominio o limites de juego; en caso
   contrario usa control seguro o base. No consume holdout para ajustar. LAST guarda
-  format1 del controlador y referencias a ramas atomicas; Ctrl+C/tiempo reanuda la
+  format2 del controlador, compatible con format1, y ramas atomicas; Ctrl+C/tiempo reanuda la
   prueba parcial. Confirma seleccion y pesos juntos y despues retira ramas propias.
-  INI actual: maximo 96 comparaciones y menor de 1.2 horas/15% del limite por ejecucion.
+  INI actual: maximo 96 comparaciones; M hasta 1.35 horas/15% de nueve, L 1.2/15% de ocho.
+  Agotado ese presupuesto, sigue rotando el repaso barato sin iniciar nuevas ramas.
   ADAPTIVE.jsonl registra evidencia; STATUS/panel/informe separan trabajo auxiliar.
   Feedback elegido cambia solo tras aprobar comparacion, sin repetir calibracion;
-  renueva SKILLS si cambia de factores. lessons5/adaptacion no ejecutados ni probados.
+  renueva SKILLS si cambia de factores. Lessons6 no entrenado ni probado en esta revision.
+  model_catalog.py exporta solo LAST por tanda, sin replay ni simulacion: Nxxxxxxx.Q
+  se actualiza durante esa ejecucion; las otras copias conservan identidad. --catalog
+  incorpora solo respaldos LAST expresamente conservados en logs/backups/IA-*.
+  MODELS.json formato2 conserva historial; MODELS.IDX lista hasta 512 fechas locales,
+  sin BEST/SKILLS/EXP ni categorias de calidad. Migrar formato1 no borra pesos.
+  ARCADE incluye NAVCAT.H: cuatro filas por pagina, fecha/hora, validacion completa
+  antes de adoptar pesos y PLAY.CFG persistente, prioritario sobre NET.CFG.
+  No modifica el despliegue aprobado; carga invalida conserva politica previa.
+  Catalogo auxiliar fallido no cancela LAST. Selector sin compilar/probar en esta revision.
 - NAVIA DOS --legacy con VSBOX_TRAINING_LOCK usa projects/Arcade_IA/tools/windows/live_arcade.py al ejecutar
   en Windows: compila bajo un bloqueo corto y ejecuta una copia privada del EXE.
   La primera sesion aprende; las otras aportan experiencias mediante NAVPAR.H.

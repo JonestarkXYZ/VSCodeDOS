@@ -1,5 +1,21 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Diagnostico optativo F3
+
+F3 alterna esferas reales de colision, limites de movimiento y sensores de la
+red cargada durante partida/pausa. Apagado por defecto; no cambia controles ni
+fisica. Rojo: deteccion; verde: libre; cian: alas M libres; gris: limites de los
+sectores; cruces blancas: origenes. La esfera de nave es radio 11 aunque las
+alas dibujadas llegan a x=+/-14.56. Los sensores agregan margen conservador.
+L/v11 conserva ocho sectores; M/v12 agrega sondas paralelas desde ambas alas,
+25 entradas y archivos M*.Q. Sin red se identifica una previa M.
+Las redes anteriores incluyen las alas propuestas como previa en cian punteado;
+sus decisiones siguen usando sus sensores originales. Se pueden inspeccionar
+las sondas nuevas antes de entrenar. Elegir la M
+desde Configuracion > IA > Elegir entrenamiento tras aprender con native12.
+Recompilar ARCADE para incorporar NAVDBG.H y el lector M. Esta revision no
+se ha compilado ni probado; uso/formato en ENTRENAMIENTO_RAPIDO.md.
+
 ## Plan previo: horizonte y entrada de partida (18/12/2026)
 
 1. Quitar las dos lineas horizontales fijas y conservar la rejilla proyectada.

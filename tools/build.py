@@ -311,6 +311,7 @@ def main() -> int:
     training.add_argument("--native", action="store_true", help="Entrenar NAVIA con Python, sin interfaz DOS.")
     training.add_argument("--legacy", action="store_true", help="Abrir el entrenador visual DOS historico de NAVIA.")
     training.add_argument("--native-v9", action="store_true", help="Entrenador numerico v9 anterior, aislado de L/v11.")
+    training.add_argument("--native-v11", action="store_true", help="Conservar L/v11; el habitual M/v12 agrega sondas de alas.")
     args = parser.parse_args()
     try:
         source = (PROJECT_ROOT / args.source).resolve()
@@ -320,7 +321,7 @@ def main() -> int:
                       source.read_text(encoding='utf-8'),re.MULTILINE)):
             # El entrenamiento nativo no necesita Turbo C, selector ni DOSBox.
             native = runpy.run_path(str(ARCADE_ROOT/'tools/ai/train.py'))
-            return native['main'](['--native-v9'] if args.native_v9 else [])
+            return native['main'](['--native-v9'] if args.native_v9 else ['--native-v11'] if args.native_v11 else [])
         settings = load_settings(PROJECT_ROOT)
         prepare_config(PROJECT_ROOT)
         requested = args.dosbox or os.environ.get("DOSBOX") or settings["dosbox"] or None

@@ -27,13 +27,17 @@ class AdaptiveTraining:
                     step=settings.getfloat('adaptive_step',fallback=.1),
                     hours=settings.getfloat('adaptive_hours',fallback=.15),
                     fraction=settings.getfloat('adaptive_time_fraction',fallback=.15))
-        self.state=dict(format=1,config=config,reference=None,stale=0,boosted=False,ready=False,
+        self.state=dict(format=2,config=config,reference=None,stale=0,boosted=False,ready=False,
                         last_change=decisions,trials=0,accepted=0,rejected=0,trial=None,
-                        probe_steps=0,selected_steps=0,seconds=0.,last_event=None)
+                        probe_steps=0,selected_steps=0,seconds=0.,last_event=None,
+                        focus_cursor=0,focus=None,rejection_streak=0)
         if saved is not None:
-            if saved.get('format')!=1 or set(saved.get('config',{}))!=set(config):
+            if saved.get('format') not in (1,2) or set(saved.get('config',{}))!=set(config):
                 raise ValueError('Estado de adaptacion incompatible')
             self.state=copy.deepcopy(saved)
+            self.state.update(format=2)
+            for key,value in (('focus_cursor',0),('focus',None),('rejection_streak',0)):
+                self.state.setdefault(key,value)
             # Una prueba parcial conserva sus limites; entre pruebas rige el INI actual.
             if self.state['trial'] is None: self.state['config']=config
         self.config=self.state['config']
@@ -83,12 +87,14 @@ class AdaptiveTraining:
         rank=self.rank(results,curriculum.threshold)
         retains=(previous is None or all(report['success_rate']<curriculum.threshold or
                  results[name]['success_rate']>=curriculum.threshold for name,report in previous['skills'].items()))
-        progressing=(previous is None or (retains and
-                     (rank>self.rank(previous['skills'],curriculum.threshold) or
-                      (rank>=self.rank(previous['skills'],curriculum.threshold) and
-                       self.significant(previous['quality']['utilities'],quality['utilities'])))))
+        if previous is None:
+            self.state.update(reference=current,stale=0)
+            return
+        progressing=(retains and (rank>self.rank(previous['skills'],curriculum.threshold) or
+                     (rank[0]>=curriculum.threshold and
+                      self.significant(previous['quality']['utilities'],quality['utilities']))))
         if progressing:
-            self.state.update(reference=current,stale=0,boosted=False,ready=False)
+            self.state.update(reference=current,stale=0,boosted=False,ready=False,focus=None)
             curriculum.practice_boost=[value*.5 for value in curriculum.practice_boost]
             return
         self.state['stale']+=1
@@ -96,17 +102,29 @@ class AdaptiveTraining:
                 decisions-self.state['last_change']<self.config['cooldown']): return
         self.state.update(stale=0,last_change=decisions)
         if not self.state['boosted'] and rank[0]<curriculum.threshold:
-            weak=min(range(4),key=lambda index:curriculum.scores[index])
-            curriculum.practice_boost=[value*.5 for value in curriculum.practice_boost]
+            weak=self.next_focus(curriculum.scores,curriculum.threshold)
+            self.state['focus']=weak
+            curriculum.practice_boost=[value*.8 for value in curriculum.practice_boost]
             curriculum.practice_boost[weak]=min(3.,curriculum.practice_boost[weak]+.75)
             self.state['boosted']=True
             self.record(dict(outcome='practice',decisions=decisions,skill=LESSONS[weak+1],
                              practice_boost=list(curriculum.practice_boost)))
-        elif self.run_trials<self.config['trials']:
+        elif self.run_trials<self.config['trials'] and self.available():
             self.state['ready']=True
+        else:
+            # Sin presupuesto de comparaciones, el repaso barato sigue rotando toda la tanda.
+            self.state.update(boosted=False,ready=False)
 
     def elapsed(self):
         return 0. if self.clock is None else time.perf_counter()-self.clock
+
+    def next_focus(self,scores,threshold=.8):
+        """Rotar deficits: una habilidad dificil no excluye indefinidamente las otras."""
+        weak=sorted((index for index,score in enumerate(scores) if score<threshold),key=lambda index:scores[index])
+        if not weak: return min(range(4),key=lambda index:scores[index])
+        chosen=weak[self.state['focus_cursor']%len(weak)]
+        self.state['focus_cursor']+=1
+        return chosen
 
     def wants_trial(self):
         """Una comparacion pendiente se termina incluso si se deshabilitan nuevas."""
@@ -133,26 +151,30 @@ class AdaptiveTraining:
                     seconds=self.state['seconds']+self.elapsed(),
                     remaining_seconds=max(0.,self.budget-self.run_seconds-self.elapsed()),
                     branch_steps=self.branch_steps,branch_target=trial['steps'] if trial else None,
+                    focus=LESSONS[self.state['focus']+1] if self.state['focus'] is not None else None,
                     proposal=trial['proposal'] if trial else None,
                     last_event={key:value for key,value in (self.state['last_event'] or {}).items() if key!='reports'})
 
     def proposal(self,learner,factors,limits,scores,feedback_enabled):
         """Cambiar una sola coordenada; aumentar tasa cuando ya esta en el suelo."""
-        index=self.state['trials']; weak=min(range(4),key=lambda value:scores[value])
+        index=self.state['trials']; weak=self.state['focus']
+        if weak is None:
+            weak=self.next_focus(scores); self.state['focus']=weak
         if index%3==0 or not feedback_enabled:
-            direction=1 if (index//3)%2==0 else -1
+            multiplier=(2.,.5,4.,.25,1.5,.75)[(index//3)%6]
             before=learner.rate
-            after=float(np.clip(before*(1+direction*self.config['step']),limits['recovery_min_rate'],limits['rate']))
+            after=float(np.clip(before*multiplier,limits['recovery_min_rate'],limits['rate']))
             if after==before:
-                after=float(np.clip(before*(1-direction*self.config['step']),limits['recovery_min_rate'],limits['rate']))
+                after=float(np.clip(before/multiplier,limits['recovery_min_rate'],limits['rate']))
             return dict(kind='rate',name='learning_rate',before=before,after=after)
         names=(('wall','lesson','hit'),('dodge','hit','death'),('kill','shot','empty'),('heal','death','hit'))[weak]
         coordinate=index//3; name=names[coordinate%len(names)]
         direction=1 if index%3==1 else -1
         before=factors[name]
-        after=float(np.clip(before*(1+direction*self.config['step']),limits['feedback_min'],limits['feedback_max']))
+        step=min(.5,self.config['step']*(1.5**min(3,self.state['rejection_streak']//3)))
+        after=float(np.clip(before*(1+direction*step),limits['feedback_min'],limits['feedback_max']))
         if after==before:
-            after=float(np.clip(before*(1-direction*self.config['step']),limits['feedback_min'],limits['feedback_max']))
+            after=float(np.clip(before*(1-direction*step),limits['feedback_min'],limits['feedback_max']))
         return dict(kind='feedback',name=name,before=before,after=after)
 
     def path(self,side):
@@ -165,6 +187,8 @@ class AdaptiveTraining:
                 extra.get('contract')!=contract or not learner.controls_projected()):
             raise ValueError('Checkpoint auxiliar de otra comparacion o contrato')
         learner.wall_guidance=contract['wall_guidance']
+        learner.dodge_guidance=contract.get('dodge_guidance',0.)
+        learner.recovery_guidance=contract.get('recovery_guidance',0.)
         return learner,extra
 
     def safe(self,report,reference,mastered,threshold):
@@ -181,11 +205,13 @@ class AdaptiveTraining:
         if not self.safe(candidate,control,mastered,threshold): return False
         skill_gain=any(self.significant(control['skills'][name]['successes'],candidate['skills'][name]['successes'])
                        for name in LESSONS[1:] if control['skills'][name]['success_rate']<threshold)
-        return ((self.rank(candidate['skills'],threshold)>self.rank(control['skills'],threshold) and skill_gain) or
-                self.significant(control['quality']['utilities'],candidate['quality']['utilities']))
+        skill_progress=self.rank(candidate['skills'],threshold)>self.rank(control['skills'],threshold) and skill_gain
+        # Mientras falten habilidades, mas puntaje solo no justifica cambiar feedback.
+        return bool(skill_progress or (self.rank(control['skills'],threshold)[0]>=threshold and
+                    self.significant(control['quality']['utilities'],candidate['quality']['utilities'])))
 
     def run(self,learner,env,curriculum,progress,credit,feedback,contract,warmup,save_seconds,
-            measure,cancel,persist,announce,stop_exception):
+            measure,cancel,persist,announce,stop_exception,final_window=None):
         """Ramas aisladas: una pausa guarda la rama; el principal conserva siempre su base."""
         if not self.available():
             # Cerrar una pendiente antes de permitir que el principal avance su base.
@@ -196,6 +222,7 @@ class AdaptiveTraining:
 
         def check():
             if cancel(): return True
+            if final_window is not None and final_window(): raise AdaptiveBudget()
             if not self.available(): raise AdaptiveBudget()
             return False
 
@@ -211,7 +238,9 @@ class AdaptiveTraining:
                 if proposal['before']==proposal['after']:
                     self.state.update(ready=False,last_change=learner.decisions)
                     return None
-                steps=((self.config['steps']+env.n-1)//env.n)*env.n
+                # Rechazos repetidos necesitan observar bloques mas largos, no repetir siempre el mismo.
+                length=min(10000000,self.config['steps']*(2**min(2,self.state['rejection_streak']//4)))
+                steps=((length+env.n-1)//env.n)*env.n
                 trial=dict(id=uuid.uuid4().hex[:12],phase='base',steps=steps,proposal=proposal,
                            mastered=[name for name,score in zip(LESSONS[1:],curriculum.scores)
                                      if score>=curriculum.threshold],threshold=curriculum.threshold)
@@ -245,7 +274,7 @@ class AdaptiveTraining:
                         proposal=trial['proposal']
                         if proposal['kind']=='rate': branch.rate=proposal['after']
                         else: branch_extra['factors'][proposal['name']]=proposal['after']
-                branch_env=SectorBatch(env.n,shaping=True)
+                branch_env=SectorBatch(env.n,shaping=True,version=branch.version)
                 branch_env.restore(branch_extra['environment']); branch_env.feedback=dict(branch_extra['factors'])
                 branch_curriculum=Lessons(curriculum.minimum,curriculum.threshold,curriculum.mixed,
                                           branch_extra['curriculum'])
@@ -318,12 +347,13 @@ class AdaptiveTraining:
         trial=self.state['trial']
         if trial is None or 'selection' not in trial: return
         accepted=trial['selection']=='candidate'
+        self.state['rejection_streak']=0 if accepted else self.state['rejection_streak']+1
         self.state['accepted' if accepted else 'rejected']+=1
         if trial['selection']!='base': self.state['selected_steps']+=trial['steps']
         event=dict(outcome='accepted' if accepted else 'budget' if trial['budget'] else 'rejected',
                    id=trial['id'],decisions=decisions,proposal=trial['proposal'],selected=trial['selection'],
                    reports=trial['reports'])
-        self.state.update(trial=None,ready=False,stale=0,last_change=decisions,reference=None,boosted=True)
+        self.state.update(trial=None,ready=False,stale=0,last_change=decisions,reference=None,boosted=False,focus=None)
         self.record(event)
 
     def cancel_pending(self,decisions):

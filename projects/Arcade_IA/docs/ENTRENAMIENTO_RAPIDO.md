@@ -1,16 +1,105 @@
-# NAVIA L/v11 sin ventanas
+# NAVIA M/v12 sin ventanas
+
+## Elegir como empezar: nueve horas
+
+Antes de entrenar, la terminal ofrece 1) continuar una IA guardada, 2) desde
+cero (Enter elige 2). start_mode=ask en [native12] controla esta pregunta.
+Despues imprime el modo elegido y su origen antes de aprender. --new inicia
+pesos, memoria y calibracion nuevos; --resume continua el estado completo de
+la carpeta actual o la IA mas reciente del catalogo, sin preguntar.
+Sin terminal interactiva se exige una eleccion explicita con esos argumentos.
+--import-model y --resume-from tambien son elecciones explicitas.
+
+Al elegir otra fecha, un NPZ disponible conserva pesos/feedback, pero empieza
+memoria, escenas y referencias nuevas; un Q conserva solo sus pesos y contadores.
+Una L elegida se convierte explicitamente a M; nunca se transfiere por detectar
+automaticamente native11. Empezar desde cero con un LAST existente respalda su
+estado antes de reiniciarlo. BEST/SKILLS siguen siendo anclas internas, no nombres
+de IAs distintas en el catalogo.
+
+La tarea habitual usa [native12], steps=0 y time_hours=9. Calibracion, aprendizaje,
+evaluaciones y ajustes entran dentro del plazo. adaptive_hours=1.35 limita las
+comparaciones a 81 minutos, como maximo el 15% de la tanda. El usuario iniciara
+la ejecucion; esta revision no la lanza.
+
+Se conservo la ultima IA de 2026-12-21 09:10:29 en
+logs/backups/IA-2026-12-21_09-10-29, con LAST.npz, exportacion e informes y hashes
+en MANIFEST.json. La eliminacion automatica de otras IAs fue bloqueada por la
+revision de herramientas: no se afirma que hayan sido borradas. El catalogo
+solo muestra el respaldo conservado. ELIMINAR_ANTERIORES.ps1, en ese respaldo,
+permite ejecutar manualmente la lista registrada; valida el respaldo y conserva
+archivos que hayan cambiado desde el inventario. No borra directorios ni el
+modelo nuevo. Su sintaxis se reviso, pero no se ejecuto. Los registros y las
+capturas se conservan; LIMPIEZA_ARCHIVOS.json identifica las copias antiguas.
+
+## Tres frentes y diagnostico F3
+
+El flujo habitual ahora usa [native12] en config/navia.ini, nueve horas y la
+carpeta logs/ai/native12. M/v12 conserva los ocho sectores L y agrega dos rayos
+paralelos hacia +Z desde las puntas nominales de las alas. El frente tiene tres
+origenes: centro y alas x=+/-14.56, z=-9.36 respecto al centro; nave.obj usa
+x=+/-2.8,z=-1.8 con escala 5.2. El banking de la malla es visual y no gira
+estas sondas ni las colisiones esfericas.
+
+Los sectores mantienen cobertura de 360 grados y alcance 180. Las sondas de
+alas intersectan esferas de radio objeto+radio_nave+8 unidades; no consultan
+solo el centro del obstaculo. M conserva las parejas de los ocho sectores en
+entradas 0..15, agrega las parejas de alas izquierda/derecha en 16..19 y mueve
+las cinco entradas de posicion/municion a 20..24. Son 25 entradas y cinco teclas,
+cabecera NAVNN10/version 12, M*.Q. L/v11 y K/v10 conservan su contrato anterior.
+
+Solo al elegir continuar una L, transfiere explicitamente politica y feedback.
+Las columnas de
+alas se inicializan en cero; se conservan sectores/posiciones, capas restantes,
+RNG y contadores historicos. Los sensores nuevos necesitan entrenamiento.
+No convierte replay ni escenas ni aprueba mediciones antiguas: crea referencias
+y habilidades nuevas, y guarda INITIAL.Q como copia L. Una calibracion terminada
+no se repite; una parcial conserva su estado y remide la referencia compatible.
+El respaldo L permanece intacto. Al elegir desde cero empieza una M nueva,
+independientemente de que existan IAs guardadas.
+
+La tarea NAVIA habitual usa M. --native-v11 selecciona explicitamente native11
+y [native11], para seguir trabajando con L. --native-v9 y --legacy conservan
+sus variantes; DOS --legacy sigue en L y no intercambia experiencias M por
+NAVEXP06. --import-model admite M, o transfiere una L al iniciar una carpeta M.
+--status/--stop/--catalog consultan M por defecto; anadir --native-v11 para L.
+No cambiar --folder para reetiquetar un checkpoint L como M.
+
+En ARCADE, recompilar con Ctrl+Shift+B y pulsar F3 durante partida o pausa:
+alterna diagnostico, apagado al iniciar. NAVDBG.H dibuja las esferas reales de
+colision (nave de radio 11, rocas, balas y pickup), limites de movimiento y los
+sensores de la politica cargada. Rojo indica deteccion, verde libre, verde claro
+vida, cian sondas de alas libres y gris los bordes de sectores. Cruces blancas
+marcan origenes. El centro de un sector no es un rayo fino; por eso se muestran
+sus dos bordes. La deteccion incluye el margen conservador; las esferas de
+colision dibujadas no lo incluyen. Las alas visuales sobresalen de la esfera
+fisica existente; esta revision no cambia colisiones ni recompensa.
+
+Una L cargada muestra sus ocho sensores; elegir una M entrenada muestra diez.
+Con una red anterior, tambien dibuja las alas propuestas en cian punteado,
+rotuladas como previa M: permite inspeccionarlas antes de entrenar y no se
+presentan como entradas utilizadas por L.
+Sin politica disponible, F3 identifica una previsualizacion M. Alternarlo no
+cambia pesos, acciones ni RNG; solo tiene coste de dibujo cuando esta activo.
+El catalogo muestra solo fecha y hora, sin etiquetas de calidad. Esta revision tiene solo
+revision estatica, sin compilacion DOS, pruebas, evaluacion ni entrenamiento.
+
+## Base L/v11 conservada
+
+El detalle siguiente documenta la base L y sus ejercicios, compartidos por M.
+Sus referencias a native11 y [native11] corresponden a --native-v11.
 
 El flujo habitual entrena en Python/NumPy: un aprendiz central procesa 128
 simulaciones numericas por lotes. No abre DOSBox, selector ni observador grafico.
 Los actores DOS y sus ventanas no intervienen. El juego ARCADE conserva su
 ejecucion y selector habituales. Plan: projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md.
 
-La ultima tanda lessons4 completo ocho horas y 519400448 pasos nuevos, a 18035
-pasos/s. El ejercicio de paredes tuvo 0 % en las 1048 evaluaciones; la politica
-final no se desplazaba en el 81.86 % de sus decisiones. Ocho recuperaciones al
-BEST del juego no corrigieron ese estancamiento. No se aprobo ni desplego.
-El contrato actual lessons5 incorpora guia de paredes durante el aprendizaje y
-un ancla separada de habilidades. Esta revision no se ha ejecutado ni probado.
+La ultima tanda lessons5 completo ocho horas y 455991424 pasos principales nuevos,
+a unos 15833 pasos/s de tiempo total. Sus 936 mediciones mantuvieron paredes y
+punteria al 100%, recuperacion al 6.25% y esquiva casi siempre al 25%. Hubo 39
+recuperaciones y ninguna promocion de BEST. No se aprobo ni desplego.
+El contrato actual lessons6 corrige encuentros y guias, rota las habilidades
+debiles y amplia la busqueda adaptativa. Esta revision no se ha entrenado ni probado.
 
 ## Arranque
 
@@ -18,8 +107,8 @@ Presentacion de terminal: aplicar colores ANSI al panel de progreso existente,
 con titulo y rendimiento en cian, avance y aciertos en verde, tiempos y ancla
 en amarillo, y fases en magenta. Recortar las filas antes de colorearlas y
 restablecer el color en cada fila. Conservar el texto de los registros y la
-salida sin colores cuando la terminal no admita ANSI. El cambio solo afecta
-la presentacion; no modifica entrenamiento, modelos ni configuracion.
+salida sin colores cuando la terminal no admita ANSI. Los colores no intervienen
+en el aprendizaje.
 
 Desde la raiz de VSBOX, abrir projects/Arcade_IA/src/NAVIA.CPP y pulsar
 Ctrl+Shift+B inicia o reanuda logs/ai/native11 dentro de Arcade_IA. Sin un estado
@@ -41,7 +130,7 @@ INITIAL.Q guarda una copia del modelo importado. Si se empieza desde cero y
 NET.CFG ya selecciona una L/v11, guarda esa red como referencia anterior.
 La validacion y el holdout tambien la comparan para rechazar regresiones.
 Cambiar L316.Q por el L*.Q que corresponda si se selecciono otra arquitectura.
-Antes de aprender, lessons5 proyecta las salidas opuestas de la politica nueva;
+Antes de aprender, lessons6 proyecta las salidas opuestas de la politica nueva;
 INITIAL.Q conserva los pesos originales y su decodificacion anterior.
 
 Para evaluar directamente ese modelo sin entrenarlo ni desplegarlo:
@@ -97,6 +186,11 @@ guarda; el ultimo guardado/informe pueden prolongarse unos segundos. La cuenta
 regresiva aparece en la consola. time_hours=0 significa sin limite automatico:
 parar con Ctrl+C o --stop. Reanudar inicia un presupuesto nuevo de horas, sin
 borrar el aprendizaje acumulado. Con steps positivo, time_hours no interviene.
+final_evaluation_seconds=30 reserva el cierre para medir el estado final de LAST
+con los mismos 32 encuentros normales y 16 por habilidad. Si completa antes,
+cierra hasta 30 segundos antes del plazo; si no alcanza, interrumpe la medicion,
+guarda y conserva la etiqueta de evaluacion anterior. No agrega holdout fuera
+del presupuesto. En tandas cortas la reserva nunca supera el 5% de su duracion.
 
 En VSCode, Terminal > Ejecutar tarea > NAVIA: entrenar (tiempo del INI) abre
 una terminal dedicada usando el Python local. Esta tarea fuerza --steps 0 y
@@ -142,21 +236,27 @@ existente. Espacio sigue siendo independiente. La exploracion usa solamente
 18 combinaciones reales: nueve movimientos con/sin disparo. NAVNN09, L*.Q y
 el decodificador de modelos antiguos conservan su contrato.
 
-wall_guidance=.5 agrega una perdida auxiliar a las muestras de paredes del lote.
+wall_guidance=.25 agrega una perdida auxiliar a las muestras de paredes del lote.
 El objetivo sale de las entradas de posicion que ya observa la red: x=-108*i16,
 z=60*(i18+1)-20. En x>92 se ensena izquierda, x<-92 derecha, z>84 atras y z<-4
-adelante; el eje que recupero 16 unidades queda neutral. Las cuatro salidas de
-movimiento tienen objetivo +.25 para el sentido necesario y -.25 para los demas.
+adelante. Solo se supervisa el eje que necesita recuperar margen; no ensena
+reposo constante en el resto de las muestras. Ese eje tiene objetivo +.25 para
+el sentido necesario y -.25 para el opuesto.
 Esto ajusta pesos durante fit y conserva TD. No sustituye la accion del agente,
 no agrega sensores y no existe un piloto automatico al evaluar o jugar.
 STATUS separa wall_guidance_loss de la perdida TD; ninguna demuestra calidad por si sola.
+dodge_guidance=.25 ensena a alejarse lateralmente de una roca indestructible
+frontal observada; recovery_guidance=.25 ensena a alinearse horizontalmente con
+una vida observada, dejando que se acerque. Ambas usan distancia/tipo por sector
+y posicion de la nave de las mismas 21 entradas, nunca posiciones ocultas ni
+salud no observada. Solo actuan en replay de su ejercicio; no en ARCADE ni al evaluar.
 
 | Fase | Encuentro y objetivo |
 | --- | --- |
 | Paredes | Empezar junto a una pared o esquina variable y recuperar 16 unidades de margen |
-| Esquiva | Amenaza alineada, de tipo variable, pasar sin recibir impacto y registrar esquiva real |
+| Esquiva | Roca indestructible alineada, pasar sin impacto y registrar esquiva real; disparar no resuelve el ejercicio |
 | Punteria | Roja o amarilla cercana, una bala inicial y destruir el objetivo |
-| Recuperacion | Pocas vidas, pickup recuperable y municion limitada; conseguir curacion efectiva |
+| Recuperacion | Pocas vidas, pickup desplazado 35..60 unidades lateralmente; alinearse y conseguir curacion efectiva |
 | Mixto con repaso | Partidas normales y 20 % de reinicios con ejercicios de habilidades anteriores |
 
 Antes de la fase final, 25 % de los reinicios son partidas normales de asteroides
@@ -185,11 +285,11 @@ Se mide contra la posicion anterior del pickup: su movimiento automatico no paga
 ni esperar inmovil. No hay premio por permanecer en el centro. Evaluacion y
 partidas normales no reciben estas ayudas de ejercicio. Entrenar cualquier
 ejercicio cuesta .005 por decision y fallarlo por tiempo/muerte cuesta .5;
-esperar quieto hasta el limite ya no ofrece retorno cero. En lessons5, los
+esperar quieto hasta el limite ya no ofrece retorno cero. En lessons6, los
 multiplicadores de feedback descritos mas abajo se aplican solo al entrenar.
 
-Al reanudar lessons1..4, copia checkpoints, informes, SKILLS y feedback a
-native11/archive/*-before-lessons5-skills. Conserva pesos/objetivo, progreso de
+Al reanudar lessons1..5, copia checkpoints, informes, SKILLS, ramas y feedback a
+native11/archive/*-before-lessons6-observable. Conserva pesos/objetivo, progreso de
 exploracion, hitos, contadores y RNG de LAST. Fija una vez la tasa inicial .005
 para el metodo nuevo; retira solo muestras de ejercicios con recompensas viejas
 y mascaras antiguas que activaban opuestos. Conserva las experiencias normales
@@ -200,9 +300,11 @@ Si faltaba vincular controles, proyecta tambien la politica aceptada y remide
 solo su referencia antes de continuar ese bloque. Si ya era lessons4, no modifica
 los pesos para esta conversion ni vuelve a medir una referencia identica.
 Las mediciones antiguas siguen respaldadas y no aprueban la politica
-actual. BEST activo se sustituye solo con nuevas mediciones de lessons5;
+actual. BEST activo se sustituye solo con nuevas mediciones de lessons6;
 el lector de despliegue rechaza entretanto su contrato anterior. No cambia el
-modelo seleccionado en ARCADE ni escribe sobre L*.Q al migrar.
+modelo seleccionado en ARCADE ni escribe sobre L*.Q al migrar. Tambien invalida
+referencia/prueba adaptativa y refuerzos antiguos, conservando los contadores
+historicos y su respaldo: las escenas nuevas no son comparables a las anteriores.
 
 Las recompensas base antes de aplicar los multiplicadores son: dano -2, curacion efectiva
 +1, muerte -5, pared bloqueada -.10 por segundo, vaciado sin recuperar tres
@@ -213,7 +315,7 @@ el viejo NAVIA DOS subia cien cada diez. Disparo +.0001 y disparo sin oportunida
 El limite de episodio es terminal, igual que el entrenador L/v11 DOS.
 
 La exploracion normal baja por transiciones nuevas de 35 % a 3 % en 500000
-decisiones. Los ejercicios tienen un suelo lesson_exploration=.15 para seguir
+decisiones. Los ejercicios tienen un suelo lesson_exploration=.25 para seguir
 descubriendo acciones despues de una tanda larga. Importar un contador DOS alto
 no salta la etapa inicial de exploracion.
 Evaluar y jugar usan cero exploracion: observar acciones de entrenamiento no
@@ -221,7 +323,7 @@ permite juzgar por si solo la politica determinista.
 
 ## Primero calibracion de feedback, despues entrenamiento final
 
-El flujo lessons5 usa dos fases automaticas. No cambia sensores, fisica, puntaje
+El flujo lessons6 usa dos fases automaticas. No cambia sensores, fisica, puntaje
 ni la formula de evaluacion para aprobar un feedback. El contrato versionado
 impide reutilizar como actuales las mediciones previas a la migracion.
 El controlador esta en projects/Arcade_IA/tools/ai/feedback.py.
@@ -267,8 +369,8 @@ recompensas escalares pertenecen al perfil anterior. Se conserva la politica
 aceptada; los contadores de muestras, episodios y actualizaciones no retroceden,
 pues cuentan trabajo realizado incluso en pruebas descartadas. Tras recuperar
 pesos se invalidan las mediciones de la politica descartada y se remiden habilidades.
-Al terminar la calibracion no vuelve a cambiar el feedback durante el aprendizaje
-final. La validacion sigue ejecutandose y BEST se selecciona solo en esa fase.
+Al terminar la calibracion conserva el feedback, salvo mejoras aceptadas por el
+controlador adaptativo. La validacion sigue y BEST se selecciona solo en fase final.
 
 LAST guarda fase, coeficientes, referencia, prueba pendiente y politica aceptada.
 Ctrl+C conserva todo eso para continuar. FEEDBACK.jsonl registra los intentos;
@@ -301,36 +403,45 @@ no se ha medido una mejora de pilotaje ni de velocidad con esta implementacion.
 
 ## Adaptacion continua al detectar estancamiento
 
-Despues de la calibracion inicial, el controlador adaptive format1 vigila las
+Despues de la calibracion inicial, el controlador adaptive format2 vigila las
 evaluaciones normales cada evaluate_every (500000 decisiones). Los pesos siguen
 aprendiendo por SGD; el controlador modifica la practica y prueba configuraciones,
 sin tocar sensores, fisica, objetivos de evaluacion ni lector DOS. Los checkpoints
-lessons5 existentes se reanudan con sus pesos y feedback, sin migrarlos ni borrarlos.
+lessons5 existentes pasan una vez a lessons6 con respaldo, pesos y feedback conservados.
 
 ```ini
 adaptive_enabled = true
 adaptive_patience = 3
 adaptive_cooldown_steps = 1500000
-adaptive_steps = 250000
+adaptive_steps = 500000
 adaptive_episodes = 32
 adaptive_trials = 96
-adaptive_step = 0.10
+adaptive_step = 0.20
 adaptive_hours = 1.2
 adaptive_time_fraction = 0.15
 ```
 
 Primero registra una referencia. Tres mediciones sin avance y al menos 1500000
-decisiones desde la intervencion anterior refuerzan la habilidad mas debil: suma
+decisiones desde la intervencion anterior refuerzan una habilidad debil: suma
 .75 a su peso de practica, hasta 3, sin quitar la cuota base de las otras ni la
 de partidas normales. Si persiste el estancamiento durante otro bloque de espera,
-programa una comparacion. El refuerzo disminuye cuando se mide progreso.
+programa una comparacion. Rota entre deficits para no insistir siempre en
+recuperacion y omitir esquiva. Los refuerzos anteriores decaen al rotar y al
+medir progreso real; registrar una referencia nueva no los borra. Mientras
+falten habilidades, una fluctuacion de puntos sin mejora de habilidad no
+reinicia la deteccion de estancamiento.
 
 Cada comparacion guarda la base completa y entrena dos ramas desde los mismos
 pesos/objetivo, RNG, escenas, replay, curriculum, exploracion y credito de SGD.
 Control usa la configuracion elegida; candidato cambia solo la tasa o un factor
-de feedback un 10%, con limites originales. Si cambia una recompensa, ambas ramas
+de feedback un 20% inicial, con limites originales. Tras rechazos repetidos puede
+ampliarlo hasta 50%. Las tasas exploran multiplicadores x2, x.5, x4, x.25,
+x1.5 y x.75, limitados a .0005..005, en lugar de repetir siempre x1.1.
+Si cambia una recompensa, ambas ramas
 inician con replay vacio para no favorecer al control con experiencias anteriores.
-Cada rama entrena adaptive_steps, redondeados al lote de entornos. Una de cada tres
+Cada rama entrena adaptive_steps, redondeados al lote de entornos; tras cuatro
+rechazos seguidos duplica el bloque y tras ocho lo cuadruplica (maximo 10000000).
+Una de cada tres
 propuestas ajusta tasa; las demas exploran factores relacionados con la habilidad
 mas debil. feedback_enabled=false limita las propuestas a tasa y cancela una
 comparacion de feedback pendiente, conservando su base.
@@ -347,7 +458,8 @@ dominada al comenzar y no retroceder en el rango de habilidades. Frente a base y
 control, puntos y vida no pueden caer mas del 10%, muertes no aumentan mas de cinco
 puntos porcentuales y bloqueo no supera max(25%, referencia+2 puntos porcentuales).
 Si el rango de habilidades es igual, la utilidad tampoco puede disminuir.
-Solo una mejora emparejada de habilidad o utilidad permite adoptar el cambio.
+Mientras falten habilidades exige mejora emparejada de habilidad. La utilidad
+sola permite adoptar un cambio cuando el control ya domina las cuatro.
 Si el candidato falla, se conserva el control cuando cumple esos limites frente
 a base; si tampoco es seguro, permanece la base. Adoptar una rama incorpora su
 replay, escenas y RNG; un feedback nuevo invalida el ancla SKILLS anterior y exige
@@ -358,11 +470,15 @@ adaptive_time_fraction del limite horario. El INI para esta tanda de ocho horas
 admite hasta 72 minutos (15% del total) y 96 comparaciones. En modo manual/steps
 rige solo adaptive_hours. adaptive_trials limita las comparaciones por ejecucion,
 contando una pendiente al reanudar. Al agotar presupuesto se conserva un control
-seguro ya medido o la base y continua el entrenamiento principal. No se inician
+seguro ya medido o la base y continua el entrenamiento principal. El refuerzo
+barato sigue rotando entre deficits aunque ya no haya presupuesto de ramas.
+No se inician
 comparaciones con un objetivo positivo de episodios ni si los steps disponibles
 no alcanzan para una rama; un limite nuevo insuficiente cancela la pendiente.
 
-Ctrl+C, STOP o vencimiento horario guardan LAST y la rama parcial. Al reanudar,
+Ctrl+C, STOP o vencimiento horario guardan LAST y la rama parcial. La reserva
+de evaluacion final cierra una comparacion con control seguro o base para medir
+LAST antes del plazo. Al reanudar una comparacion aun pendiente,
 se completa primero la comparacion; una medicion interrumpida se repite completa.
 Una prueba parcial conserva sus parametros; entre pruebas se aplican los del INI.
 adaptive_enabled=false impide nuevas comparaciones, pero completa una pendiente.
@@ -376,7 +492,33 @@ se retiran despues de confirmar la seleccion en LAST para no acumular cientos de
 megabytes por tanda. El informe separa transiciones de comparaciones y las que
 se incorporaron a la trayectoria principal: estas ultimas tambien estan dentro
 del contador principal y no se suman dos veces. No se ha ejecutado ni probado
-este controlador; su mejora real debe comprobarse en las tandas del usuario.
+la version corregida de este controlador; su mejora real queda por medir.
+
+## Elegir un entrenamiento en ARCADE
+
+Recompilar/ejecutar projects/Arcade_IA/src/ARCADE.CPP con Ctrl+Shift+B. Ir a
+Configuracion > IA > Elegir entrenamiento. Flechas/Enter o clic; cuatro modelos
+por pagina. Cada nombre es exclusivamente YYYY-MM-DD HH:MM:SS, hora local del
+guardado. No se muestran ULTIMA/BEST/SKILLS/EXP ni clasificaciones de calidad.
+
+model_catalog.py exporta LAST.npz y mantiene una copia por tanda. Durante la
+ejecucion actualiza esa copia; las anteriores conservan sus pesos. Los anclajes
+internos no se publican como IAs distintas. MODELS.json formato 2 conserva
+identidad, fecha, huella y origen; MODELS.IDX muestra hasta 512 entradas recientes.
+Los nombres de archivo Nxxxxxxx.Q son internos y compatibles con DOS.
+
+--catalog incorpora solo los respaldos LAST expresamente conservados en
+logs/backups/IA-*/LAST.npz y el LAST de la carpeta solicitada. No importa las
+anclas ni los viejos directorios archive. --new/--resume no intervienen al exportar:
+
+```powershell
+.\tools\windows\run_python.ps1 projects/Arcade_IA/tools/windows/train_arcade_ai.py --catalog
+```
+
+La carga valida formato, dimensiones, pesos y checksum antes de cambiar politica.
+PLAY.CFG conserva el archivo elegido; si no es valido, ARCADE recurre al modelo
+de NET.CFG. Seleccionar otra fecha no modifica pesos ni aprueba su calidad.
+Un fallo auxiliar al publicar el catalogo avisa y no cancela el guardado de LAST.
 
 ## Evaluacion y modelo del juego
 
