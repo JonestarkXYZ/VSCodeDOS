@@ -120,6 +120,12 @@ static float cameraSin, cameraCos;
 /* Proyeccion/recorte compartidos por vuelo, INTRO y decorado del inicio. */
 static float cameraX, cameraY = 100.0f, cameraZ = -170.0f;
 static float cameraYawSin, cameraYawCos = 1.0f, introSeconds, introPitchStart;
+static float introBlend;
+#ifndef NAVIA_LEGACY
+/* Solo poses de presentacion: no se copian redes ni se amplian los cuerpos ABI. */
+static Vec3 introCameraStart, introShipStart, introRotationStart;
+static float introYawStart;
+#endif
 static int projectedOk[MESH_VERTICES];
 static ScoreEntry leaders[5];
 static GameState state = MENU;
@@ -734,20 +740,21 @@ static void updateEnergyPickup(float dt,float speed) {
     }
 }
 
-/* Orbitacion con velocidad cero en ambos extremos; sin cambiar la vista final. */
+/* Continuar desde la camara visible, incluido el encuadre lateral del menu. */
+#ifndef NAVIA_LEGACY
 static void introCamera(float fraction) {
-    float smooth = fraction*fraction*(3.0f-2.0f*fraction);
-    float distance = 2.4f-1.4f*smooth;
-    float yaw = (1.0f-smooth)*45.0f*PI/180.0f;
-    float pitch = introPitchStart+(CAMERA_PITCH_DEG*PI/180.0f-introPitchStart)*smooth;
+    float yaw, pitch;
+    introBlend = fraction*fraction*(3.0f-2.0f*fraction);
+    if (fraction <= 0.0f) return; /* Primera imagen: conservar tambien el redondeo. */
+    yaw = (1.0f-introBlend)*introYawStart;
+    pitch = introPitchStart+(CAMERA_PITCH_DEG*PI/180.0f-introPitchStart)*introBlend;
     cameraYawSin = (float)sin(yaw); cameraYawCos = (float)cos(yaw);
-    cameraX = -170.0f*distance*cameraYawSin;
-    cameraY = 5.0f+95.0f*distance; cameraZ = -170.0f*distance*cameraYawCos;
+    cameraX = introCameraStart.x*(1.0f-introBlend);
+    cameraY = introCameraStart.y+((arcadeSpaceFlight ? -170.0f : 100.0f)-introCameraStart.y)*introBlend;
+    cameraZ = introCameraStart.z+((arcadeSpaceFlight ? 100.0f : -170.0f)-introCameraStart.z)*introBlend;
     cameraSin = (float)sin(pitch); cameraCos = (float)cos(pitch);
-    if (arcadeSpaceFlight) {
-        cameraY=-170.0f*distance*cameraYawCos; cameraZ=100.0f*distance;
-    }
 }
+#endif
 
 /* Registrar todas las caras una sola vez, incluidas las balas ocultas.
    Cada instancia comparte su malla fuente y conserva firstFace durante el juego. */
@@ -832,7 +839,7 @@ static void menuCamera() {
 
 static void resetMenuRock(int id, float z) {
     Body *rock = &bodies[id];
-    float encounter = menuSeconds+z/85.0f, clearance;
+    float encounter = menuSeconds+z/85.0f, clearance, distance, minimum;
     unsigned side = menuRockSerial++%4;
     Vec3 passage = menuFlight(encounter);
     /* Resolver la llegada incluyendo el movimiento Z de la nave. Las rocas
@@ -845,6 +852,16 @@ static void resetMenuRock(int id, float z) {
     rock->position = passage; rock->position.z = z;
     if (side < 2) rock->position.x += side ? clearance : -clearance;
     else rock->position.y += side == 2 && passage.y-clearance > rock->radius-24.0f ? -clearance : clearance;
+    /* Reservar el centro al nacer, incluyendo la ruta menu->centro. La nave
+       del menu nunca supera sqrt(60^2+69^2)<92 en el plano transversal. */
+    minimum=92.0f+clearance;
+    distance=(float)sqrt(rock->position.x*rock->position.x+rock->position.y*rock->position.y);
+    if (distance<minimum) {
+        if (distance>0.0001f) {
+            rock->position.x*=minimum/distance;
+            rock->position.y*=minimum/distance;
+        } else { rock->position.x=side%2 ? minimum : -minimum; rock->position.y=0.0f; }
+    }
     rock->previous = rock->position;
     rock->yaw = id*0.6f; rock->pitch = id*0.4f; rock->roll = 0.0f;
     rock->spin = id%2 ? 0.5f : -0.5f;
@@ -919,16 +936,19 @@ static void enterMenu() {
     arcadeSelectMusic(0);
 }
 
-static void startGame() {
+static void startGame(int keepMenuScene=0) {
     int i;
     arcadeSpaceFlight=arcadeInteractive && (!arcadeAiControl || aiFlightSensors) && !arcadeDebugLab;
     aimedRock=-1; aimSeconds=0; deathMelodyPlayed=0;
     shieldCharged=arcadeSpaceFlight; shieldActive=0; energyPickup.active=0; energyWait=8.0f;
     cameraFollowX=cameraFollowZ=cameraVelocityX=cameraVelocityZ=0.0f;
-    resetCamera();
-    for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
-    resetShip();
-    for (i = 0; i < ROCK_COUNT; ++i) resetRock(FIRST_ROCK+i, 210.0f+i*65.0f);
+    /* NAVIA conserva exactamente el reinicio inmediato y sus apariciones. */
+    if (!keepMenuScene) {
+        resetCamera();
+        for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
+        resetShip();
+        for (i = 0; i < ROCK_COUNT; ++i) resetRock(FIRST_ROCK+i, 210.0f+i*65.0f);
+    }
     lives = shipLifeCapacity(); kills = 0; score = 0L; playSeconds = 0.0f;
     dodges = 0L; ammunition = AMMO_CAPACITY; emptyAmmoSeconds = 0.0f;
     shotsFired = ammoDepletions = shipHits = lifeGains = 0UL;
@@ -944,16 +964,37 @@ static void startGame() {
 }
 
 static void beginArcadeGame() {
+#ifdef NAVIA_LEGACY
+    startGame(); /* NAVIA DOS no presenta menus ni reserva poses cinematicas. */
+#else
     int i;
-    startGame();
-    if (!arcadeInteractive) return; /* NAVIA y arneses conservan el inicio inmediato. */
-    for (i = 0; i < ROCK_COUNT; ++i) {
-        if (arcadeSpaceFlight) bodies[FIRST_ROCK+i].position.y=1100.0f+i*65.0f;
-        else bodies[FIRST_ROCK+i].position.z = 1100.0f+i*65.0f;
-        bodies[FIRST_ROCK+i].previous = bodies[FIRST_ROCK+i].position;
+    float t;
+    Body *rock;
+    if (!arcadeInteractive) { startGame(); return; }
+    startGame(1);
+    if (arcadeSpaceFlight) {
+        /* Menu: Y arriba/Z profundidad. Intercambiar ambas bases en posiciones
+           y camara conserva la misma imagen, incluidas las mallas orientadas. */
+        t=cameraY; cameraY=cameraZ; cameraZ=t;
+        for (i=0;i<BODY_COUNT;++i) {
+            t=bodies[i].position.y; bodies[i].position.y=bodies[i].position.z;
+            bodies[i].position.z=t; bodies[i].previous=bodies[i].position;
+        }
     }
-    introSeconds = 0.0f; introPitchStart = (float)atan((arcadeSpaceFlight ? 100.0f : 95.0f)/170.0f);
+    introCameraStart.x=cameraX; introCameraStart.y=cameraY; introCameraStart.z=cameraZ;
+    introShipStart=bodies[0].position;
+    introRotationStart.x=bodies[0].yaw; introRotationStart.y=bodies[0].pitch;
+    introRotationStart.z=bodies[0].roll;
+    introPitchStart=(float)atan2(cameraSin,cameraCos);
+    introYawStart=(float)atan2(cameraYawSin,cameraYawCos);
+    for (i=FIRST_ROCK;i<BODY_COUNT;++i) {
+        rock=&bodies[i];
+        rock->passedShip=rock->touchedShip=rock->threatenedShip=0;
+        rock->respawn=0.0f;
+    }
+    introSeconds=0.0f;
     state = INTRO; introCamera(0.0f);
+#endif
 }
 
 static int recordCurrentScore();
@@ -991,24 +1032,53 @@ static void moveFloor(float dt) {
     }
 }
 
+#ifndef NAVIA_LEGACY
 static void updateIntro(float dt) {
     int i;
-    Body *rock;
+    float fraction, previousFraction, travel;
+    Body *body, *ship=&bodies[0];
     if (state != INTRO) return;
     dt = clamp(dt,0.0f,INTRO_SECONDS-introSeconds);
+    previousFraction=introSeconds/INTRO_SECONDS;
     introSeconds += dt; moveFloor(dt);
-    /* El decorado avanza; no ejecutar fisica, IA, disparo ni contadores del juego. */
+    fraction=introSeconds/INTRO_SECONDS;
+    introCamera(fraction);
+    ship->previous=ship->position;
+    ship->position.x=introShipStart.x*(1.0f-introBlend);
+    ship->position.y=introShipStart.y+((arcadeSpaceFlight ? 0.0f : 5.0f)-introShipStart.y)*introBlend;
+    ship->position.z=introShipStart.z*(1.0f-introBlend);
+    ship->yaw=introRotationStart.x*(1.0f-introBlend);
+    ship->pitch=introRotationStart.y*(1.0f-introBlend);
+    ship->roll=introRotationStart.z*(1.0f-introBlend);
+    /* Integral de 85+10*smoothstep(t/4): velocidades de menu y partida coinciden
+       en los extremos; no se teletransporta ni se regenera el campo visible. */
+    travel=85.0f*dt+10.0f*INTRO_SECONDS*(fraction*fraction*fraction*(1.0f-0.5f*fraction)-
+        previousFraction*previousFraction*previousFraction*(1.0f-0.5f*previousFraction));
     for(i = FIRST_ROCK; i < BODY_COUNT; ++i) {
-        rock = &bodies[i]; rock->previous = rock->position;
-        if (arcadeSpaceFlight) rock->position.y-=95.0f*dt;
-        else rock->position.z -= 95.0f*dt;
-        rock->yaw += rock->spin*dt; rock->pitch += rock->spin*0.6f*dt;
+        body=&bodies[i]; if (!body->active) continue;
+        body->previous=body->position;
+        /* Mantener X/altura: las rocas no siguen a la nave al centrarse. */
+        if (arcadeSpaceFlight) body->position.y-=travel;
+        else body->position.z-=travel;
+        body->yaw+=body->spin*dt; body->pitch+=body->spin*0.6f*dt;
+        if (behindFlightCamera(body)) body->active=0;
     }
-    introCamera(introSeconds/INTRO_SECONDS);
+    /* Los disparos del menu salen de la vista sin gastar balas ni causar bajas. */
+    for (i=1;i<FIRST_ROCK;++i) {
+        body=&bodies[i]; if (!body->active) continue;
+        body->previous=body->position;
+        if (arcadeSpaceFlight) body->position.y+=300.0f*dt;
+        else body->position.z+=300.0f*dt;
+        if ((arcadeSpaceFlight ? body->position.y : body->position.z)>1050.0f) body->active=0;
+    }
     if (introSeconds+0.0001f >= INTRO_SECONDS) {
-        introSeconds = INTRO_SECONDS; resetCamera(); state = PLAYING;
+        introSeconds=INTRO_SECONDS; introBlend=1.0f;
+        resetShip(); resetCamera(); state=PLAYING;
     }
 }
+#else
+static void updateIntro(float) {} /* Estado no usado por el entrenador DOS. */
+#endif
 
 static int fireBullet() {
     int i;
@@ -1255,7 +1325,8 @@ static int projectWorld(float x, float y, float z, PPPoint *point, float *depth)
     up = dy*cameraCos+forward*cameraSin;
     *depth = forward*cameraCos-dy*cameraSin;
     if (*depth < 40.0f) return 0;
-    sx = (arcadeInteractive && arcadeFrontMenu() ? 410.0f : 320.0f) + side*330.0f / *depth;
+    sx = (arcadeInteractive && arcadeFrontMenu() ? 410.0f :
+          (state == INTRO ? 410.0f-90.0f*introBlend : 320.0f)) + side*330.0f / *depth;
     sy = 190.0f - up*330.0f / *depth;
     }
     if (!(sx >= -PP_COORD_LIMIT && sx <= PP_COORD_LIMIT &&
@@ -1858,7 +1929,7 @@ static void renderFrame() {
     else if (state == CONFIGURATION && settingsReturn == MENU) drawSettings();
     else {
         if(state == DYING) drawShipExplosion();
-        drawHUD();
+        if (state != INTRO) drawHUD(); /* Entregar la interfaz junto con el control. */
         if (state == AI_SETTINGS) drawAISettings();
         else if (state == AI_MODELS) drawAIModels();
         else if (state == PAUSED) drawPause();

@@ -89,12 +89,12 @@
 {"origen": 24, "tipo": "w", "destino": 15, "archivo": "tools/generate_trig_lut.py", "linea": 97, "motivo": "Escribe la tabla generada"}
 {"origen": 25, "tipo": "c", "destino": 23, "archivo": "tools/linux/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 26, "tipo": "c", "destino": 29, "archivo": "tools/linux/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
-{"origen": 27, "tipo": "c", "destino": 117, "archivo": "tools/project_map.py", "linea": 245, "motivo": "Carga el extractor documental separado sin ejecutar fuentes del proyecto"}
-{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 128, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 139, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 145, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 146, "motivo": "Lee este archivo para validar conexiones declaradas"}
-{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 150, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "c", "destino": 117, "archivo": "tools/project_map.py", "linea": 246, "motivo": "Carga el extractor documental separado sin ejecutar fuentes del proyecto"}
+{"origen": 27, "tipo": "r", "destino": 3, "archivo": "tools/project_map.py", "linea": 129, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 16, "archivo": "tools/project_map.py", "linea": 140, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 20, "archivo": "tools/project_map.py", "linea": 146, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 23, "archivo": "tools/project_map.py", "linea": 147, "motivo": "Lee este archivo para validar conexiones declaradas"}
+{"origen": 27, "tipo": "r", "destino": 29, "archivo": "tools/project_map.py", "linea": 151, "motivo": "Lee este archivo para validar conexiones declaradas"}
 {"origen": 29, "tipo": "r", "destino": 20, "archivo": "tools/setup_turboc3.py", "linea": 23, "motivo": "Instala el BAT propio dentro del toolchain"}
 {"origen": 30, "tipo": "c", "destino": 23, "archivo": "tools/windows/build.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
 {"origen": 31, "tipo": "c", "destino": 29, "archivo": "tools/windows/setup_turboc3.py", "linea": 8, "motivo": "runpy ejecuta la implementación compartida"}
@@ -153,42 +153,42 @@
 {"origen": 54, "tipo": "r", "destino": 57, "archivo": "projects/3D/SHOW3D.CPP", "linea": 27, "motivo": "Carga por defecto la nave desde una ruta DOS editable; argv permite otro OBJ"}
 {"origen": 55, "tipo": "t", "destino": 23, "archivo": "tests/test_mouse_wheel.py", "linea": 21, "motivo": "Comprueba la marca optativa y el camino sin puente"}
 {"origen": 55, "tipo": "t", "destino": 56, "archivo": "tests/test_mouse_wheel.py", "linea": 20, "motivo": "Comprueba acumulacion, aislamiento por foco/PID, mensajes y entorno SDL local"}
-{"origen": 58, "tipo": "d", "destino": 45, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 509, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 49, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 270, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 50, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 434, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 57, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 270, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 59, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 271, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 60, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 272, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 61, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 253, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 62, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 496, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 63, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 497, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 64, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 318, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 65, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 383, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 69, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 382, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 70, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 387, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 78, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 388, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 104, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 255, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 107, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 203, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 111, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 207, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 118, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 527, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 119, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 411, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 134, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 131, "motivo": "Explica el diagnostico F3, colores y diferencia de colision frente a sensores"}
-{"origen": 58, "tipo": "d", "destino": 141, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 29, "motivo": "Referencia documental a ruta existente"}
-{"origen": 58, "tipo": "d", "destino": 148, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 9, "motivo": "Referencia documental a ruta existente"}
-{"origen": 61, "tipo": "c", "destino": 49, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1379, "motivo": "Descarta caras posteriores y usa pp_light_gray al cargar; caras persistentes propias"}
-{"origen": 61, "tipo": "c", "destino": 50, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 658, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 61, "tipo": "c", "destino": 65, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 811, "motivo": "Hook de resetRock activo solo al incluir el juego desde NAVIA; respawns del curriculum"}
-{"origen": 61, "tipo": "c", "destino": 69, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 483, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 61, "tipo": "c", "destino": 70, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 471, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 61, "tipo": "c", "destino": 78, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 509, "motivo": "El BOT usa el modelo nativo seleccionado y conserva las reglas del juego"}
-{"origen": 61, "tipo": "c", "destino": 107, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 156, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 61, "tipo": "c", "destino": 132, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 470, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
-{"origen": 61, "tipo": "c", "destino": 134, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1835, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 58, "tipo": "d", "destino": 45, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 555, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 49, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 316, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 50, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 480, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 57, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 316, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 59, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 317, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 60, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 318, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 61, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 299, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 62, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 542, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 63, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 543, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 64, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 364, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 65, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 429, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 69, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 428, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 70, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 433, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 78, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 434, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 104, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 301, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 107, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 249, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 111, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 253, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 118, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 573, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 119, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 457, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 134, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 177, "motivo": "Explica el diagnostico F3, colores y diferencia de colision frente a sensores"}
+{"origen": 58, "tipo": "d", "destino": 141, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 75, "motivo": "Referencia documental a ruta existente"}
+{"origen": 58, "tipo": "d", "destino": 148, "archivo": "projects/Arcade_IA/docs/JUEGO_ARCADE.md", "linea": 55, "motivo": "Referencia documental a ruta existente"}
+{"origen": 61, "tipo": "c", "destino": 49, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1450, "motivo": "Descarta caras posteriores y usa pp_light_gray al cargar; caras persistentes propias"}
+{"origen": 61, "tipo": "c", "destino": 50, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 664, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 61, "tipo": "c", "destino": 65, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 818, "motivo": "Hook de resetRock activo solo al incluir el juego desde NAVIA; respawns del curriculum"}
+{"origen": 61, "tipo": "c", "destino": 69, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 489, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 61, "tipo": "c", "destino": 70, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 477, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 61, "tipo": "c", "destino": 78, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 515, "motivo": "El BOT usa el modelo nativo seleccionado y conserva las reglas del juego"}
+{"origen": 61, "tipo": "c", "destino": 107, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 162, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 61, "tipo": "c", "destino": 132, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 476, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
+{"origen": 61, "tipo": "c", "destino": 134, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1906, "motivo": "Llamada sintactica con destino unico en el alcance analizado"}
 {"origen": 61, "tipo": "i", "destino": 50, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 12, "motivo": "Incluye helpers BGI con el alias DOS del modulo compartido"}
-{"origen": 61, "tipo": "i", "destino": 69, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 450, "motivo": "Comparte tabla, sensores y seleccion de accion sin duplicar la politica"}
+{"origen": 61, "tipo": "i", "destino": 69, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 456, "motivo": "Comparte tabla, sensores y seleccion de accion sin duplicar la politica"}
 {"origen": 61, "tipo": "i", "destino": 107, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 22, "motivo": "Incluye mezclador solo fuera de NAVIA_LEGACY y ARCADE_NO_AUDIO"}
-{"origen": 61, "tipo": "i", "destino": 132, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 466, "motivo": "Lista entrenamientos y carga la eleccion manual antes de la seleccion automatica"}
-{"origen": 61, "tipo": "i", "destino": 134, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1831, "motivo": "Dibuja diagnostico optativo F3 sin cambiar acciones ni fisica"}
+{"origen": 61, "tipo": "i", "destino": 132, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 472, "motivo": "Lista entrenamientos y carga la eleccion manual antes de la seleccion automatica"}
+{"origen": 61, "tipo": "i", "destino": 134, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 1902, "motivo": "Dibuja diagnostico optativo F3 sin cambiar acciones ni fisica"}
 {"origen": 61, "tipo": "r", "destino": 57, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 69, "motivo": "Carga esta malla una sola vez antes de iniciar el juego"}
 {"origen": 61, "tipo": "r", "destino": 59, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 70, "motivo": "Carga esta malla una sola vez antes de iniciar el juego"}
 {"origen": 61, "tipo": "r", "destino": 60, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 71, "motivo": "Carga esta malla una sola vez antes de iniciar el juego"}
@@ -197,21 +197,22 @@
 {"origen": 61, "tipo": "r", "destino": 140, "archivo": "projects/Arcade_IA/src/ARCADE.CPP", "linea": 73, "motivo": "Precarga la quinta malla; la orbe usa una reserva ajena al ABI NAVIA"}
 {"origen": 62, "tipo": "i", "destino": 50, "archivo": "tests/fixtures/ARCTEST.CPP", "linea": 1, "motivo": "Include literal resuelto a archivo propio o alias DOS declarado"}
 {"origen": 62, "tipo": "t", "destino": 61, "archivo": "tests/fixtures/ARCTEST.CPP", "linea": 5, "motivo": "Prueba copia exacta: simulacion, menus, pausa/configuracion, puntajes, BGI y EMPTY"}
-{"origen": 62, "tipo": "t", "destino": 69, "archivo": "tests/fixtures/ARCTEST.CPP", "linea": 521, "motivo": "Comprueba que jugar y alternar controles no modifican el modelo"}
-{"origen": 63, "tipo": "c", "destino": 110, "archivo": "tests/test_arcade.py", "linea": 48, "motivo": "Genera el banco real del juego dentro del montaje DOS temporal"}
+{"origen": 62, "tipo": "t", "destino": 69, "archivo": "tests/fixtures/ARCTEST.CPP", "linea": 478, "motivo": "Comprueba que jugar y alternar controles no modifican el modelo"}
+{"origen": 63, "tipo": "c", "destino": 110, "archivo": "tests/test_arcade.py", "linea": 49, "motivo": "Genera el banco real del juego dentro del montaje DOS temporal"}
 {"origen": 63, "tipo": "i", "destino": 23, "archivo": "tests/test_arcade.py", "linea": 14, "motivo": "Reutiliza la localizacion del ejecutable DOSBox"}
-{"origen": 63, "tipo": "r", "destino": 57, "archivo": "tests/test_arcade.py", "linea": 41, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
-{"origen": 63, "tipo": "r", "destino": 59, "archivo": "tests/test_arcade.py", "linea": 42, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
-{"origen": 63, "tipo": "r", "destino": 60, "archivo": "tests/test_arcade.py", "linea": 43, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
+{"origen": 63, "tipo": "r", "destino": 57, "archivo": "tests/test_arcade.py", "linea": 42, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
+{"origen": 63, "tipo": "r", "destino": 59, "archivo": "tests/test_arcade.py", "linea": 43, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
+{"origen": 63, "tipo": "r", "destino": 60, "archivo": "tests/test_arcade.py", "linea": 44, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
 {"origen": 63, "tipo": "r", "destino": 62, "archivo": "tests/test_arcade.py", "linea": 37, "motivo": "Ejecuta la regresion del juego en un historial temporal"}
 {"origen": 63, "tipo": "r", "destino": 69, "archivo": "tests/test_arcade.py", "linea": 30, "motivo": "Copia la politica real al montaje temporal de las pruebas"}
 {"origen": 63, "tipo": "r", "destino": 70, "archivo": "tests/test_arcade.py", "linea": 32, "motivo": "Copia la red compartida para verificar inferencia y persistencia reales"}
-{"origen": 63, "tipo": "r", "destino": 107, "archivo": "tests/test_arcade.py", "linea": 40, "motivo": "Copia el driver real como SBDMA.H para la prueba de juego"}
-{"origen": 63, "tipo": "r", "destino": 111, "archivo": "tests/test_arcade.py", "linea": 49, "motivo": "Usa las recetas del juego al comprobar eventos y render con audio"}
-{"origen": 63, "tipo": "r", "destino": 119, "archivo": "tests/test_arcade.py", "linea": 44, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
+{"origen": 63, "tipo": "r", "destino": 107, "archivo": "tests/test_arcade.py", "linea": 41, "motivo": "Copia el driver real como SBDMA.H para la prueba de juego"}
+{"origen": 63, "tipo": "r", "destino": 111, "archivo": "tests/test_arcade.py", "linea": 50, "motivo": "Usa las recetas del juego al comprobar eventos y render con audio"}
+{"origen": 63, "tipo": "r", "destino": 119, "archivo": "tests/test_arcade.py", "linea": 45, "motivo": "Copia el modelo real al montaje desechable de la prueba"}
 {"origen": 63, "tipo": "r", "destino": 132, "archivo": "tests/test_arcade.py", "linea": 34, "motivo": "Copia la dependencia nueva en su montaje DOS; no acredita prueba del selector"}
 {"origen": 63, "tipo": "r", "destino": 134, "archivo": "tests/test_arcade.py", "linea": 35, "motivo": "Copia el header visual requerido; no acredita prueba de F3"}
-{"origen": 63, "tipo": "r", "destino": 140, "archivo": "tests/test_arcade.py", "linea": 45, "motivo": "Copia la geometria real para probar recogida y recarga de escudo en DOS"}
+{"origen": 63, "tipo": "r", "destino": 140, "archivo": "tests/test_arcade.py", "linea": 46, "motivo": "Copia la geometria real para probar recogida y recarga de escudo en DOS"}
+{"origen": 63, "tipo": "r", "destino": 150, "archivo": "tests/test_arcade.py", "linea": 38, "motivo": "Compila aparte la transicion para respetar tablas de Turbo C"}
 {"origen": 63, "tipo": "t", "destino": 61, "archivo": "tests/test_arcade.py", "linea": 29, "motivo": "Copia el juego como GAME.CPP y compila el arnes con Turbo C/DOSBox"}
 {"origen": 64, "tipo": "d", "destino": 23, "archivo": "projects/Arcade_IA/docs/IA_ARCADE.md", "linea": 116, "motivo": "Referencia documental a ruta existente"}
 {"origen": 64, "tipo": "d", "destino": 38, "archivo": "projects/Arcade_IA/docs/IA_ARCADE.md", "linea": 652, "motivo": "Referencia documental a ruta existente"}
@@ -553,3 +554,5 @@
 {"origen": 149, "tipo": "t", "destino": 143, "archivo": "tests/test_arcade_proximity.py", "linea": 10, "motivo": "Detector R15, recompensa causal, transferencia, exportacion y continuacion"}
 {"origen": 149, "tipo": "t", "destino": 144, "archivo": "tests/test_arcade_proximity.py", "linea": 11, "motivo": "Detector R15, recompensa causal, transferencia, exportacion y continuacion"}
 {"origen": 149, "tipo": "t", "destino": 145, "archivo": "tests/test_arcade_proximity.py", "linea": 14, "motivo": "Detector R15, recompensa causal, transferencia, exportacion y continuacion"}
+{"origen": 150, "tipo": "t", "destino": 61, "archivo": "tests/fixtures/ENTRY.CPP", "linea": 5, "motivo": "Contrasta 72 entradas manual/IA, caras proyectadas, contactos y apariciones al entregar control"}
+{"origen": 150, "tipo": "t", "destino": 70, "archivo": "tests/fixtures/ENTRY.CPP", "linea": 159, "motivo": "Crea una red sintetica R15 para verificar inferencia y HUD sin cargar modelos del usuario"}

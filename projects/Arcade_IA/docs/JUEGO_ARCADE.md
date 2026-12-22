@@ -1,5 +1,51 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo: transicion continua desde el inicio (22/12/2026)
+
+1. Conservar nave, rocas, proyectiles decorativos y camara del selector de
+   piloto. Convertir Y/Z al entrar en vuelo circular sin cambiar su proyeccion.
+   Interpolar durante cuatro segundos la nave hasta el centro, su inclinacion,
+   la camara y el encuadre horizontal del menu hasta la vista normal.
+2. Reservar la zona central al generar las rocas del menu, antes de que sean
+   visibles. Durante INTRO conservar sus coordenadas transversales: solo avanzan
+   en profundidad y giran, sin desplazamientos correctivos ni aceleraciones
+   individuales. Mantener los disparos existentes como decorado. No crear rocas
+   nuevas hasta habilitar el control; despues se utiliza la aparicion habitual
+   de la partida. Sin colisiones, IA ni contadores durante INTRO. Mostrar el
+   HUD al entregar el control.
+3. Mantener el inicio inmediato de NAVIA y las reglas, pesos y sensores actuales.
+   Comprobar continuidad de proyeccion, bloqueo de controles, corredor seguro y
+   entrega exacta de camara/nave en PERSONA, IA 3D e IA clasica; revisar capturas
+   BGI del renderer real. Estas comprobaciones no acreditan fluidez percibida.
+
+Aplicado: la primera imagen conserva exactamente las caras proyectadas del
+selector, incluso al intercambiar los ejes Y/Z para vuelo circular. La nave y
+el encuadre se interpolan con smoothstep; la velocidad base pasa de 85 a
+95 unidades/s. Las rocas del menu nacen fuera de la zona central reservada:
+radio 92 (envolvente de la trayectoria de la nave), mas los radios fisicos de
+nave/roca y 24 unidades de margen. Esta separacion se aplica exclusivamente en
+resetMenuRock; comenzar la partida no corrige sus posiciones ni sus trayectorias.
+Las rocas conservan malla, tamano, tipo y giro. Se retiran despues de pasar
+completamente detras de la camara; sus reemplazos normales esperan PLAYING.
+
+El arnes ENTRY.CPP comprueba 72 entradas en distintas fases, entre PERSONA,
+IA 3D e IA clasica: proyeccion inicial exacta, cero contactos barridos durante
+la entrada, posiciones transversales constantes, controles bloqueados, camara
+final exacta y apariciones normales
+al entregar el control. Se compila separado para respetar las tablas de Turbo C.
+NAVIA_LEGACY excluye las poses cinematicas y conserva startGame inmediato.
+ENTRY comprueba tambien corazones, puntos, balas y aviso de escudo tras alternar
+paginas durante la entrada, con accion manual y una red sintetica que ejecuta
+la misma inferencia R15. Esta fase usa los mismos flags -mm del lanzador real.
+Se conservaron las llamadas BGI de la partida original.
+
+Las comprobaciones geometricas y de HUD no acreditan FPS, fluidez percibida ni
+calidad de la politica entrenada.
+
+Verificacion: tests.test_arcade paso sus cuatro ejecutables DOS (fisica,
+render/audio, vuelo y entrada); tests.test_project_map paso 14 pruebas.
+ARCADE y NAVIA compilan mediante el lanzador oficial con RESULT.DAT=OK.
+
 ## Detector de proximidad R/v15
 
 La red R15 conserva el vuelo P14 y a?ade una esfera sensora de radio33 y tres
@@ -555,7 +601,10 @@ La suite actual paso 84 pruebas con VSBOX_TEST_DOSBOX=1, incluyendo contraste
 fisico/sensores/forward en DOS de las versiones nativas 5, 7 y 9.
 Evidencia: logs/diagnostics/arcade_verified_tests.log.
 
-## Entrada animada y horizonte
+## Antecedente: entrada orbital y horizonte (18/12/2026)
+
+Esta entrada fue reemplazada por la transicion continua descrita al principio.
+Se conserva aqui la evidencia de la implementacion anterior.
 
 Inicio > PERSONA/IA entra en INTRO durante cuatro segundos. La nave queda
 centrada; el suelo y las rocas avanzan para representar el vuelo. Las rocas

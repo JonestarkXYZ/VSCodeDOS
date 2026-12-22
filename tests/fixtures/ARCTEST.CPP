@@ -78,7 +78,6 @@ static void checkMenuDemo() {
     updateMenuDemo(0.0f); CHECK(bodies[FIRST_ROCK].position.z==830.0f);
     fprintf(report,"inicio_cinematico=30s contactos=%d contadores_aislados=OK submenus=OK\n",contacts);
 }
-
 #endif
 
 #ifdef ARCADE_FLIGHT_TEST
@@ -159,8 +158,8 @@ int main() {
 /* Separar las fases limita las tablas internas de Turbo C. */
 static void checkRendering() {
     int gd=VGA,gm=VGAMED,i,j,count,samples,observation;
-    float seconds,floor,floorDepth,nearDepth,side,ahead;
-    PPPoint floorEnd,normalShip,introShip;
+    float seconds,floor,floorDepth;
+    PPPoint floorEnd;
     unsigned long before,after,quietRender,audioRender;
     unsigned audioBlocks;
     FILE *file;
@@ -286,49 +285,7 @@ static void checkRendering() {
         CHECK(loadMesh(lifePath,&meshes[3])); shadeMesh(&meshes[3],3);
         CHECK(meshes[3].vertexCount == 18 && meshes[3].faceCount == 24);
         CHECK(buildScene() && sceneCount == 402 && sizeof(LivePacket) == 2114);
-        /* Inicio real: camara animada, controles y contadores bloqueados. */
-        arcadeSpaceFlight=1; resetCamera();
-        CHECK(projectWorld(0.0f,0.0f,0.0f,&normalShip,&floorDepth));
-        state=SELECT_PILOT; menuChoice=0; activateArcadeButton();
-        CHECK(state==INTRO && introSeconds==0.0f && !arcadeAiControl);
-        CHECK(bodies[FIRST_ROCK].position.y==1100.0f && cameraY < -250.0f);
-        CHECK(projectWorld(0.0f,0.0f,0.0f,&introShip,&floorDepth));
-        CHECK(introShip.x==320 && abs(introShip.y-190)<=1);
-        held[77]=held[57]=1; floor=gridZ[0];
-        updateGame(1.0f); updateIntro(0.02f); renderFrame();
-        CHECK(state==INTRO && bodies[0].position.x==0.0f && shotsFired==0UL);
-        CHECK(playSeconds==0.0f && ammunition==3 && lives==3 && score==0L);
-        CHECK(gridZ[0]!=floor && bodies[FIRST_ROCK].position.y<1100.0f);
-        /* El plano cercano gira y se desplaza con la misma base de proyeccion. */
-        clipFace.count=4;
-        for(i=0;i<4;++i) {
-            clipFace.vertex[i]=i; nearDepth=i<2 ? 20.0f : 80.0f;
-            side=(i==1 || i==2) ? 1.0f : -1.0f; ahead=nearDepth*cameraCos;
-            worldVertex[i].x=cameraX+side*cameraYawCos+ahead*cameraYawSin;
-            worldVertex[i].z=cameraZ-nearDepth*cameraSin;
-            worldVertex[i].y=cameraY-side*cameraYawSin+ahead*cameraYawCos;
-        }
-        CHECK(clipNearFace(&clipFace,&clipped) && clipped.count==4);
-        for(i=0;i<clipped.count;++i) CHECK(abs(clipped.point[i].y-190)<=1);
-        for(i=0;i<198;++i) updateIntro(0.02f);
-        CHECK(state==INTRO && introSeconds>3.97f && playSeconds==0.0f);
-        updateIntro(0.02f); renderFrame();
-        CHECK(state==PLAYING && introSeconds==INTRO_SECONDS && shotsFired==0UL);
-        CHECK(cameraX==0.0f && cameraY==-170.0f && cameraZ==100.0f);
-        CHECK(cameraYawSin==0.0f && cameraYawCos==1.0f);
-        CHECK(projectWorld(0.0f,0.0f,0.0f,&introShip,&floorDepth));
-        CHECK(introShip.x==normalShip.x && introShip.y==normalShip.y);
-        CHECK(bodies[FIRST_ROCK].position.y>719.0f && bodies[FIRST_ROCK].position.y<721.0f);
-        CHECK(getpixel(10,58)==BLACK && getpixel(628,60)==BLACK);
-        held[32]=1; updateGame(0.02f); CHECK(bodies[0].position.x>0.0f && shotsFired==1UL);
-        /* IA tambien espera; cancelar restablece la camara y no guarda puntajes. */
-        state=SELECT_PILOT; menuChoice=1; arcadeAiReady=1; activateArcadeButton();
-        CHECK(state==INTRO && arcadeAiControl);
-        updateIntro(1.0f); CHECK(shotsFired==0UL && bodies[0].position.x==0.0f);
-        inputEvent(1); CHECK(state==MENU && cameraYawSin==0.0f && cameraZ==-165.0f);
-        arcadeAiControl=0;
-        fprintf(report,"intro=4s controles_bloqueados=OK camara_final=EXACTA horizonte_fijo=NO\n");
-        checkMenuDemo(); startGame(); arcadeSpaceFlight=0; resetCamera();
+        enterMenu(); checkMenuDemo(); startGame(); arcadeSpaceFlight=0; resetCamera();
         /* Una cara que cruza el plano cercano se conserva con nuevos vertices. */
         clipFace.count=4;
         for(i=0;i<4;++i) {

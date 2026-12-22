@@ -35,6 +35,7 @@ class ArcadeTests(unittest.TestCase):
                 ('src/NAVDBG.H', 'NAVDBG.H'),  # Diagnostico F3 incluido por ARCADE.
                 ('src/NAVFAST.H', 'NAVFAST.H'),
                 ('../../tests/fixtures/ARCTEST.CPP', 'ARCTEST.CPP'),
+                ('../../tests/fixtures/ENTRY.CPP', 'ENTRY.CPP'),
                 ('../../src/paint_polygons.c', 'PPOLY.C'),
                 ('../../src/paint_polygons.h', 'PPOLY.H'),
                 ('../../src/sb_dma.h', 'SBDMA.H'),
@@ -60,7 +61,10 @@ class ArcadeTests(unittest.TestCase):
                      'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\RENDER.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\RBUILD.LOG',
                      'cd ..', 'C:\\RENDER.EXE', 'cd BIN',
                      'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\FLIGHT.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\FLBUILD.LOG',
-                     'cd ..', 'C:\\FLIGHT.EXE', 'exit']
+                     'cd ..', 'C:\\FLIGHT.EXE', 'cd BIN',
+                     # La entrada visual usa los mismos flags que el lanzador real.
+                     'TCC.EXE -mm -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ENTRY.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\EBUILD.LOG',
+                     'cd ..', 'C:\\ENTRY.EXE', 'exit']
             (root/'RUNTEST.BAT').write_bytes(('\r\n'.join(batch)+'\r\n').encode('ascii'))
             command = [builder.find_dosbox(), '-machine', 'vgaonly']
             if os.name == 'nt':
@@ -71,7 +75,7 @@ class ArcadeTests(unittest.TestCase):
             ):
                 command.extend(['-c', value])
             with (root/'logs/host.log').open('wb') as output:
-                subprocess.run(command, cwd=root/'logs', stdout=output, stderr=output, check=True, timeout=50)
+                subprocess.run(command, cwd=root/'logs', stdout=output, stderr=output, check=True, timeout=70)
             log = (root/'logs/BUILD.LOG').read_text(encoding='cp437')
             report = root/'logs/ARCTEST.LOG'
             self.assertTrue(report.is_file(), log)
@@ -87,8 +91,14 @@ class ArcadeTests(unittest.TestCase):
             self.assertTrue(flight.is_file(), flight_build)
             self.assertNotIn('FAIL', flight.read_text(), flight.read_text()+'\n'+flight_build)
             self.assertIn('failures=0', flight.read_text())
+            entry = root/'logs/ENTRY.LOG'
+            entry_build = (root/'logs/EBUILD.LOG').read_text(encoding='cp437')
+            self.assertTrue(entry.is_file(), entry_build)
+            self.assertNotIn('FAIL', entry.read_text(), entry.read_text()+'\n'+entry_build)
+            self.assertIn('failures=0', entry.read_text())
             print(result.strip())
             print(flight.read_text().strip())
+            print(entry.read_text().strip())
 
 
 if __name__ == '__main__':

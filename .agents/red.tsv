@@ -55,7 +55,7 @@ F	140	projects/Arcade_IA/models/energia.obj	Orbe azul 3D, icosaedro de radio 1 y
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade XZ, IA P14 y clasica, objetivo animado y despedida PCM
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade XZ, IA R15/clasica y transicion continua del menu al vuelo
 F	142	projects/Arcade_IA/src/NAV3D.H	P14/R15: rayos XYZ y esfera sensora3X; 48/51 entradas versionadas
 F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo por fecha, validacion R/P/N/M/L y bloqueo de reglas incompatibles
 F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6, disco y anillos de camara; laboratorio cenital de sensores y BMP/LOG
@@ -98,6 +98,7 @@ F	50	src/paint_polygons.h	API de escenas XY e iluminacion gris; alias PPOLY.H
 F	107	src/sb_dma.h	Driver SB16 simple y mezclador de cuatro voces, DMA auto-init, loop y watchdog
 F	66	tests/fixtures/AITEST.CPP	Prueba DOS de sensores, recompensas, Q-learning y persistencia
 F	62	tests/fixtures/ARCTEST.CPP	Regresion DOS de fisica, menus, pausa/configuracion, puntajes y audio de municion
+F	150	tests/fixtures/ENTRY.CPP	Regresion DOS de continuidad visual, corredor seguro y entrega manual/IA
 F	79	tests/fixtures/FASTEVAL.CPP	Evaluacion sin BGI de partidas completas con redes y referencias
 F	80	tests/fixtures/FASTTEST.CPP	Contraste DOS de sensores, salidas y transiciones preparadas
 F	146	tests/fixtures/FL3TEST.CPP	Paridad DOS P14/R15 de sensores, salidas, fisica y catalogo
@@ -356,6 +357,7 @@ E	63	r	119
 E	63	r	132
 E	63	r	134
 E	63	r	140
+E	63	r	150
 E	63	t	61
 E	64	d	23
 E	64	d	38
@@ -697,3 +699,5 @@ E	149	t	133
 E	149	t	143
 E	149	t	144
 E	149	t	145
+E	150	t	61
+E	150	t	70

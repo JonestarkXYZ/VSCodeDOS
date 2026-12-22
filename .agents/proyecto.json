@@ -1,9 +1,9 @@
 {
   "nombre": "VSBOX",
   "raiz": "..",
-  "actualizado_utc": "2026-12-22T15:58:13+00:00",
+  "actualizado_utc": "2026-12-22T22:05:38+00:00",
   "version_formato": "2.0",
-  "revision_git_base": "7aa234315cef6a683c5302e7ba33371900a887e2",
+  "revision_git_base": "145bb9c696246bc604d63ec4f9cfeacac31e9cb8",
   "estado": "árbol de trabajo; incluye cambios locales",
   "entradas": [
     "README.md",
@@ -57,5 +57,5 @@
     "C/C++ y scripts: extraccion lexica sin compilar, preprocesar ni resolver llamadas indirectas",
     "Pruebas referenciadas no se ejecutan ni se consideran aprobadas al publicar el mapa"
   ],
-  "siguiente_id": 150
+  "siguiente_id": 151
 }
