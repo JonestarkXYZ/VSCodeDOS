@@ -1,6 +1,11 @@
 {
   "operaciones": [
     {
+      "origen": "projects/Arcade_IA/tools/ai/train_flight.py",
+      "contrato": "navia_vuelo_3d",
+      "destino": "native14 habitual: 17 rayos XYZ, vuelo XZ, seis teclas, reloj y continuacion completa"
+    },
+    {
       "origen": "projects/Arcade_IA/src/NAVIA.CPP",
       "contrato": "navia_teclas",
       "destino": "Inicio normal y train/train-ui usan L/version 11 con 21 entradas y cinco teclas; NET.CFG selecciona la misma politica en ARCADE"
@@ -12,8 +17,8 @@
     },
     {
       "origen": "tools/build.py",
-      "contrato": "navia_central",
-      "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_sectors.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"
+      "contrato": "navia_vuelo_3d",
+      "destino": "VSBOX_NATIVE_TRAINING sin --legacy delega por defecto a train.py y train_flight.py antes de buscar DOSBox; --native-v9 conserva el flujo anterior"
     },
     {
       "origen": "projects/Arcade_IA/tools/ai/adaptive.py",

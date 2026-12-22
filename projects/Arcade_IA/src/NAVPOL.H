@@ -30,7 +30,14 @@ static int aiNeural;
 #define KEY_INPUTS 21
 #define HULL_INPUTS 25
 #define LATERAL_INPUTS 19
+static int aiFlightSensors; /* P/v14, six controls and flight X/Z. */
+#ifdef NAVIA_LEGACY
 #define KEY_MAX_INPUTS 25
+#define POLICY_OUTPUTS KEY_OUTPUTS
+#else
+#define KEY_MAX_INPUTS 48
+#define POLICY_OUTPUTS (aiFlightSensors ? 6 : KEY_OUTPUTS)
+#endif
 #define KEY_OUTPUTS 5
 static int aiKeyMode;
 /* L/v11 usa sectores y pickups; K/v10 conserva sus rayos originales. */
@@ -274,6 +281,7 @@ static void applyAction(int action) {
             action &= 26; /* No aceptar W/S ni de un modelo externo. */
             if ((action & 10) == 10) action &= 16;
         }
+        held[34] = aiFlightSensors && (action & 32) != 0;
         /* Se conservan las teclas logicas que consume la fisica existente. */
         held[17] = held[72] = (action & 1) != 0;
         held[30] = held[75] = (action & 2) != 0;
@@ -300,6 +308,7 @@ static unsigned long hashBytes(unsigned long hash, const void *data, unsigned in
     return hash;
 }
 
+#include "NAV3D.H"
 #include "NAVNET.H"
 #ifndef NAVIA_LEGACY
 #include "NAVFAST.H"
@@ -308,7 +317,7 @@ static unsigned long hashBytes(unsigned long hash, const void *data, unsigned in
 static void policyValues(int observation, float *values) {
     if (aiKeyMode) {
         int i; keyForward(nnWeights,keyInput,keyActivation);
-        for (i = 0; i < AI_ACTIONS; ++i) values[i] = i < KEY_OUTPUTS ? keyActivation[nnHidden+1][i] : 0.0f;
+        for (i = 0; i < AI_ACTIONS; ++i) values[i] = i < POLICY_OUTPUTS ? keyActivation[nnHidden+1][i] : 0.0f;
     } else if (aiNeural) {
         networkForward(nnWeights,observation,nnActivation);
         _fmemcpy(values,nnActivation[nnHidden+1],AI_ACTIONS*sizeof(float));

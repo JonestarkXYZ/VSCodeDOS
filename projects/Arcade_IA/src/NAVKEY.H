@@ -18,6 +18,7 @@ struct KeyExperience {
 static void keyObserve(float *input) {
     int i, kind, count = policyRayCount(), base = 2*count;
     Body *ship = &bodies[0];
+    if (aiFlightSensors) { flightObserve(input); return; }
     if (aiSectorSensors && !aiLateralSensors) { prepareSectorGeometry(); sectorGeometryReady = 1; }
     for (i = 0; i < count; ++i) {
         rayDistance[i] = castRay(i); kind = rayKind[i];
@@ -52,14 +53,14 @@ static float keyForward(const float far *weights, const float *input,
 
 static float keyQ(float value, float (far *activation)[KEY_MAX_INPUTS], unsigned int mask) {
     int i; float sum = 0.0f;
-    for (i = 0; i < KEY_OUTPUTS; ++i)
+    for (i = 0; i < POLICY_OUTPUTS; ++i)
         sum += (mask & (1U<<i) ? 1.0f : -1.0f)*activation[nnHidden+1][i];
-    return clamp((value+sum/KEY_OUTPUTS)*0.5f,-1.0f,1.0f);
+    return clamp((value+sum/POLICY_OUTPUTS)*0.5f,-1.0f,1.0f);
 }
 
 static unsigned int keyMask(float (far *activation)[KEY_MAX_INPUTS]) {
     unsigned int mask = 0; int i;
-    for (i = 0; i < KEY_OUTPUTS; ++i) if (activation[nnHidden+1][i] > 0.0f) mask |= 1U<<i;
+    for (i = 0; i < POLICY_OUTPUTS; ++i) if (activation[nnHidden+1][i] > 0.0f) mask |= 1U<<i;
     if (aiLateralSensors) {
         mask &= 26;
         if ((mask & 10) == 10) mask &= 16; /* Opuestas equivalen a reposo. */
@@ -82,7 +83,7 @@ static int keyAction(float epsilon) {
 static void newKeyLearning(int hidden, int width, int sectors = 0) {
     int l, n, i, base;
     aiNeural = aiKeyMode = nnBounded = aiShortSensors = 1;
-    aiSectorSensors = sectors; aiHullSensors = aiLateralSensors = 0; /* El entrenador DOS mantiene L/K. */
+    aiSectorSensors = sectors; aiHullSensors = aiLateralSensors = aiFlightSensors = 0; /* El entrenador DOS mantiene L/K. */
     networkShape(hidden,width); memset(&learning,0,sizeof(learning));
     strcpy(learning.magic,sectors ? "NAVNN09" : "NAVNN08"); learning.version = sectors ? 11UL : 10UL;
     learning.states = KEY_INPUTS; learning.actions = KEY_OUTPUTS; learning.rng = aiRng;
@@ -106,15 +107,16 @@ static int readKeyNetwork(const char *path) {
     if (!ok || !((!memcmp(header.progress.magic,"NAVNN08",8) && header.progress.version == 10UL) ||
         (!memcmp(header.progress.magic,"NAVNN09",8) && header.progress.version == 11UL) ||
         (!memcmp(header.progress.magic,"NAVNN10",8) && header.progress.version == 12UL) ||
-        (!memcmp(header.progress.magic,"NAVNN11",8) && header.progress.version == 13UL)) ||
-        header.progress.states != (header.progress.version == 13UL ? LATERAL_INPUTS : header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != KEY_OUTPUTS ||
+        (!memcmp(header.progress.magic,"NAVNN11",8) && header.progress.version == 13UL) ||
+        (!memcmp(header.progress.magic,"NAVNN12",8) && header.progress.version == 14UL)) ||
+        header.progress.states != (header.progress.version == 14UL ? FLIGHT_INPUTS : header.progress.version == 13UL ? LATERAL_INPUTS : header.progress.version == 12UL ? HULL_INPUTS : KEY_INPUTS) || header.progress.actions != (header.progress.version == 14UL ? 6 : KEY_OUTPUTS) ||
         header.hidden < 1 || header.hidden > 3 || header.width < 4 || header.width > 16) { fclose(file); return 0; }
 #ifdef NAVIA_LEGACY
     if (header.progress.version >= 12UL) { fclose(file); return 0; }
 #endif
     aiNeural = aiKeyMode = nnBounded = aiShortSensors = 1;
     aiSectorSensors = header.progress.version >= 11UL; aiHullSensors = header.progress.version == 12UL;
-    aiLateralSensors = header.progress.version == 13UL;
+    aiLateralSensors = header.progress.version == 13UL; aiFlightSensors = header.progress.version == 14UL;
     networkShape(header.hidden,header.width);
     if (header.parameters != nnParameters) { fclose(file); return 0; }
     for (i = 0; ok && i < nnParameters; ++i) {
@@ -144,7 +146,7 @@ static void keyFit(const float *input, unsigned int mask, float reward, const fl
     difference = clamp(keyBefore-desired,-1.0f,1.0f);
     valueDelta = difference*0.5f*nnDerivative(value);
     _fmemset(keyDelta,0,sizeof(keyDelta)); nnLastMaxChange = 0.0f;
-    for (i = 0; i < KEY_OUTPUTS; ++i) keyDelta[last][i] = difference*(mask & (1U<<i) ? 0.1f : -0.1f)*nnDerivative(keyActivation[last][i]);
+    for (i = 0; i < POLICY_OUTPUTS; ++i) keyDelta[last][i] = difference*(mask & (1U<<i) ? 0.1f : -0.1f)*nnDerivative(keyActivation[last][i]);
     for (l = last-1; l >= 1; --l) for (n = 0; n < nnSizes[l]; ++n) {
         sum = l == nnHidden ? nnWeights[valueBase+n]*valueDelta : 0.0f;
         for (i = 0; i < nnSizes[l+1]; ++i) sum += nnWeights[nnOffsets[l+1]+i*(nnSizes[l]+1)+n]*keyDelta[l+1][i];

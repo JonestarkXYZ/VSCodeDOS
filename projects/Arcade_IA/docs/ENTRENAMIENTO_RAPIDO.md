@@ -1,8 +1,44 @@
-# NAVIA N/v13 sin ventanas
+# NAVIA P/v14: vuelo 3D sin ventanas
+
+El flujo habitual ahora usa [native14] de config/navia.ini y logs/ai/native14.
+W/A/S/D controlan X/Z, Y es profundidad. Son 17 rayos 3D de alcance 360,
+48 entradas y seis controles (incluido G). No se convierten pesos de N/M/L.
+Para estrenarlo, ejecutar NAVIA y elegir **Desde cero**. El INI conserva nueve
+horas con steps=0. Ctrl+C o --stop guarda pesos, replay, escenas y curriculum.
+
+Se alternan partidas mixtas y ejercicios de borde circular, evasi?n, punter?a
+X/Z y recogida de vidas. Cada evaluate_every muestras se eval?an puntuaci?n,
+vida, impactos, escudo, tiempo en borde y distribuci?n de acciones sin
+exploraci?n, y se ajusta el reparto de ejercicios por d?ficit. Los feedback son
+fijos: P no hereda calibraciones ni b?squedas costosas del modo anterior.
+La terminal muestra step y tiempo restante; REPORT.txt/REPORT.json indican
+el step de la ?ltima evaluaci?n. Un m?ximo observado en episodios de 60 s
+no garantiza el puntaje de otra partida.
+
+La ?ltima tanda se publica en MODELS por fecha y hora y queda seleccionada
+si auto_deploy=true. ARCADE muestra IA (VUELO 3D) al cargar P. Las redes N/M/L
+siguen disponibles como IA cl?sica; la pausa rechaza mezclar reglas incompatibles.
+No hay observador visual P en vivo: F3/F6 del juego muestran sus sensores.
+
+Entrada directa desde la ra?z (usa el Python local):
+
+```powershell
+.\environments\windows\venv\Scripts\python.exe -I -B projects/Arcade_IA/tools/ai/train.py --new
+```
+
+`--resume` contin?a P; `--status`, `--stop`, `--evaluate 16` y `--skills`
+consultan/controlan P. `--native-v13`, `--native-v12`, `--native-v11` y
+`--native-v9` eligen los entrenadores anteriores en sus carpetas separadas.
+
+Detalle del contrato: projects/Arcade_IA/docs/VUELO_3D_IA.md.
+
+---
+
+# NAVIA N/v13 anterior: --native-v13
 
 ## Perfil actual: siete rayos y movimiento horizontal
 
-El flujo habitual usa [native13] de config/navia.ini y logs/ai/native13.
+El flujo anterior usa [native13] de config/navia.ini y logs/ai/native13.
 Conserva nueve horas, steps=0, 128 simulaciones y una sola red central.
 La terminal pregunta desde cero o continuar; --new elige pesos y memoria nuevos.
 N no convierte pesos ni replay de M/L: para estrenar este contrato elegir desde cero.

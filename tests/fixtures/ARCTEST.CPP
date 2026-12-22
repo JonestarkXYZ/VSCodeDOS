@@ -364,6 +364,17 @@ static void checkRendering() {
         inputEvent(64); CHECK(!arcadeGeometryOnly); arcadeCollisionDebug = 0;
         renderFrame(); CHECK(getpixel(19,14) == RED);
         fprintf(report,"F6=SOLO_GEOMETRIA HUD_OCULTO fisica=CONSERVADA\n");
+        /* Adquirir un objetivo avisa una vez; mantenerlo no repite el efecto. */
+        if (arcadeAudioMuted) inputEvent(50);
+        arcadeAiControl=0; quietGame(); clearAudioEffects();
+        resetRock(FIRST_ROCK,100.0f);
+        bodies[FIRST_ROCK].position.x=bodies[FIRST_ROCK].position.z=0;
+        bodies[FIRST_ROCK].position.y=100.0f;
+        bodies[FIRST_ROCK].previous=bodies[FIRST_ROCK].position;
+        updateGame(.02f); CHECK(aimedRock==FIRST_ROCK && hasAudioSample(ARCADE_LOCK_SOUND));
+        clearAudioEffects(); updateGame(.02f); CHECK(!hasAudioSample(ARCADE_LOCK_SOUND));
+        bodies[FIRST_ROCK].position.z=80.0f; updateGame(.02f); CHECK(aimedRock==-1);
+        arcadeAiControl=0;
         /* Un impacto y una muerte son sonidos distintos; nada avanza al morir. */
         if (arcadeAudioMuted) inputEvent(50);
         quietGame(); clearAudioEffects(); rockAt(FIRST_ROCK,0.0f,0.0f);
@@ -373,7 +384,8 @@ static void checkRendering() {
         CHECK(state == DYING && !bodies[0].active && hasAudioSample(ARCADE_DEATH_SOUND));
         CHECK(!sb_voices[0].sample); seconds = playSeconds; floor = gridZ[0];
         updateDeath(0.2f); renderFrame();
-        for(i=0;i<114;++i) updateDeath(0.02f);
+        updateDeath(0.8f); CHECK(deathMelodyPlayed && hasAudioSample(ARCADE_FAREWELL_SOUND));
+        for(i=0;i<74;++i) updateDeath(0.02f);
         CHECK(state == DYING && playSeconds == seconds && gridZ[0] == floor);
         updateDeath(0.04f); CHECK(state == ENTER_NAME && initialsLength == 0);
         /* BOT se captura al morir y se escribe una sola vez, sin pedir iniciales. */

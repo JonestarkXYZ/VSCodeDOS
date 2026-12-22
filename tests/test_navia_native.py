@@ -294,16 +294,16 @@ class NativeTests(unittest.TestCase):
             self.assertTrue(Path(native.call_args.args[0]).as_posix().endswith('tools/ai/train.py'))
 
     @unittest.skipUnless(os.name == 'nt','El supervisor visual es Windows')
-    def test_default_cpp_launch_uses_visual_adapter(self):
-        # Ejecutar el CPP conserva el formulario DOS aunque tenga marca nativa.
+    def test_default_cpp_launch_uses_native_training(self):
+        # La entrada habitual sigue el entrenador nativo sin abrir DOSBox.
         spec=importlib.util.spec_from_file_location('visual_build_entry',WORKSPACE/'tools/build.py')
         builder=importlib.util.module_from_spec(spec); spec.loader.exec_module(builder)
         with patch.object(sys,'argv',['build.py','projects/Arcade_IA/src/NAVIA.CPP']),\
-             patch.object(builder.runpy,'run_path',return_value={'run_navia_build':lambda *args: 24}) as visual,\
+             patch.object(builder.runpy,'run_path',return_value={'main':lambda argv: 24}) as visual,\
              patch.object(builder,'prepare_config'),\
              patch.object(builder,'find_dosbox',return_value='DOSBox.exe'):
             self.assertEqual(builder.main(),24)
-            self.assertTrue(Path(visual.call_args.args[0]).as_posix().endswith('tools/windows/live_arcade.py'))
+            self.assertTrue(Path(visual.call_args.args[0]).as_posix().endswith('tools/ai/train.py'))
 
     def test_medium_code_model_is_explicit_and_cleared_for_other_sources(self):
         spec=importlib.util.spec_from_file_location('medium_build_entry',WORKSPACE/'tools/build.py')
@@ -335,7 +335,7 @@ class NativeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='vsbox-native-test-') as tmp:
             folder=Path(tmp); (folder/'logs/ai').mkdir(parents=True)
             (folder/'config').mkdir(); (folder/'models').mkdir()
-            for name in ('ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
+            for name in ('ARCADE.CPP','NAVPOL.H','NAV3D.H','NAVNET.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
                 shutil.copy2(ROOT/'src'/name,folder/name)
             for source,name in [('../../src/paint_polygons.c','PPOLY.C'),('../../src/paint_polygons.h','PPOLY.H'),
                                 ('../../tests/fixtures/FASTTEST.CPP','FASTTEST.CPP')]: shutil.copy2(ROOT/source,folder/name)

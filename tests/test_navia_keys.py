@@ -26,7 +26,7 @@ class KeyNetworkTests(unittest.TestCase):
             root = Path(temporary)
             (root/'logs/ai').mkdir(parents=True)
             shutil.copytree(ROOT/'models',root/'models')
-            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVKEY.H','NAVPAR.H','NAVFAST.H','NAVCAT.H','NAVDBG.H'):
+            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAV3D.H','NAVNET.H','NAVKEY.H','NAVPAR.H','NAVFAST.H','NAVCAT.H','NAVDBG.H'):
                 shutil.copy2(ROOT/'src'/name,root/name)
             for source,target in (('tests/fixtures/KEYTEST.CPP','KEYTEST.CPP'),
                                   ('src/paint_polygons.c','PPOLY.C'),('src/paint_polygons.h','PPOLY.H')):

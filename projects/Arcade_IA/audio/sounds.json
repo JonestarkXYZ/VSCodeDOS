@@ -49,6 +49,17 @@
     "DEATH": [
       {"wave": "noise", "duration_ms": 320, "volume": 0.8, "decay": 1},
       {"wave": "sine", "frequency_hz": 220, "end_hz": 45, "duration_ms": 360, "volume": 0.45, "decay": 1}
+    ],
+    "LOCK": [
+      {"wave": "sine", "frequency_hz": 1100, "end_hz": 1600, "duration_ms": 55, "volume": 0.25, "decay": 0.5},
+      {"wave": "sine", "frequency_hz": 1800, "duration_ms": 60, "volume": 0.2, "decay": 1}
+    ],
+    "FAREWELL": [
+      {"wave": "sine", "frequency_hz": 523.25, "duration_ms": 220, "volume": 0.24, "decay": 0.8},
+      {"wave": "sine", "frequency_hz": 392, "duration_ms": 220, "volume": 0.24, "decay": 0.8},
+      {"wave": "sine", "frequency_hz": 329.63, "duration_ms": 240, "volume": 0.24, "decay": 0.8},
+      {"wave": "sine", "frequency_hz": 261.63, "duration_ms": 320, "volume": 0.24, "decay": 0.8},
+      {"wave": "sine", "frequency_hz": 130.81, "duration_ms": 400, "volume": 0.24, "decay": 0.8}
     ]
   }
 }

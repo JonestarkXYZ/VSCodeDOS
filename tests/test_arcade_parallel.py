@@ -98,7 +98,7 @@ class ParallelArcadeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='vsbox-par-transaction-') as temporary:
             root = Path(temporary)
             (root/'logs/ai').mkdir(parents=True)
-            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVPAR.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
+            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAV3D.H','NAVNET.H','NAVPAR.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
                 shutil.copy2(ROOT/'src'/name,root/name)
             shutil.copy2(ROOT/'../../tests/fixtures/PARTEST.CPP',root/'PARTEST.CPP')
             shutil.copy2(WORKSPACE/'src/paint_polygons.c',root/'PPOLY.C')
@@ -174,7 +174,7 @@ class ParallelArcadeTests(unittest.TestCase):
             root = Path(temporary)
             (root/'logs/ai').mkdir(parents=True)
             shutil.copytree(ROOT/'models',root/'models')
-            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAVNET.H','NAVPAR.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
+            for name in ('NAVIA.CPP','ARCADE.CPP','NAVPOL.H','NAV3D.H','NAVNET.H','NAVPAR.H','NAVFAST.H','NAVKEY.H','NAVCAT.H','NAVDBG.H'):
                 shutil.copy2(ROOT/'src'/name,root/name)
             for name, target in (('paint_polygons.c','PPOLY.C'),('paint_polygons.h','PPOLY.H')):
                 shutil.copy2(WORKSPACE/'src'/name,root/target)

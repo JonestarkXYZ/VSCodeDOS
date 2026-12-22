@@ -353,8 +353,13 @@ def train(args, settings, folder):
 
 
 def main(argv=None):
-    # N/v13 es el flujo habitual; L/M y v9 quedan accesibles explicitamente.
+    # P/v14 usa vuelo X/Z; N/L/M y v9 quedan accesibles explicitamente.
     arguments=list(sys.argv[1:] if argv is None else argv)
+    if not any(flag in arguments for flag in ('--native-v9','--native-v11','--native-v12','--native-v13')):
+        dependencies()
+        from projects.Arcade_IA.tools.ai.train_flight import main as flight_main
+        return flight_main(arguments)
+    if '--native-v13' in arguments: arguments.remove('--native-v13')
     if '--native-v9' not in arguments:
         from projects.Arcade_IA.tools.ai.train_sectors import main as sector_main
         return sector_main(arguments)

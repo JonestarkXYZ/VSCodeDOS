@@ -53,7 +53,7 @@
 #define AMMO_RESTORE_SECONDS 10.0f
 #define PI 3.14159265f
 /* Inclinacion sobre X compartida con NAVIA: mas grados miran mas al suelo. */
-#define CAMERA_PITCH_DEG 33.0f
+#define CAMERA_PITCH_DEG 28.0f
 #define INTRO_SECONDS 4.0f
 /* Variantes como NAVIA pueden cambiar reglas sin duplicar la simulacion. */
 #ifndef ARCADE_START_LIVES
@@ -108,6 +108,8 @@ static Body energyPickup;
 static int arcadeSpaceFlight, shieldCharged, shieldActive;
 static float energyWait, cameraFollowX, cameraFollowZ, cameraVelocityX, cameraVelocityZ;
 static float lifeWait, deathSeconds, hitFlash;
+static int aimedRock=-1, deathMelodyPlayed;
+static float aimSeconds;
 static Vec3 deathPosition, worldVertex[MESH_VERTICES];
 static int arcadeInteractive, deathWasBot, botScoreAttempted;
 static SceneFace scene[SCENE_FACES];
@@ -139,7 +141,7 @@ static char initials[4], loadError[100], scoreMessage[80];
 #ifdef ARCADE_HAS_AUDIO
 enum { ARCADE_GAME_TRACK = 0, ARCADE_MENU_TRACK = 3, ARCADE_NAV_SOUND = 4,
        ARCADE_CONFIRM_SOUND = 5, ARCADE_MOVE_SOUND = 6, ARCADE_EMPTY_SOUND = 7,
-       ARCADE_HIT_SOUND = 8, ARCADE_DEATH_SOUND = 9, ARCADE_SOUND_COUNT = 10 };
+       ARCADE_HIT_SOUND = 8, ARCADE_DEATH_SOUND = 9, ARCADE_LOCK_SOUND = 10, ARCADE_FAREWELL_SOUND = 11, ARCADE_SOUND_COUNT = 12 };
 static SBSample arcadeSounds[ARCADE_SOUND_COUNT] = {{0}};
 static int arcadeAudioReady, arcadeAudioMuted;
 static int arcadeMusicIndex = ARCADE_MENU_TRACK;
@@ -162,7 +164,7 @@ static void closeArcadeAudio() {
 
 static int initArcadeAudio() {
     static const char *names[ARCADE_SOUND_COUNT] = {
-        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE", "EMPTY", "HIT", "DEATH"
+        "GAMEMUS", "SHOT", "BOOM", "MENUMUS", "NAV", "CONFIRM", "MOVE", "EMPTY", "HIT", "DEATH", "LOCK", "FAREWELL"
     };
     char path[80];
     int i;
@@ -184,8 +186,8 @@ failed:
 
 static void arcadeAudioEffect(int effect) {
     /* El aviso critico comparte prioridad con BOOM y no queda tapado por SHOT. */
-    unsigned priority = effect == ARCADE_DEATH_SOUND ? 4 :
-        (effect == ARCADE_HIT_SOUND ? 3 : (effect == 2 || effect == ARCADE_EMPTY_SOUND ? 2 : (effect == 1 ? 1 : 0)));
+    unsigned priority = (effect == ARCADE_DEATH_SOUND || effect == ARCADE_FAREWELL_SOUND) ? 4 :
+        (effect == ARCADE_HIT_SOUND ? 3 : (effect == 2 || effect == ARCADE_EMPTY_SOUND || effect == ARCADE_LOCK_SOUND ? 2 : (effect == 1 ? 1 : 0)));
     if (arcadeAudioReady && !arcadeAudioMuted)
         sb_mix_play(&arcadeSounds[effect],0,priority);
 }
@@ -490,8 +492,9 @@ static int reloadArcadeAI() {
 }
 
 static int toggleArcadeControl() {
-    if (arcadeSpaceFlight) return 0; /* Una red clasica no pilota las reglas nuevas. */
+    if (arcadeSpaceFlight && !aiFlightSensors) return 0;
     if (!arcadeAiControl && !arcadeAiReady && !reloadArcadeAI()) return 0;
+    if (state == PAUSED && (arcadeSpaceFlight != aiFlightSensors)) return 0;
     arcadeAiControl = !arcadeAiControl; arcadeAiRemaining = 0;
     arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
     /* Quitar la accion anterior; el siguiente readInput lee las teclas reales. */
@@ -519,7 +522,7 @@ static int arcadeFrontMenu() {
 }
 
 /* En inicio solo se elige el modelo; la pausa conserva el cambio de piloto. */
-static int arcadeAIModelButton() { return settingsReturn == PAUSED && !arcadeSpaceFlight ? 1 : 0; }
+static int arcadeAIModelButton() { return settingsReturn == PAUSED && (!arcadeSpaceFlight || aiFlightSensors) ? 1 : 0; }
 
 static int arcadeButtonCount() {
     if (state == MENU) return 4;
@@ -918,7 +921,8 @@ static void enterMenu() {
 
 static void startGame() {
     int i;
-    arcadeSpaceFlight=arcadeInteractive && !arcadeAiControl && !arcadeDebugLab;
+    arcadeSpaceFlight=arcadeInteractive && (!arcadeAiControl || aiFlightSensors) && !arcadeDebugLab;
+    aimedRock=-1; aimSeconds=0; deathMelodyPlayed=0;
     shieldCharged=arcadeSpaceFlight; shieldActive=0; energyPickup.active=0; energyWait=8.0f;
     cameraFollowX=cameraFollowZ=cameraVelocityX=cameraVelocityZ=0.0f;
     resetCamera();
@@ -970,6 +974,12 @@ static void updateDeath(float dt) {
     /* El retraso usa el mismo reloj fijo del juego y no avanza su fisica. */
     if (state != DYING) return;
     deathSeconds += dt; hitFlash = clamp(hitFlash-dt,0.0f,1.0f);
+    /* La explosion termina a 0.85 s; la despedida PCM dura 1.4 s. */
+#ifndef NAVIA_LEGACY
+    if (deathSeconds >= 0.85f && !deathMelodyPlayed) {
+        deathMelodyPlayed=1; arcadeAudioEffect(ARCADE_FAREWELL_SOUND);
+    }
+#endif
     if (deathSeconds >= 2.5f) finishGame();
 }
 
@@ -1046,6 +1056,7 @@ static void updateGame(float dt) {
     Body *ship = &bodies[0], *bullet, *rock;
     if (state != PLAYING) return;
     arcadeAIControlTick();
+    if (arcadeSpaceFlight && arcadeAiControl && held[34] && shieldCharged) shieldActive=1;
     steer = (held[77] ? 1.0f : 0.0f)-(held[75] ? 1.0f : 0.0f);
     forward = (held[72] ? 1.0f : 0.0f)-(held[80] ? 1.0f : 0.0f);
     if (arcadeSpaceFlight) {
@@ -1154,7 +1165,7 @@ static void updateGame(float dt) {
                 hitFlash = 0.25f; arcadeAudioEffect(ARCADE_HIT_SOUND);
                 if (lives == 0) {
                     if (arcadeInteractive) {
-                        state = DYING; deathSeconds = 0.0f; deathPosition = ship->position;
+                        state = DYING; deathSeconds = 0.0f; deathMelodyPlayed=0; deathPosition = ship->position;
                         deathWasBot = arcadeAiControl; ship->active = 0;
 #ifdef ARCADE_HAS_AUDIO
                         if (arcadeAudioReady) sb_mix_stop_voice(0);
@@ -1207,7 +1218,19 @@ static void updateGame(float dt) {
             }
         }
     }
-    if (arcadeSpaceFlight && state==PLAYING) updateEnergyPickup(dt,speed);
+    if (arcadeSpaceFlight && state==PLAYING) {
+#ifndef NAVIA_LEGACY
+        int target;
+#endif
+        updateEnergyPickup(dt,speed);
+#ifndef NAVIA_LEGACY
+        target=flightAim();
+        if (target != aimedRock) {
+            aimSeconds=0; if(target>=0) arcadeAudioEffect(ARCADE_LOCK_SOUND);
+        } else aimSeconds+=dt;
+        aimedRock=target;
+#endif
+    }
 }
 
 /* Camara: Y arriba y mirada hacia +Z desde atras de la nave.
@@ -1630,6 +1653,33 @@ static void drawHUD() {
 }
 
 /* Explosion corta con 16 particulas; las rocas y el marcador ya estan congelados. */
+/* Cuatro fases sobre el objetivo real; el punto sigue su proyeccion cada frame. */
+#ifndef NAVIA_LEGACY
+static void drawAimMarker() {
+    PPPoint center; float depth; int radius,phase,r,x,y;
+    Body *rock;
+    if(!arcadeSpaceFlight || aimedRock<FIRST_ROCK || state!=PLAYING) return;
+    rock=&bodies[aimedRock]; if(!rock->active) return;
+    if(!projectWorld(rock->position.x,rock->position.y,rock->position.z,&center,&depth)) return;
+    radius=(int)(330.0f*rock->radius/depth)+5;
+    radius=(int)clamp((float)radius,8,85); phase=((int)(aimSeconds/.12f))%4;
+    x=center.x; y=center.y;
+    if(x<radius+15 || x>624-radius || y<radius+15 || y>286-radius) return;
+    setcolor(LIGHTCYAN);
+    if(phase<3) { r=radius+(2-phase)*7; circle(x,y,r); }
+    else {
+        r=radius+8;
+        line(x,y-r-7,x,y-r); line(x,y-r,x-4,y-r-4); line(x,y-r,x+4,y-r-4);
+        line(x,y+r+7,x,y+r); line(x,y+r,x-4,y+r+4); line(x,y+r,x+4,y+r+4);
+        line(x-r-7,y,x-r,y); line(x-r,y,x-r-4,y-4); line(x-r,y,x-r-4,y+4);
+        line(x+r+7,y,x+r,y); line(x+r,y,x+r+4,y-4); line(x+r,y,x+r+4,y+4);
+    }
+}
+
+#else
+#define drawAimMarker() ((void)0)
+#endif
+
 static void drawShipExplosion() {
     static const int dx[8]={10,7,0,-7,-10,-7,0,7};
     static const int dy[8]={0,7,10,7,0,-7,-10,-7};
@@ -1708,9 +1758,9 @@ static void drawSettings() {
 static void drawPilotSelection() {
     arcadeMenuText(38,"NEON RAID",LIGHTCYAN,2); arcadeMenuPanel(80,88,560,308);
     arcadeMenuText(90,"QUIEN PILOTARA LA NAVE?",YELLOW,1);
-    drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,"IA (CLASICA)"); drawArcadeButton(2,"VOLVER");
+    drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,aiFlightSensors ? "IA (VUELO 3D)" : "IA (CLASICA)"); drawArcadeButton(2,"VOLVER");
     if(!arcadeAiReady) arcadeMenuText(253,"IA REQUIERE UN MODELO ENTRENADO",LIGHTGRAY,1);
-    else arcadeMenuText(253,"IA: CONSERVA REGLAS CLASICAS",LIGHTGRAY,1);
+    else arcadeMenuText(253,aiFlightSensors ? "IA: VUELO X/Z, DISPARO Y ESCUDO" : "IA: CONSERVA REGLAS CLASICAS",LIGHTGRAY,1);
     arcadeMenuText(282,"FLECHAS / ENTER O CLIC",CYAN,1);
 }
 
@@ -1796,6 +1846,7 @@ static void renderFrame() {
             Body shield=bodies[0]; shield.radius+=4.0f; debugSphere(&shield,LIGHTCYAN);
         }
     }
+    if (!geometryOnly) drawAimMarker();
     if ((arcadeCollisionDebug || geometryOnly) && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
     if (arcadeDebugLab) drawDebugLabPanel();
     else if (!geometryOnly) {

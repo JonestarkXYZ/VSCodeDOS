@@ -1,4 +1,9 @@
 #include "PPOLY.H"
+/* Compactar literales y expresiones para las tablas limitadas de Turbo C 3.0.
+   El runtime P/v14 se entrena en Python; este ejecutable conserva L/v11. */
+#pragma option -O
+#pragma option -Z
+#pragma option -d
 /* El lanzador Windows recupera bloqueos antiguos antes de abrir DOSBox. */
 #define VSBOX_TRAINING_LOCK 1
 /* El lanzador usa Python sin BGI; --legacy elige expresamente esta interfaz DOS. */

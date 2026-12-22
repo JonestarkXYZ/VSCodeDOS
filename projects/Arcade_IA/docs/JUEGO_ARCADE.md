@@ -1,5 +1,24 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Sensores 3D, objetivo y despedida (P/v14)
+
+P/v14 pilota las mismas reglas de PERSONA: X/Z, profundidad Y, disco, disparo
+y escudo. N/M/L conservan IA cl?sica. La red seleccionada indica el modo en
+la selecci?n de piloto. Iniciar P requiere entrenar desde cero con NAVIA.
+
+F3 dibuja 17 rayos sin posteriores: cian para el radio f?sico de los objetos,
+amarillo para la anticipaci?n del volumen de la nave. F6 oculta mallas/HUD.
+Apuntar usa un rayo fino +Y desde el ca??n contra la esfera f?sica m?s pr?xima,
+sin atravesar blindados. Al adquirir/cambiar roca suena LOCK una vez. El marcador
+repite cuatro fases de 120 ms: c?rculo grande, mediano, peque?o y cuatro flechas.
+No dispara autom?ticamente ni cambia el vuelo de PERSONA.
+
+Despu?s de la ?ltima explosi?n (0.85 s), FAREWELL reproduce una melod?a de
+1.4 s sin bloquear ni sintetizar durante el juego. A los 2.5 s se piden las
+iniciales de PERSONA; BOT mantiene su registro autom?tico. M conserva el silencio.
+
+Contrato y verificaci?n: projects/Arcade_IA/docs/VUELO_3D_IA.md.
+
 ## Plan previo: vuelo circular, camara y escudo (22/12/2026)
 
 1. Nueva partida PERSONA: W/S suben/bajan en Z y A/D mueven en X, Y es profundidad, diagonales normalizadas,

@@ -115,6 +115,7 @@ class ArcadeAITests(unittest.TestCase):
             for source,target in (
                 ('src/NAVIA.CPP','NAVIA.CPP'),('src/ARCADE.CPP','ARCADE.CPP'),
                 ('src/NAVPOL.H','NAVPOL.H'),
+                ('src/NAV3D.H','NAV3D.H'),
                 ('src/NAVNET.H','NAVNET.H'),
                 ('src/NAVKEY.H','NAVKEY.H'),
                 ('src/NAVCAT.H','NAVCAT.H'),  # ARCADE incluido por el arnes tambien lo necesita.

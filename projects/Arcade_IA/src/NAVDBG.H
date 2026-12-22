@@ -118,6 +118,25 @@ static void debugSensors(int preview) {
     aiHullSensors = oldHull; aiSectorSensors = oldSector; aiNeural = oldNeural; aiLateralSensors = oldLateral;
 }
 
+/* P/v14 muestra sensores predictivos amarillos y rayos fisicos cian. */
+#ifndef NAVIA_LEGACY
+static void debugFlightSensors() {
+    Vec3 origin,direction; float length,physical; int i,target;
+    for(i=0;i<FLIGHT_RAYS;++i) {
+        flightRay(i,&origin,&direction);
+        physical=flightCast(origin,direction,0,FLIGHT_RANGE,1,&target);
+        debugSegment(origin.x,origin.y,origin.z,origin.x+direction.x*physical,
+            origin.y+direction.y*physical,origin.z+direction.z*physical,target<0 ? GREEN : LIGHTCYAN);
+        length=flightCast(origin,direction,bodies[0].radius,FLIGHT_RANGE,1,&target);
+        if(target>=0) debugSegment(origin.x,origin.y,origin.z,origin.x+direction.x*length,
+            origin.y+direction.y*length,origin.z+direction.z*length,YELLOW);
+    }
+}
+
+#else
+#define debugFlightSensors() ((void)0)
+#endif
+
 /* Circulos X/Z del vuelo manual: limite y tres zonas de seguimiento. */
 static void debugFlightCircle(float x,float z,float radius,int color) {
     int i;
@@ -133,7 +152,7 @@ static void drawCollisionDebug() {
     int i,preview = !arcadeAiReady;
     Body *body;
     float x,y,z,length,start,end;
-    if (!arcadeSpaceFlight) debugSensors(preview);
+    if (arcadeSpaceFlight) debugFlightSensors(); else debugSensors(preview);
     if (!arcadeSpaceFlight && !preview && !aiHullSensors && !aiLateralSensors) {
         /* Comparar la propuesta antes de entrenar M: punteado y rotulo; L no usa estas entradas. */
         for (i = AI_RAYS; i < AI_RAYS+2; ++i) {
@@ -169,11 +188,11 @@ static void drawCollisionDebug() {
         debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
     }
     setfillstyle(SOLID_FILL,BLACK); bar(0,302,639,323); /* Encima del HUD para no perder la segunda fila. */
-    centered(304,arcadeSpaceFlight ? "VUELO X/Z | MAGENTA: LIMITE | GRIS: ZONA MUERTA" :
+    centered(304,arcadeSpaceFlight ? "P14: 17 RAYOS 3D | X/Z: VUELO | +Y: FRENTE" :
         arcadeDebugLab ? "LAB CONGELADO | SIN RED NI APRENDIZAJE" : preview ? "F3: PREVIA N13; SIN RED CARGADA" : aiLateralSensors ?
         "F3: N13, 7 RAYOS; 3 FRONTALES; SIN TRASEROS" :
         (aiHullSensors ? "F3: M12, CENTRO = SECTOR DE 45 GRADOS" : "F3: RED ANTERIOR + ALAS M PREV (CIAN PUNTOS)"),LIGHTCYAN,1);
-    centered(315,arcadeSpaceFlight ? "CAMARA: CIAN = CERCA/LENTO | VERDE = LEJOS/RAPIDO" :
+    centered(315,arcadeSpaceFlight ? "CIAN: FISICO | AMARILLO: EVASION | MAGENTA: LIMITE" :
         (preview || aiSectorSensors) ? "CIAN: HITBOX/RAYO | AMARILLO: PREVISION | ROJO: CONTACTO REAL" :
         "ESFERAS: COLISION | ABANICOS: SECTORES | ROJO: DETECCION",WHITE,1);
 }

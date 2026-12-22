@@ -28,6 +28,7 @@ class ArcadeTests(unittest.TestCase):
             for source, target in (
                 ('src/ARCADE.CPP', 'GAME.CPP'),
                 ('src/NAVPOL.H', 'NAVPOL.H'),
+                ('src/NAV3D.H', 'NAV3D.H'),
                 ('src/NAVNET.H', 'NAVNET.H'),
                 ('src/NAVKEY.H', 'NAVKEY.H'),
                 ('src/NAVCAT.H', 'NAVCAT.H'),  # Dependencia del selector de modelos del juego.

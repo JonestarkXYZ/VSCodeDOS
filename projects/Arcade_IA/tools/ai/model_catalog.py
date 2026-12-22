@@ -18,10 +18,10 @@ def checkpoint_bytes(path):
     with np.load(path,allow_pickle=False) as data:
         meta=json.loads(str(data['meta']))
         hidden,width=meta['hidden'],meta['width']
-        version=meta['format']; input_count={11:21,12:25,13:19}.get(version)
-        if version not in (11,12,13) or not 1<=hidden<=3 or not 4<=width<=16:
+        version=meta['format']; input_count={11:21,12:25,13:19,14:48}.get(version)
+        if version not in (11,12,13,14) or not 1<=hidden<=3 or not 4<=width<=16:
             raise ValueError(f'Checkpoint incompatible con L/v11: {path}')
-        sizes=[input_count]+[width]*hidden+[6]
+        sizes=[input_count]+[width]*hidden+[7 if version==14 else 6]
         weights=[]
         for index,(inputs,outputs) in enumerate(zip(sizes,sizes[1:])):
             value=data[f'weights_{index}']
@@ -31,7 +31,7 @@ def checkpoint_bytes(path):
         values=np.concatenate(weights)
         counters=[min(max(0,int(meta[key])),0xffffffff) for key in ('episodes','decisions','best_kills')]
         rng=int(meta.get('extra',{}).get('dos_rng',123456789))
-        encoded=bytearray(KEY_HEADER.pack({11:b'NAVNN09\0',12:b'NAVNN10\0',13:b'NAVNN11\0'}[version],version,input_count,5,counters[0],counters[1],rng,
+        encoded=bytearray(KEY_HEADER.pack({11:b'NAVNN09\0',12:b'NAVNN10\0',13:b'NAVNN11\0',14:b'NAVNN12\0'}[version],version,input_count,6 if version==14 else 5,counters[0],counters[1],rng,
                                          counters[2],0,hidden,width,len(values))+values.tobytes())
     struct.pack_into('<I',encoded,36,checksum(encoded))
     decode_keys(encoded)
