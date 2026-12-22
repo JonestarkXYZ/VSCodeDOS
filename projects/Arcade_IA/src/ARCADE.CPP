@@ -440,6 +440,10 @@ static int shipLifeCapacity() { return aiSectorSensors ? 3 : ARCADE_START_LIVES;
 /* Control de partida: la tabla se consulta en RAM, sin actualizarla ni guardarla. */
 static int arcadeAiControl, arcadeAiReady, arcadeAiRemaining;
 static int arcadeCollisionDebug; /* F3: diagnostico apagado al iniciar; coste solo si se activa. */
+static int arcadeGeometryOnly, arcadeDebugLab; /* F6 y laboratorio congelado, sin guardar partidas. */
+static void handleDebugLabInput();
+static void drawDebugLabPanel();
+static void renderFrame();
 static int arcadeMouseReady, arcadeMousePrevious;
 static char arcadeAiNotice[80] = "Modelo IA sin cargar";
 
@@ -1243,6 +1247,11 @@ static void handleUI() {
     int i, count = arcadeButtonCount(), direction;
     char letter;
     if (pressed[61]) arcadeCollisionDebug = !arcadeCollisionDebug; /* F3, scan code BIOS. */
+    if (pressed[64]) { /* F6: ocultar mallas/fondo, conservar geometria de diagnostico. */
+        arcadeGeometryOnly = !arcadeGeometryOnly;
+        if (arcadeGeometryOnly) arcadeCollisionDebug = 1;
+    }
+    if (arcadeDebugLab) { handleDebugLabInput(); return; }
 #ifdef ARCADE_HAS_AUDIO
     /* M conserva su funcion de letra en el registro de iniciales. */
     if (state != ENTER_NAME && state != SAVED && state != EXIT_GAME && pressed[50])
@@ -1489,9 +1498,12 @@ static void drawPolicySensors() {
 }
 
 static void renderFrame() {
+    int geometryOnly = arcadeGeometryOnly && (state == PLAYING || state == PAUSED || state == DYING);
     setactivepage(page); cleardevice();
-    drawFloor(); drawBodies();
-    if (arcadeCollisionDebug && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
+    if (!geometryOnly) { drawFloor(); drawBodies(); }
+    if ((arcadeCollisionDebug || geometryOnly) && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
+    if (arcadeDebugLab) drawDebugLabPanel();
+    else if (!geometryOnly) {
     if (state == MENU) drawMenu();
     else if (state == HIGH_SCORES) drawHighScores();
     else if (state == SELECT_PILOT) drawPilotSelection();
@@ -1513,6 +1525,7 @@ static void renderFrame() {
         memset(&in,0,sizeof(in)); in.x.ax = 3; int86(0x33,&in,&out);
         setcolor(WHITE); line(out.x.cx-3,out.x.dx,out.x.cx+3,out.x.dx);
         line(out.x.cx,out.x.dx-3,out.x.cx,out.x.dx+3);
+    }
     }
     waitRetrace(); setvisualpage(page); waitRetrace(); page = 1-page;
 }
@@ -1581,6 +1594,11 @@ int main(int argc, char *argv[]) {
     loadingScreen(100,"LISTO");
     if (argc >= 2 && !strcmp(argv[1],"--live")) {
         runLiveArcade(); setactivepage(0); setvisualpage(0); closegraph(); return 0;
+    }
+    if (argc >= 2 && (!strcmp(argv[1],"--debug") || !strcmp(argv[1],"--debug-capture"))) {
+        /* Rama anterior a audio, puntajes y carga de IA: no toca datos entrenados. */
+        error = runDebugLab(argc >= 3 ? argv[2] : "A:\\config\\DEBUG.INI",!strcmp(argv[1],"--debug-capture"));
+        setactivepage(0); setvisualpage(0); closegraph(); return error;
     }
 #ifdef ARCADE_HAS_AUDIO
     /* Precarga unica antes de instalar teclado y entrar al bucle de juego. */

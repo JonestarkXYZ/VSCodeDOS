@@ -132,10 +132,26 @@ static void sensorOrigin(int ray, float *x, float *y, float *z) {
 
 static int policyRayCount() { return aiLateralSensors ? 7 : aiHullSensors ? AI_RAYS+2 : (aiNeural ? AI_RAYS : 3); }
 
+static float sphereRayEntry(float x,float y,float z,float radius,float dx,float dz,float range) {
+    /* Direcciones decimales no son unitarias exactas. Proyectar en doble precision
+       y reconocer primero un origen dentro/en la esfera evita falsos libres tangentes. */
+    double radius2 = (double)radius*radius;
+    double norm2 = (double)dx*dx+(double)dz*dz;
+    double along = (double)x*dx+(double)z*dz;
+    double side = (double)x*dz-(double)z*dx;
+    double cross2, entry;
+    if ((double)x*x+(double)y*y+(double)z*z <= radius2) return 0.0f;
+    if (norm2 <= 0.0 || along <= 0.0) return range;
+    cross2 = side*side/norm2+(double)y*y;
+    if (cross2 > radius2) return range;
+    entry = along/sqrt(norm2)-sqrt(radius2-cross2);
+    return entry < 0.0 ? 0.0f : entry < range ? (float)entry : range;
+}
+
 static float castLateralRay(int ray) {
     /* Interseccion exacta con la esfera de colision conjunta, sin margen adicional.
        F3 dibuja tambien esa envolvente para explicar contactos fuera de la malla. */
-    float ox,oy,oz,dx,dz,x,y,z,along,side,cross2,radius,half,entry,nearest = 180.0f;
+    float ox,oy,oz,dx,dz,x,y,z,radius,entry,nearest = 180.0f;
     Body *object;
     int i;
     sensorOrigin(ray,&ox,&oy,&oz); rayDirection(ray,&dx,&dz);
@@ -144,12 +160,8 @@ static float castLateralRay(int ray) {
         object = i == BODY_COUNT ? &lifePickup : &bodies[i];
         if (!object->active) continue;
         x = object->position.x-ox; y = object->position.y-oy; z = object->position.z-oz;
-        along = x*dx+z*dz; side = x*dz-z*dx; cross2 = side*side+y*y;
         radius = object->radius+bodies[0].radius;
-        if (cross2 > radius*radius) continue;
-        half = (float)sqrt(clamp(radius*radius-cross2,0.0f,1000000.0f));
-        if (along+half < 0.0f) continue;
-        entry = along-half; if (entry < 0.0f) entry = 0.0f;
+        entry = sphereRayEntry(x,y,z,radius,dx,dz,180.0f);
         if (entry < nearest) {
             nearest = entry; rayTarget[ray] = i;
             rayKind[ray] = i == BODY_COUNT ? AI_LIFE_KIND : object->rockKind;

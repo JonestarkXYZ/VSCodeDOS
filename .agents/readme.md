@@ -129,13 +129,18 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   con escenas/memoria nuevas; Q conserva pesos/contadores. Sin terminal requiere
   eleccion explicita, y background hereda la del padre. Panel/STATUS muestran modo.
   N esta configurado para nueve horas; ninguna tanda se inicia en esta revision.
-  F3 en ARCADE alterna NAVDBG.H: esferas fisicas reales (radio nave11), limites,
-  sensores y bordes de sectores. Red anterior muestra alas propuestas en cian
-  punteado identificadas como previa; sin red muestra previa N completa.
-  N muestra impactos y envolvente de deteccion; eje de sector antiguo queda
-  gris y su deteccion coloreada apunta al objeto real, no a su eje.
-  No cambia fisica/acciones/RNG. Banking es visual; sondas nominales no giran.
-  Requiere recompilar; sin pruebas, compilacion DOS ni tanda en esta revision.
+  F3/F6 en ARCADE usan NAVDBG.H: F6 deja solo sensores/hitboxes sin pausar la
+  partida. Cian es rayo/hitbox fisico, amarillo prediccion, gris esfera ampliada,
+  rojo contacto actual (sweptHit). M conserva margen8 y sus sectores.
+  N calcula tangencia con norma explicita/doble precision y origen dentro/en
+  esfera, igual en DOS y NumPy; no cambia dimensiones ni pesos guardados.
+  --debug/--debug-capture ofrecen laboratorio congelado M/N: nave X, rocas XYZ,
+  radio/escala coherentes, F5 recargar, F7 paso20ms, F8 framebuffer BMP/LOG.
+  tools/windows/debug_arcade.py compila y abre el laboratorio o --suite:
+  catorce escenas contrastadas con cuadratica independiente y NumPy, PNG desde
+  BGI real. Uso en projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md.
+  ARCADE real compila -mm. El arnes F6 excluye editor por DGROUP; editor completo
+  se prueba con capturas separadas. Esto no demuestra calidad de aprendizaje.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo

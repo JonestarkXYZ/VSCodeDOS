@@ -1,4 +1,5 @@
 #include "PPOLY.H"
+#define ARCADE_NO_LAB 1 /* El editor se valida en el ARCADE real; conservar DGROUP del arnes. */
 #define main arcadeEntry
 /* El lanzador copia el juego real como GAME.CPP en un montaje desechable. */
 #include "GAME.CPP"
@@ -408,6 +409,14 @@ int main() {
         CHECK(getpixel(16,337) == YELLOW && getpixel(35,337) == BLACK);
         arcadeAiControl = 1; renderFrame(); CHECK(getpixel(633,338) == BLUE);
         arcadeAiControl = 0;
+        /* F6 oculta HUD/mallas, mantiene sensores y no toca cuerpos ni reglas. */
+        seconds = playSeconds; floor = bodies[0].position.x;
+        inputEvent(64); CHECK(arcadeGeometryOnly && arcadeCollisionDebug);
+        renderFrame(); CHECK(getpixel(19,14) == BLACK && getpixel(16,337) == BLACK);
+        CHECK(playSeconds == seconds && bodies[0].position.x == floor);
+        inputEvent(64); CHECK(!arcadeGeometryOnly); arcadeCollisionDebug = 0;
+        renderFrame(); CHECK(getpixel(19,14) == RED);
+        fprintf(report,"F6=SOLO_GEOMETRIA HUD_OCULTO fisica=CONSERVADA\n");
         /* Un impacto y una muerte son sonidos distintos; nada avanza al morir. */
         if (arcadeAudioMuted) inputEvent(50);
         quietGame(); clearAudioEffects(); rockAt(FIRST_ROCK,0.0f,0.0f);

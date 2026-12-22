@@ -45,8 +45,9 @@ independiente de la distancia que todavia falte en Z.
 ## F3 y uso
 
 Recompilar ARCADE para incorporar el lector N y el diagnostico actualizado.
-F3 muestra siete rayos en N o en la previa sin politica. Cruces blancas marcan
-impactos; una linea une cada impacto con el centro del cuerpo responsable.
+F3 muestra siete rayos en N o en la previa sin politica. El cian identifica
+el rayo contra la hitbox real; amarillo punteado/cruz identifica la prediccion.
+Rojo se reserva al contacto fisico actual. F6 deja solo sensores e hitboxes.
 La esfera gris adicional es la envolvente objeto+nave usada para la deteccion.
 En M/L, el eje de cada sector es gris y la deteccion coloreada apunta al objeto
 real: un centro marcado ya no se presenta como un rayo fino. Los abanicos y
@@ -60,9 +61,10 @@ Desde la raiz, iniciar cuando se quiera (estos comandos no se ejecutaron):
 ```
 
 El selector ARCADE conserva nombres por fecha y hora. Los checkpoints y resultados
-M de la tanda anterior permanecen intactos. Esta revision solo comprueba sintaxis,
-configuracion, diferencias y mapa; sin pruebas, compilacion DOS ni entrenamiento.
-La calidad de N y la apariencia F3 requieren comprobacion posterior del usuario.
+M de la tanda anterior permanecen intactos. La revision inicial N fue estatica.
+La revision geometrica siguiente compila ARCADE y contrasta escenas/capturas DOS,
+sin entrenar. El laboratorio y las medidas reproducibles estan en
+[DEPURACION_GEOMETRIA.md](DEPURACION_GEOMETRIA.md). La calidad de N sigue pendiente.
 
 ## Referencia de M/v12 conservada (--native-v12)
 

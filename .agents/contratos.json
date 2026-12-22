@@ -4,7 +4,7 @@
       "id": "navia_lateral",
       "origen": "projects/Arcade_IA/tools/ai/sector_environment.py",
       "entrada": "N/v13 habitual, [native13], inicio desde cero o N guardada compatible",
-      "regla": "Siete rayos exactos: tres paralelos +Z (centro y alas +/-14.56,-9.36), dos diagonales y dos laterales. Sin rayos posteriores. Interseccion con esfera radio objeto+nave11 sin margen extra, alcance180; 19 entradas: siete parejas distancia/tipo y cinco posiciones/municion. NAVNN11/version13/N*.Q; las cinco salidas se conservan fisicamente pero W/S quedan constantes negativas. Exploracion, bootstrap, replay, simulador y DOS solo admiten 0/2/8/16/18/24. Z inicial cero como ARCADE; paredes se practica en X. Guias de esquiva, punteria y vida solo al aprender desde sensores; recoger paga progreso X. No convierte pesos/replay L/M, ni cambia modelos anteriores. SGD fijo .003, feedback base sin calibracion y adaptive_probes=false; mantiene repaso por deficit. Evalua cada500000: 32 partidas y 64 por habilidad. Recuperacion exige seis regresiones de juego, maximo dos por ancla, separadas diez millones de transiciones; no divide tasa. Guarda limites en LAST. F3 une impactos al objeto y dibuja envolvente de deteccion. Requiere recompilar ARCADE. Nueve horas; sin entrenamiento, pruebas ni compilacion en esta revision",
+      "regla": "Siete rayos exactos: tres paralelos +Z (centro y alas +/-14.56,-9.36), dos diagonales y dos laterales. Sin rayos posteriores. Interseccion con esfera radio objeto+nave11 sin margen extra, alcance180. sphereRayEntry y NumPy proyectan en doble precision con norma explicita y primero origen dentro/en esfera, evitando falso libre tangente; 19 entradas: siete parejas distancia/tipo y cinco posiciones/municion. NAVNN11/version13/N*.Q; las cinco salidas se conservan fisicamente pero W/S quedan constantes negativas. Exploracion, bootstrap, replay, simulador y DOS solo admiten 0/2/8/16/18/24. Z inicial cero como ARCADE; paredes se practica en X. Guias de esquiva, punteria y vida solo al aprender desde sensores; recoger paga progreso X. No convierte pesos/replay L/M, ni cambia modelos anteriores. SGD fijo .003, feedback base sin calibracion y adaptive_probes=false; mantiene repaso por deficit. Evalua cada500000: 32 partidas y 64 por habilidad. Recuperacion exige seis regresiones de juego, maximo dos por ancla, separadas diez millones de transiciones; no divide tasa. Guarda limites en LAST. F3 une impactos al objeto y dibuja envolvente de deteccion. Requiere recompilar ARCADE. Nueve horas; sin entrenamiento, pruebas ni compilacion en esta revision",
       "salidas": [
         "projects/Arcade_IA/logs/ai/native13/LAST.npz",
         "projects/Arcade_IA/logs/ai/native13/STATUS.json",
@@ -131,9 +131,21 @@
     {
       "id": "arcade_diagnostico",
       "origen": "projects/Arcade_IA/src/NAVDBG.H",
-      "entrada": "F3 durante partida/pausa; apagado al iniciar",
-      "regla": "Dibuja esferas fisicas y limites. N muestra siete rayos, envolvente objeto+nave, cruz de impacto y segmento hacia el objeto responsable. L/M conservan sus sensores: eje de sector gris, bordes de apertura y deteccion coloreada hacia objeto real. Modelos anteriores muestran alas M punteadas; sin red hay previa N. Banking visual no gira sensores. No cambia cuerpos, acciones, RNG ni pesos; solo tiene coste activo. Requiere recompilar; esta revision no acredita ejecucion ni aspecto visual",
-      "evidencia": "drawCollisionDebug, debugSensors, debugSphere, debugSegment y rayTarget"
+      "entrada": "F3/F6 durante partida/pausa; apagados al iniciar",
+      "regla": "F3 dibuja esferas y sensores; F6 oculta carretera, mallas, HUD y cursor sin cambiar tiempo/fisica. N y alas M separan rayo fisico cian (radio objeto), prediccion amarilla punteada y envolvente gris (radio objeto+nave, M conserva margen8). Rojo indica contacto actual calculado por sweptHit. L/M mantienen apertura de sectores/eje gris, con deteccion hacia objeto real. Sin red hay previa N. No cambia pesos ni observaciones del modelo. Se compila ARCADE real; el arnes comprueba F6 y reglas, sin editor para respetar DGROUP; el laboratorio se valida separado",
+      "evidencia": "handleUI, renderFrame, drawCollisionDebug, debugContact, debugPhysicalRay, debugSensors y sphereRayEntry"
+    },
+    {
+      "id": "arcade_laboratorio",
+      "origen": "projects/Arcade_IA/src/NAVDBG.H",
+      "entrada": "ARCADE --debug/--debug-capture y escena INI; tools/windows/debug_arcade.py",
+      "regla": "Modo explicito anterior a carga IA, audio y puntajes: escena congelada sin aprendizaje. Nave solo X [-108,108], Y5/Z0; hasta diez rocas con XYZ/radio/tipo. Escala y radio coherentes. Plantilla profile12/13 selecciona sensores M/N sin cargar pesos. F5 recarga, F6 geometria sola, F7 paso fisico20ms y F8 BMP/LOG. Captura lee framebuffer BGI real y el lanzador convierte a PNG. Catorce escenas (doce N y dos M) contrastan todos los rayos N y alas M con cuadratica independiente float64 y SectorBatch.inputs; incluye tangencia, contacto, separacion, altura y oclusion. --case limita capturas. No demuestra aprendizaje ni fluidez. NAVIA legacy no incorpora editor",
+      "salidas": [
+        "projects/Arcade_IA/logs/diagnostics/geometry-{session}/{scene}.BMP",
+        "projects/Arcade_IA/logs/diagnostics/geometry-{session}/{scene}.LOG",
+        "projects/Arcade_IA/logs/diagnostics/geometry-{session}/RESULTADO.json"
+      ],
+      "evidencia": "debugLabLoad, debugLabPlace, debugLabSave, handleDebugLabInput, runDebugLab, verify_scene y reference_ray"
     },
     {
       "id": "arcade_partidas",

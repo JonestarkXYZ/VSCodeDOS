@@ -56,7 +56,7 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/tools/ai/adaptive.py": "Rota deficits, amplia propuestas/bloques y compara ramas reanudables con presupuesto",
     "projects/Arcade_IA/tools/ai/sector_environment.py": "Fisica L/M/N, rayos exactos N y ejercicios horizontales por deficit",
     "projects/Arcade_IA/tools/ai/sector_network.py": "SGD L/M/N, N de 19 entradas y seis mascaras; guias desde sensores",
-    "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Plan previo del motor L/v11 sin ventanas y alcance sin ejecutar pruebas",
+    "projects/Arcade_IA/docs/PLAN_NAVIA_RAPIDO.md": "Planes de entrenamiento y laboratorio; alcance y validacion geometrica actual",
     "projects/Arcade_IA/docs/ENTRENAMIENTO_RAPIDO.md": "Arranque N/v13, compatibilidad M/L, F3, repaso y evaluacion",
     "projects/Arcade_IA/tools/ai/requirements.txt": "Dependencia NumPy fijada para el Python local",
     "projects/Arcade_IA/tools/linux/train_arcade_ai.py": "Entrada Linux al entrenamiento numerico compartido",
@@ -70,7 +70,11 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/src/NAVNET.H": "Arquitectura/persistencia N/v13, M, L/K y redes antiguas aisladas",
     "projects/Arcade_IA/src/NAVKEY.H": "Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales",
     "projects/Arcade_IA/src/NAVCAT.H": "Catalogo paginado L/M, carga validada y eleccion DOS persistente",
-    "projects/Arcade_IA/src/NAVDBG.H": "F3: envolvente N e impacto hacia objeto real; sectores antiguos con eje gris",
+    "projects/Arcade_IA/src/NAVDBG.H": "F3/F6: rayos fisicos, prediccion, contacto y laboratorio M/N con BMP/LOG",
+    "projects/Arcade_IA/config/DEBUG.INI": "Plantilla de laboratorio: nave X, rocas XYZ/radio y perfil M/N",
+    "projects/Arcade_IA/tools/windows/debug_arcade.py": "Compila ARCADE, abre laboratorio o contrasta escenas y capturas BGI reales",
+    "projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md": "Controles F6, escenas exactas y contraste de prediccion frente a contacto",
+    "tests/test_arcade_geometry.py": "Regresiones N de tangencia, prediccion de alas y descarte posterior/altura",
     "tests/fixtures/SECTEST.CPP": "Geometria 360 grados, paredes aprendidas, curacion real, observador y protocolo L",
     "tests/test_navia_sensors.py": "Ejecuta regresiones L/v11 con Turbo C y DOSBox en montaje aislado",
     "projects/Arcade_IA/src/NAVPOL.H": "Sensores y control compartidos; cinco teclas nuevas y acciones antiguas aisladas",
@@ -396,6 +400,22 @@ def collect_edges(paths, ids):
             f"from projects.Arcade_IA.tools.ai.{module} import", "Exporta pesos L/v11 y publica el catalogo bajo bloqueo")
     add("projects/Arcade_IA/src/ARCADE.CPP", "i", "projects/Arcade_IA/src/NAVCAT.H", '#include "NAVCAT.H"',
         "Lista entrenamientos y carga la eleccion manual antes de la seleccion automatica")
+    add("projects/Arcade_IA/tools/windows/debug_arcade.py", "c", "tools/build.py", "WORKSPACE/'tools/build.py'",
+        "Reutiliza localizacion DOSBox y configuracion compartida")
+    add("projects/Arcade_IA/tools/windows/debug_arcade.py", "c", "tools/windows/build.py", "tools/windows/build.py",
+        "Compila ARCADE real antes de iniciar escenas o capturas")
+    add("projects/Arcade_IA/tools/windows/debug_arcade.py", "r", "projects/Arcade_IA/config/DEBUG.INI", "config/DEBUG.INI",
+        "Copia la escena de laboratorio a su carpeta local de evidencia")
+    add("projects/Arcade_IA/tools/windows/debug_arcade.py", "t", "projects/Arcade_IA/src/ARCADE.CPP", "--debug-capture",
+        "Ejecuta ARCADE con escenas congeladas y recoge framebuffer/mediciones DOS")
+    add("projects/Arcade_IA/tools/windows/debug_arcade.py", "t", "projects/Arcade_IA/tools/ai/sector_environment.py", "from projects.Arcade_IA.tools.ai.sector_environment import SectorBatch",
+        "Contrasta los sensores del simulador con la geometria y datos DOS")
+    add("tests/test_arcade_geometry.py", "t", "projects/Arcade_IA/tools/ai/sector_environment.py", "from projects.Arcade_IA.tools.ai.sector_environment import SectorBatch",
+        "Comprueba tangencia, prediccion de alas, altura y descarte posterior")
+    add("projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md", "d", "projects/Arcade_IA/src/NAVDBG.H", "ARCADE.EXE --debug",
+        "Explica laboratorio, capturas y distincion entre prediccion/contacto")
+    add("projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md", "d", "projects/Arcade_IA/tools/windows/debug_arcade.py", "debug_arcade.py",
+        "Documenta la ejecucion reproducible de escenas y PNG")
     add("projects/Arcade_IA/src/ARCADE.CPP", "i", "projects/Arcade_IA/src/NAVDBG.H", '#include "NAVDBG.H"',
         "Dibuja diagnostico optativo F3 sin cambiar acciones ni fisica")
     add("projects/Arcade_IA/src/NAVDBG.H", "c", "projects/Arcade_IA/src/ARCADE.CPP", "projectWorld(x1,y1,z1,&a,&da)",
@@ -609,7 +629,8 @@ def build_bundle(date, old_revision=None):
         {"id": "navia_lateral", "origen": "projects/Arcade_IA/tools/ai/sector_environment.py",
          "entrada": "N/v13 habitual, [native13], inicio desde cero o N guardada compatible",
          "regla": "Siete rayos exactos: tres paralelos +Z (centro y alas +/-14.56,-9.36), dos diagonales y dos laterales. "
-                  "Sin rayos posteriores. Interseccion con esfera radio objeto+nave11 sin margen extra, alcance180; "
+                  "Sin rayos posteriores. Interseccion con esfera radio objeto+nave11 sin margen extra, alcance180. "
+                  "sphereRayEntry y NumPy proyectan en doble precision con norma explicita y primero origen dentro/en esfera, evitando falso libre tangente; "
                   "19 entradas: siete parejas distancia/tipo y cinco posiciones/municion. NAVNN11/version13/N*.Q; "
                   "las cinco salidas se conservan fisicamente pero W/S quedan constantes negativas. Exploracion, "
                   "bootstrap, replay, simulador y DOS solo admiten 0/2/8/16/18/24. Z inicial cero como ARCADE; "
@@ -751,14 +772,27 @@ def build_bundle(date, old_revision=None):
          "regla": "BGI con --legacy; VSBOX_MEDIUM_MODEL activa -mm y NAVIA_TRAIN separa codigo del renderer para no exceder 64 KiB por segmento. L/v11 desactiva curriculum y empieza mixto. Versiones anteriores: cuatro tandas de 4096 decisiones: vacio, amarillos, rojos, indestructibles; despues mixto con semilla persistida. Vacio V10 dura 4 s para observar los dos segundos sin balas; formatos anteriores conservan 2 s. En V10 la tanda cambia entre partidas, sin finales falsos. Sin premios por esperar y disparos vacios con coste. resetRock aplica el hook solo en NAVIA. CUR guarda base/semilla con checksum, CUT temporal y CUB copia. Actores siguen progreso al refrescar; evaluar no activa curriculum",
          "salidas": ["projects/Arcade_IA/logs/ai/{modelo}.CUR", "projects/Arcade_IA/logs/ai/{modelo}.CUT", "projects/Arcade_IA/logs/ai/{modelo}.CUB"],
          "evidencia": "loadCurriculum, saveCurriculum, curriculumPhase, aiCurriculumRock y checkCurriculum"},
-        {"id": "arcade_diagnostico", "origen": "projects/Arcade_IA/src/NAVDBG.H", "entrada": "F3 durante partida/pausa; apagado al iniciar",
-         "regla": "Dibuja esferas fisicas y limites. N muestra siete rayos, envolvente objeto+nave, "
-                  "cruz de impacto y segmento hacia el objeto responsable. L/M conservan sus sensores: "
-                  "eje de sector gris, bordes de apertura y deteccion coloreada hacia objeto real. "
-                  "Modelos anteriores muestran alas M punteadas; sin red hay previa N. Banking visual "
-                  "no gira sensores. No cambia cuerpos, acciones, RNG ni pesos; solo tiene coste activo. "
-                  "Requiere recompilar; esta revision no acredita ejecucion ni aspecto visual",
-         "evidencia": "drawCollisionDebug, debugSensors, debugSphere, debugSegment y rayTarget"},
+        {"id": "arcade_diagnostico", "origen": "projects/Arcade_IA/src/NAVDBG.H", "entrada": "F3/F6 durante partida/pausa; apagados al iniciar",
+         "regla": "F3 dibuja esferas y sensores; F6 oculta carretera, mallas, HUD y cursor sin cambiar tiempo/fisica. "
+                  "N y alas M separan rayo fisico cian (radio objeto), prediccion amarilla punteada y envolvente gris "
+                  "(radio objeto+nave, M conserva margen8). Rojo indica contacto actual calculado por sweptHit. "
+                  "L/M mantienen apertura de sectores/eje gris, con deteccion hacia objeto real. "
+                  "Sin red hay previa N. No cambia pesos ni observaciones del modelo. Se compila ARCADE real; "
+                  "el arnes comprueba F6 y reglas, sin editor para respetar DGROUP; el laboratorio se valida separado",
+         "evidencia": "handleUI, renderFrame, drawCollisionDebug, debugContact, debugPhysicalRay, debugSensors y sphereRayEntry"},
+        {"id": "arcade_laboratorio", "origen": "projects/Arcade_IA/src/NAVDBG.H",
+         "entrada": "ARCADE --debug/--debug-capture y escena INI; tools/windows/debug_arcade.py",
+         "regla": "Modo explicito anterior a carga IA, audio y puntajes: escena congelada sin aprendizaje. "
+                  "Nave solo X [-108,108], Y5/Z0; hasta diez rocas con XYZ/radio/tipo. Escala y radio coherentes. "
+                  "Plantilla profile12/13 selecciona sensores M/N sin cargar pesos. F5 recarga, F6 geometria sola, "
+                  "F7 paso fisico20ms y F8 BMP/LOG. Captura lee framebuffer BGI real y el lanzador convierte a PNG. "
+                  "Catorce escenas (doce N y dos M) contrastan todos los rayos N y alas M con cuadratica independiente "
+                  "float64 y SectorBatch.inputs; incluye tangencia, contacto, separacion, altura y oclusion. "
+                  "--case limita capturas. No demuestra aprendizaje ni fluidez. NAVIA legacy no incorpora editor",
+         "salidas": ["projects/Arcade_IA/logs/diagnostics/geometry-{session}/{scene}.BMP",
+                     "projects/Arcade_IA/logs/diagnostics/geometry-{session}/{scene}.LOG",
+                     "projects/Arcade_IA/logs/diagnostics/geometry-{session}/RESULTADO.json"],
+         "evidencia": "debugLabLoad, debugLabPlace, debugLabSave, handleDebugLabInput, runDebugLab, verify_scene y reference_ray"},
         {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas, Espacio, P, Esc, Enter, F3 y tres letras",
          "regla": "Cuatro mallas precargadas, 402 caras (378 sin pickup); 27 cuerpos ABI y una vida reservada aparte, 15 tramos, camara CAMERA_PITCH_DEG y rejilla sin horizonte horizontal fijo. Rojas/amarillas destructibles, gris absorbe; amarillo repone o recarga tras 10 s en cero. Vida verde cada 35..60 s si faltan vidas, contacto hasta tres, en juego y L/v11. HUD: corazones arriba izquierda, puntos derecha, balas llenas/vacias abajo izquierda y red BOT derecha. Sin boton/Tab/R ni info tecnica en vuelo. Impacto HIT/destello; muerte DEATH y explosion .85 s, DYING espera 2.5 s con fisica congelada; PERSONA pide iniciales y BOT se guarda una vez/reintenta con Enter ante error. Rocas se retiran a -220 en partida/perfil corto; perfiles antiguos conservan -75; caras recortadas al plano cercano. BOT usa sensores internos; F3 permite verlos en juego y el observador los dibuja siempre. INT09 se restaura y LivePacket conserva 2114 bytes",
          "salidas": ["projects/Arcade_IA/logs/ARCADE.DAT"], "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"},
@@ -842,7 +876,8 @@ def build_bundle(date, old_revision=None):
         {"origen": "projects/Arcade_IA/tools/ai/train_sectors.py", "contrato": "navia_lateral", "destino": "native13 usa N/v13 de siete rayos y A/D; sin convertir L/M ni abrir ramas costosas"},
         {"origen": "projects/Arcade_IA/tools/ai/train_sectors.py", "contrato": "navia_hull", "destino": "native12 crea M/v12; continuar una L elegida transfiere politica/feedback sin replay ni aprobaciones. --new no importa pesos"},
         {"origen": "projects/Arcade_IA/tools/ai/training_start.py", "contrato": "navia_inicio", "destino": "Terminal elige continuar por fecha o desde cero; --new/--resume y la eleccion concretada evitan preguntar en background"},
-        {"origen": "projects/Arcade_IA/src/ARCADE.CPP", "contrato": "arcade_diagnostico", "destino": "F3 alterna NAVDBG.H en partida/pausa sin cambiar la politica; red anterior muestra alas propuestas punteadas"},
+        {"origen": "projects/Arcade_IA/tools/windows/debug_arcade.py", "contrato": "arcade_laboratorio", "destino": "Compila ARCADE, monta escena local y ejecuta laboratorio o capturas BGI; contrasta DOS/NumPy con cuadratica independiente"},
+        {"origen": "projects/Arcade_IA/src/ARCADE.CPP", "contrato": "arcade_diagnostico", "destino": "F3/F6 alternan diagnostico/geometria sola; --debug ofrece laboratorio congelado sin tocar la politica"},
         {"origen": ".vscode/tasks.json", "contrato": "python_local", "destino": "Lanzador PowerShell o Bash prepara y reutiliza environments del sistema; ejecuta la entrada build.py con el venv"},
         {"origen": "tools/build.py", "contrato": "fuente_activo", "destino": "DOSBOX/--dosbox/PATH o instalación Windows; D: apunta al directorio fuente"},
         {"origen": "tools/build.py", "contrato": "rueda_windows", "destino": "tools/windows/mouse_wheel.py instala un hook temporal, filtra rueda por ventana/PID y mantiene la espera del proceso hijo"},
@@ -1019,13 +1054,18 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   con escenas/memoria nuevas; Q conserva pesos/contadores. Sin terminal requiere
   eleccion explicita, y background hereda la del padre. Panel/STATUS muestran modo.
   N esta configurado para nueve horas; ninguna tanda se inicia en esta revision.
-  F3 en ARCADE alterna NAVDBG.H: esferas fisicas reales (radio nave11), limites,
-  sensores y bordes de sectores. Red anterior muestra alas propuestas en cian
-  punteado identificadas como previa; sin red muestra previa N completa.
-  N muestra impactos y envolvente de deteccion; eje de sector antiguo queda
-  gris y su deteccion coloreada apunta al objeto real, no a su eje.
-  No cambia fisica/acciones/RNG. Banking es visual; sondas nominales no giran.
-  Requiere recompilar; sin pruebas, compilacion DOS ni tanda en esta revision.
+  F3/F6 en ARCADE usan NAVDBG.H: F6 deja solo sensores/hitboxes sin pausar la
+  partida. Cian es rayo/hitbox fisico, amarillo prediccion, gris esfera ampliada,
+  rojo contacto actual (sweptHit). M conserva margen8 y sus sectores.
+  N calcula tangencia con norma explicita/doble precision y origen dentro/en
+  esfera, igual en DOS y NumPy; no cambia dimensiones ni pesos guardados.
+  --debug/--debug-capture ofrecen laboratorio congelado M/N: nave X, rocas XYZ,
+  radio/escala coherentes, F5 recargar, F7 paso20ms, F8 framebuffer BMP/LOG.
+  tools/windows/debug_arcade.py compila y abre el laboratorio o --suite:
+  catorce escenas contrastadas con cuadratica independiente y NumPy, PNG desde
+  BGI real. Uso en projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md.
+  ARCADE real compila -mm. El arnes F6 excluye editor por DGROUP; editor completo
+  se prueba con capturas separadas. Esto no demuestra calidad de aprendizaje.
   Al finalizar, RESULTADO.LOG/json y STATUS separan LAST/BEST y seleccion del
   juego: puntajes medio/mediana/minimo/maximo observados, tiempo, supervivencia,
   habilidades y aprobacion de validacion/holdout. El maximo no es un techo

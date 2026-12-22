@@ -21,7 +21,9 @@ visual DOS. --native-v12 conserva M y --native-v11 conserva L.
 N usa siete rayos exactos sin traseros, movimiento A/D y disparo.
 La calibracion y las ramas costosas estan desactivadas; mantiene repaso y evaluaciones.
 El juego conserva su selector de pantalla.
-F3 alterna el dibujo de colisiones y sensores durante el juego/pausa. La terminal
+F3 alterna el dibujo de colisiones y sensores durante el juego/pausa; F6 oculta
+las mallas/HUD para inspeccionar solo geometria. El laboratorio congelado se abre
+con tools/windows/debug_arcade.py; uso en docs/DEPURACION_GEOMETRIA.md. La terminal
 pregunta si continuar una IA por fecha o empezar desde cero (opcion recomendada).
 La tanda habitual N esta configurada para nueve horas; --new/--resume eligen
 explicitamente el modo, tambien sin terminal interactiva.

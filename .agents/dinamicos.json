@@ -41,9 +41,14 @@
       "destino": "Terminal elige continuar por fecha o desde cero; --new/--resume y la eleccion concretada evitan preguntar en background"
     },
     {
+      "origen": "projects/Arcade_IA/tools/windows/debug_arcade.py",
+      "contrato": "arcade_laboratorio",
+      "destino": "Compila ARCADE, monta escena local y ejecuta laboratorio o capturas BGI; contrasta DOS/NumPy con cuadratica independiente"
+    },
+    {
       "origen": "projects/Arcade_IA/src/ARCADE.CPP",
       "contrato": "arcade_diagnostico",
-      "destino": "F3 alterna NAVDBG.H en partida/pausa sin cambiar la politica; red anterior muestra alas propuestas punteadas"
+      "destino": "F3/F6 alternan diagnostico/geometria sola; --debug ofrece laboratorio congelado sin tocar la politica"
     },
     {
       "origen": ".vscode/tasks.json",

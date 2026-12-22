@@ -478,3 +478,15 @@ activo cada rayo. En M/L, la deteccion de un sector apunta al objeto real y el e
 se muestra gris: no representa una interseccion de rayo fino. La colision fisica
 sigue siendo la esfera original; el diagnostico solo dibuja con F3 activo.
 Se requiere recompilar para cargar N. Esta revision no se compilo ni probo.
+
+## Laboratorio y F6
+
+F6 oculta carretera, mallas y HUD durante partida/pausa; conserva raycasts y
+hitboxes. No pausa la fisica. Cian indica la esfera/rayo fisico, amarillo la
+prediccion del sensor y rojo el contacto actual calculado con sweptHit.
+ARCADE --debug permite colocar la nave y las rocas en escenas congeladas;
+F7 avanza un paso, F8 guarda BMP y medidas. El radio editado tambien cambia
+la escala de la malla. Uso y contraste DOS/NumPy en
+[DEPURACION_GEOMETRIA.md](DEPURACION_GEOMETRIA.md).
+Esta revision corrige la tangencia numerica de N sin cambiar sus dimensiones,
+modelos ni hitboxes reales; compila el juego y verifica capturas controladas.

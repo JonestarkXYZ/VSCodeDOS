@@ -110,14 +110,18 @@ class SectorBatch(Batch):
         rel=objects-ship[:,None,:]
         data=np.empty((size,19),F)
         # Resolver los siete rayos de todo el lote juntos, sin bucle Python por sensor.
-        x=rel[:,:,0,None]-LATERAL_ORIGIN_X; z=rel[:,:,2,None]-LATERAL_ORIGIN_Z
-        dx=LATERAL_DIRECTIONS[:,0]; dz=LATERAL_DIRECTIONS[:,1]
+        # Igual que sphereRayEntry DOS: geometria en doble precision, entradas finales float32.
+        x=(rel[:,:,0,None]-LATERAL_ORIGIN_X).astype(np.float64)
+        z=(rel[:,:,2,None]-LATERAL_ORIGIN_Z).astype(np.float64); y=rel[:,:,1,None].astype(np.float64)
+        dx=LATERAL_DIRECTIONS[:,0].astype(np.float64); dz=LATERAL_DIRECTIONS[:,1].astype(np.float64)
+        norm2=dx*dx+dz*dz
         along=x*dx+z*dz; side=x*dz-z*dx
-        cross2=side*side+rel[:,:,1,None]*rel[:,:,1,None]
-        radius2=radii[:,:,None]*radii[:,:,None]
+        cross2=side*side/norm2+y*y
+        radius2=np.square(radii[:,:,None].astype(np.float64))
         half=np.sqrt(np.maximum(radius2-cross2,F(0)))
-        valid=active[:,:,None]&(cross2<=radius2)&(along+half>=0)
-        entries=np.where(valid,np.clip(along-half,0,180),F(180))
+        inside=x*x+y*y+z*z<=radius2
+        valid=active[:,:,None]&(inside|((cross2<=radius2)&(along>0)))
+        entries=np.where(valid,np.where(inside,0,np.clip(along/np.sqrt(norm2)-half,0,180)),180.)
         target=np.argmin(entries,axis=1); hit=entries.min(axis=1)
         data[:,0:14:2]=1-F(2)*hit/F(180)
         data[:,1:14:2]=np.where(hit<180,np.array([0,-.5,.5,1],F)[kinds[np.arange(size)[:,None],target]],F(-1))

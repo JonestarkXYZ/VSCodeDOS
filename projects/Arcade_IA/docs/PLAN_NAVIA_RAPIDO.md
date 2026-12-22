@@ -395,3 +395,30 @@ No ejecutar pruebas, compilacion DOS ni entrenamiento durante esta revision.
   con espera y limite por ancla; no reducir repetidamente la tasa por restaurar.
 - Actualizar lectores, catalogo, documentacion y mapas/submapas manteniendo IDs.
   Comprobar solo sintaxis/configuracion, diferencias y coherencia del mapa.
+
+## Laboratorio de rayos y contacto (revision siguiente)
+
+El usuario autoriza ahora compilacion, escenas controladas y capturas reales.
+Antes de modificar la fisica o reinterpretar redes, contrastar tres medidas:
+rayo fino contra esfera del objeto, sensor predictivo contra esfera ampliada,
+y contacto actual con sweptHit usando los radios fisicos conjuntos.
+
+- F6 en partida/pausa alternara fondo negro con solo sensores e hitboxes.
+- ARCADE --debug abrira un laboratorio congelado: nave desplazable en X,
+  roca seleccionable/editable en XYZ, escala fisica coherente, recarga desde
+  archivo y paso fisico manual. Nunca entrenara ni escribira puntajes/redes.
+- --debug-capture cargara una escena y guardara BMP/mediciones del render BGI
+  real antes de salir. Contrastar deteccion lejana, rayo que pasa fuera de la
+  esfera visible, tangencia/contacto, separacion y limites de movimiento.
+- Mantener el contrato N13 de anticipacion y los modelos M/L originales salvo
+  que la evidencia demuestre un error geometrico. Identificar prediccion y
+  contacto con colores/rotulos distintos; no llamar choque a una deteccion.
+- Actualizar guias, mapas y submapas y hacer commit al terminar.
+
+Resultado de la revision geometrica: la deteccion lejana del ala es la
+interseccion predictiva ampliada, no contacto fisico. Se encontro y corrigio
+ademas un falso libre en tangencia por direccion decimal/no unitaria. El
+solucionador usa doble precision, norma explicita y origen dentro/en esfera,
+con paridad NumPy. Se incorporaron laboratorio M/N, F6 y capturas BGI/LOG.
+La validacion completa utiliza catorce escenas y cuadratica independiente;
+las pruebas focalizadas cubren geometria N y F6/reglas del juego en DOS.
