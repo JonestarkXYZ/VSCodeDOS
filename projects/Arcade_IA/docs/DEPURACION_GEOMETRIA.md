@@ -7,7 +7,11 @@ Desde la raiz de VSBOX:
 ```
 
 Compila ARCADE real con Turbo C (-mm) y abre DOSBox con una escena congelada,
-sin cargar red, entrenar ni guardar puntajes. La terminal indica una carpeta
+sin cargar red, entrenar ni guardar puntajes. La camara del laboratorio mira
+desde arriba: planta X/Z sin perspectiva, con la misma escala en ambos ejes.
+La altura Y sigue interviniendo en las colisiones y aparece en las coordenadas.
+El recorrido permitido de la nave es una linea lateral con topes, no un rectangulo.
+La terminal indica una carpeta
 logs/diagnostics/geometry-* que contiene SCENE.INI. Editar esa copia y pulsar F5
 permite introducir posiciones exactas. config/DEBUG.INI es la plantilla original.
 --scene permite elegir otra plantilla. El laboratorio tambien existe como

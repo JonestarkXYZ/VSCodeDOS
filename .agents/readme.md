@@ -134,7 +134,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   rojo contacto actual (sweptHit). M conserva margen8 y sus sectores.
   N calcula tangencia con norma explicita/doble precision y origen dentro/en
   esfera, igual en DOS y NumPy; no cambia dimensiones ni pesos guardados.
-  --debug/--debug-capture ofrecen laboratorio congelado M/N: nave X, rocas XYZ,
+  --debug/--debug-capture ofrecen laboratorio cenital X/Z sin perspectiva,
+  con igual escala por eje y segmento lateral con topes en vez de rectangulo.
+  Laboratorio congelado M/N: nave X, rocas XYZ,
   radio/escala coherentes, F5 recargar, F7 paso20ms, F8 framebuffer BMP/LOG.
   tools/windows/debug_arcade.py compila y abre el laboratorio o --suite:
   catorce escenas contrastadas con cuadratica independiente y NumPy, PNG desde

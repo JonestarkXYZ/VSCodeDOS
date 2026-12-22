@@ -969,6 +969,10 @@ static void updateGame(float dt) {
 static int projectWorld(float x, float y, float z, PPPoint *point, float *depth) {
     float dx, dy = y-100.0f, dz = z+170.0f, side = x, forward = dz;
     float up, sx, sy;
+    if (arcadeDebugLab) {
+        /* Planta X/Z a escala uniforme: la altura ordena caras, no cambia su tamano. */
+        *depth = 10000.0f-y; sx = 320.0f+x; sy = 220.0f-z;
+    } else {
     /* El vuelo normal conserva el calculo original, sin el coste de orbitacion. */
     if (state == INTRO) {
         dx = x-cameraX; dy = y-cameraY; dz = z-cameraZ;
@@ -980,6 +984,7 @@ static int projectWorld(float x, float y, float z, PPPoint *point, float *depth)
     if (*depth < 40.0f) return 0;
     sx = 320.0f + side*330.0f / *depth;
     sy = 190.0f - up*330.0f / *depth;
+    }
     if (!(sx >= -PP_COORD_LIMIT && sx <= PP_COORD_LIMIT &&
           sy >= -PP_COORD_LIMIT && sy <= PP_COORD_LIMIT)) return 0;
     point->x = (int)sx; point->y = (int)sy;

@@ -422,3 +422,12 @@ solucionador usa doble precision, norma explicita y origen dentro/en esfera,
 con paridad NumPy. Se incorporaron laboratorio M/N, F6 y capturas BGI/LOG.
 La validacion completa utiliza catorce escenas y cuadratica independiente;
 las pruebas focalizadas cubren geometria N y F6/reglas del juego en DOS.
+
+## Vista cenital del laboratorio
+
+Cambiar solo la presentacion del laboratorio: proyeccion plana X/Z, igual
+escala en ambos ejes y sin perspectiva. Mallas y sensores comparten esa
+proyeccion. Sustituir el rectangulo de movimiento por el segmento X permitido
+en el laboratorio/N; conservar el rectangulo solo en politicas anteriores
+que realmente admiten Z. Revisar una captura de geometria y otra con mallas,
+sin cambiar fisica, entradas de sensores ni aprendizaje.

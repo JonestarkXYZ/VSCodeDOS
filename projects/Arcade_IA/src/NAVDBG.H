@@ -54,9 +54,9 @@ static void debugSphere(const Body *body,int color) {
     int i,j;
     for (i = 0; i < 16; ++i) {
         j = (i+1)%16; a = r*circle[i][0]; b = r*circle[i][1]; c = r*circle[j][0]; d = r*circle[j][1];
-        debugSegment(x+a,y+b,z,x+c,y+d,z,color);
+        if (!arcadeDebugLab) debugSegment(x+a,y+b,z,x+c,y+d,z,color);
         debugSegment(x+a,y,z+b,x+c,y,z+d,color);
-        debugSegment(x,y+a,z+b,x,y+c,z+d,color);
+        if (!arcadeDebugLab) debugSegment(x,y+a,z+b,x,y+c,z+d,color);
     }
 }
 
@@ -140,10 +140,18 @@ static void drawCollisionDebug() {
         if (body->active) debugSphere(body,i == 0 ? WHITE : (i == BODY_COUNT ? LIGHTGREEN :
                                      (i >= FIRST_ROCK && debugContact(body) ? LIGHTRED : LIGHTCYAN)));
     }
-    debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MIN,SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
-    debugSegment(SHIP_X_LIMIT,5,SHIP_Z_MIN,SHIP_X_LIMIT,5,SHIP_Z_MAX,LIGHTMAGENTA);
-    debugSegment(SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MAX,LIGHTMAGENTA);
-    debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
+    if (arcadeDebugLab || aiLateralSensors || preview) {
+        /* El piloto lateral solo recorre X; no dibujar un area Z que no puede usar. */
+        z = bodies[0].position.z;
+        debugSegment(-SHIP_X_LIMIT,5,z,SHIP_X_LIMIT,5,z,LIGHTMAGENTA);
+        debugSegment(-SHIP_X_LIMIT,5,z-3, -SHIP_X_LIMIT,5,z+3,LIGHTMAGENTA);
+        debugSegment(SHIP_X_LIMIT,5,z-3,SHIP_X_LIMIT,5,z+3,LIGHTMAGENTA);
+    } else {
+        debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MIN,SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
+        debugSegment(SHIP_X_LIMIT,5,SHIP_Z_MIN,SHIP_X_LIMIT,5,SHIP_Z_MAX,LIGHTMAGENTA);
+        debugSegment(SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MAX,LIGHTMAGENTA);
+        debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
+    }
     setfillstyle(SOLID_FILL,BLACK); bar(0,318,639,349); /* Leyenda legible tambien sobre la carretera. */
     centered(320,arcadeDebugLab ? "LAB CONGELADO | SIN RED NI APRENDIZAJE" : preview ? "F3: PREVIA N13; SIN RED CARGADA" : aiLateralSensors ?
         "F3: N13, 7 RAYOS; 3 FRONTALES; SIN TRASEROS" :
@@ -290,6 +298,7 @@ static void drawDebugLabPanel() {
     char text[100], thin[24];
     Body *rock = &bodies[FIRST_ROCK+debugLabRock];
     int i,wing = aiLateralSensors ? 6 : 9;
+    centered(8,"VISTA SUPERIOR X/Z | ESCALA 1:1 | MOVIMIENTO SOLO LATERAL",LIGHTGRAY,1);
     if (!arcadeCollisionDebug && !arcadeGeometryOnly) {
         /* F3 oculto no debe dejar las medidas de la escena anterior. */
         for (i = 0; i < policyRayCount(); ++i) {

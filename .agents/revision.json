@@ -1,10 +1,10 @@
 {
   "estado": "válido",
   "version_formato": "2.0",
-  "actualizado_utc": "2026-12-22T05:20:12+00:00",
+  "actualizado_utc": "2026-12-22T05:26:41+00:00",
   "archivos": 133,
   "conexiones": 481,
-  "simbolos": 2782,
+  "simbolos": 2783,
   "comportamientos": 125,
   "extractores": {
     "c_cpp_lexico": 37,
@@ -34,12 +34,12 @@
     "macro_funcion": 13,
     "metodo": 375,
     "miembro_enum": 25,
-    "seccion": 199,
+    "seccion": 200,
     "seccion_ini": 9,
     "struct": 38,
     "variable": 517
   },
-  "conexiones_entre_simbolos": 3128,
+  "conexiones_entre_simbolos": 3131,
   "evidencias": 481,
   "sha256": "bytes reales del árbol de trabajo",
   "comprobaciones": [

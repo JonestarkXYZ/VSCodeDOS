@@ -484,7 +484,8 @@ Se requiere recompilar para cargar N. Esta revision no se compilo ni probo.
 F6 oculta carretera, mallas y HUD durante partida/pausa; conserva raycasts y
 hitboxes. No pausa la fisica. Cian indica la esfera/rayo fisico, amarillo la
 prediccion del sensor y rojo el contacto actual calculado con sweptHit.
-ARCADE --debug permite colocar la nave y las rocas en escenas congeladas;
+ARCADE --debug usa vista cenital X/Z sin perspectiva y permite colocar nave/rocas
+en escenas congeladas. La nave solo tiene un segmento lateral de movimiento;
 F7 avanza un paso, F8 guarda BMP y medidas. El radio editado tambien cambia
 la escala de la malla. Uso y contraste DOS/NumPy en
 [DEPURACION_GEOMETRIA.md](DEPURACION_GEOMETRIA.md).

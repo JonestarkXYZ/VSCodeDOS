@@ -70,7 +70,7 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/src/NAVNET.H": "Arquitectura/persistencia N/v13, M, L/K y redes antiguas aisladas",
     "projects/Arcade_IA/src/NAVKEY.H": "Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales",
     "projects/Arcade_IA/src/NAVCAT.H": "Catalogo paginado L/M, carga validada y eleccion DOS persistente",
-    "projects/Arcade_IA/src/NAVDBG.H": "F3/F6: rayos fisicos, prediccion, contacto y laboratorio M/N con BMP/LOG",
+    "projects/Arcade_IA/src/NAVDBG.H": "F3/F6 y laboratorio cenital X/Z: rayos, contacto, limites laterales y BMP/LOG",
     "projects/Arcade_IA/config/DEBUG.INI": "Plantilla de laboratorio: nave X, rocas XYZ/radio y perfil M/N",
     "projects/Arcade_IA/tools/windows/debug_arcade.py": "Compila ARCADE, abre laboratorio o contrasta escenas y capturas BGI reales",
     "projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md": "Controles F6, escenas exactas y contraste de prediccion frente a contacto",
@@ -783,6 +783,8 @@ def build_bundle(date, old_revision=None):
         {"id": "arcade_laboratorio", "origen": "projects/Arcade_IA/src/NAVDBG.H",
          "entrada": "ARCADE --debug/--debug-capture y escena INI; tools/windows/debug_arcade.py",
          "regla": "Modo explicito anterior a carga IA, audio y puntajes: escena congelada sin aprendizaje. "
+                  "Vista cenital X/Z con escala uniforme sin perspectiva para mallas y sensores; Y ordena caras. "
+                  "El laboratorio y N dibujan segmento lateral con topes, no rectangulo de movimiento Z. "
                   "Nave solo X [-108,108], Y5/Z0; hasta diez rocas con XYZ/radio/tipo. Escala y radio coherentes. "
                   "Plantilla profile12/13 selecciona sensores M/N sin cargar pesos. F5 recarga, F6 geometria sola, "
                   "F7 paso fisico20ms y F8 BMP/LOG. Captura lee framebuffer BGI real y el lanzador convierte a PNG. "
@@ -1059,7 +1061,9 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   rojo contacto actual (sweptHit). M conserva margen8 y sus sectores.
   N calcula tangencia con norma explicita/doble precision y origen dentro/en
   esfera, igual en DOS y NumPy; no cambia dimensiones ni pesos guardados.
-  --debug/--debug-capture ofrecen laboratorio congelado M/N: nave X, rocas XYZ,
+  --debug/--debug-capture ofrecen laboratorio cenital X/Z sin perspectiva,
+  con igual escala por eje y segmento lateral con topes en vez de rectangulo.
+  Laboratorio congelado M/N: nave X, rocas XYZ,
   radio/escala coherentes, F5 recargar, F7 paso20ms, F8 framebuffer BMP/LOG.
   tools/windows/debug_arcade.py compila y abre el laboratorio o --suite:
   catorce escenas contrastadas con cuadratica independiente y NumPy, PNG desde

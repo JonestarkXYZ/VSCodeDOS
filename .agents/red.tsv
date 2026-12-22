@@ -54,7 +54,7 @@ F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
 F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, audio, configuracion IA y selector persistente de entrenamientos
 F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo paginado L/M, carga validada y eleccion DOS persistente
-F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6: rayos fisicos, prediccion, contacto y laboratorio M/N con BMP/LOG
+F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6 y laboratorio cenital X/Z: rayos, contacto, limites laterales y BMP/LOG
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
 F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales
