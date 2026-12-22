@@ -118,12 +118,23 @@ static void debugSensors(int preview) {
     aiHullSensors = oldHull; aiSectorSensors = oldSector; aiNeural = oldNeural; aiLateralSensors = oldLateral;
 }
 
+/* Circulos X/Z del vuelo manual: limite y tres zonas de seguimiento. */
+static void debugFlightCircle(float x,float z,float radius,int color) {
+    int i;
+    float a,b;
+    for(i=0;i<32;++i) {
+        a=2.0f*PI*i/32.0f; b=2.0f*PI*(i+1)/32.0f;
+        debugSegment(x+radius*(float)cos(a),0.0f,z+radius*(float)sin(a),
+                     x+radius*(float)cos(b),0.0f,z+radius*(float)sin(b),color);
+    }
+}
+
 static void drawCollisionDebug() {
     int i,preview = !arcadeAiReady;
     Body *body;
     float x,y,z,length,start,end;
-    debugSensors(preview);
-    if (!preview && !aiHullSensors && !aiLateralSensors) {
+    if (!arcadeSpaceFlight) debugSensors(preview);
+    if (!arcadeSpaceFlight && !preview && !aiHullSensors && !aiLateralSensors) {
         /* Comparar la propuesta antes de entrenar M: punteado y rotulo; L no usa estas entradas. */
         for (i = AI_RAYS; i < AI_RAYS+2; ++i) {
             sensorOrigin(i,&x,&y,&z); length = castWingRay(i);
@@ -135,12 +146,17 @@ static void drawCollisionDebug() {
             }
         }
     }
-    for (i = 0; i <= BODY_COUNT; ++i) {
-        body = i == BODY_COUNT ? &lifePickup : &bodies[i];
+    for (i = 0; i <= BODY_COUNT+1; ++i) {
+        body = sceneBody(i);
         if (body->active) debugSphere(body,i == 0 ? WHITE : (i == BODY_COUNT ? LIGHTGREEN :
                                      (i >= FIRST_ROCK && debugContact(body) ? LIGHTRED : LIGHTCYAN)));
     }
-    if (arcadeDebugLab || aiLateralSensors || preview) {
+    if (arcadeSpaceFlight) {
+        debugFlightCircle(0,0,FLIGHT_RADIUS,LIGHTMAGENTA);
+        debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_DEAD_RADIUS,DARKGRAY);
+        debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_NEAR_RADIUS,LIGHTCYAN);
+        debugFlightCircle(cameraFollowX,cameraFollowZ,CAMERA_FAR_RADIUS,GREEN);
+    } else if (arcadeDebugLab || aiLateralSensors || preview) {
         /* El piloto lateral solo recorre X; no dibujar un area Z que no puede usar. */
         z = bodies[0].position.z;
         debugSegment(-SHIP_X_LIMIT,5,z,SHIP_X_LIMIT,5,z,LIGHTMAGENTA);
@@ -152,11 +168,13 @@ static void drawCollisionDebug() {
         debugSegment(SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MAX,LIGHTMAGENTA);
         debugSegment(-SHIP_X_LIMIT,5,SHIP_Z_MAX,-SHIP_X_LIMIT,5,SHIP_Z_MIN,LIGHTMAGENTA);
     }
-    setfillstyle(SOLID_FILL,BLACK); bar(0,318,639,349); /* Leyenda legible tambien sobre la carretera. */
-    centered(320,arcadeDebugLab ? "LAB CONGELADO | SIN RED NI APRENDIZAJE" : preview ? "F3: PREVIA N13; SIN RED CARGADA" : aiLateralSensors ?
+    setfillstyle(SOLID_FILL,BLACK); bar(0,302,639,323); /* Encima del HUD para no perder la segunda fila. */
+    centered(304,arcadeSpaceFlight ? "VUELO X/Z | MAGENTA: LIMITE | GRIS: ZONA MUERTA" :
+        arcadeDebugLab ? "LAB CONGELADO | SIN RED NI APRENDIZAJE" : preview ? "F3: PREVIA N13; SIN RED CARGADA" : aiLateralSensors ?
         "F3: N13, 7 RAYOS; 3 FRONTALES; SIN TRASEROS" :
         (aiHullSensors ? "F3: M12, CENTRO = SECTOR DE 45 GRADOS" : "F3: RED ANTERIOR + ALAS M PREV (CIAN PUNTOS)"),LIGHTCYAN,1);
-    centered(334,(preview || aiSectorSensors) ? "CIAN: HITBOX/RAYO | AMARILLO: PREVISION | ROJO: CONTACTO REAL" :
+    centered(315,arcadeSpaceFlight ? "CAMARA: CIAN = CERCA/LENTO | VERDE = LEJOS/RAPIDO" :
+        (preview || aiSectorSensors) ? "CIAN: HITBOX/RAYO | AMARILLO: PREVISION | ROJO: CONTACTO REAL" :
         "ESFERAS: COLISION | ABANICOS: SECTORES | ROJO: DETECCION",WHITE,1);
 }
 

@@ -42,6 +42,13 @@
 #define SHIP_X_LIMIT 108.0f
 #define SHIP_Z_MIN -20.0f
 #define SHIP_Z_MAX 100.0f
+/* Reglas de PERSONA; las redes guardadas conservan el vuelo clasico. */
+#define FLIGHT_RADIUS 120.0f
+#define CAMERA_DEAD_RADIUS 12.0f
+#define CAMERA_NEAR_RADIUS 35.0f
+#define CAMERA_FAR_RADIUS 80.0f
+#define CAMERA_FAST_RATE 6.0f
+#define CAMERA_SLOW_RATE 1.2f
 #define AMMO_CAPACITY 3
 #define AMMO_RESTORE_SECONDS 10.0f
 #define PI 3.14159265f
@@ -63,6 +70,7 @@ static const char shipPath[] = "A:\\models\\nave.obj";
 static const char bulletPath[] = "A:\\models\\bala.obj";
 static const char rockPath[] = "A:\\models\\roca.obj";
 static const char lifePath[] = "A:\\models\\vida.obj";
+static const char energyPath[] = "A:\\models\\energia.obj";
 static const char scorePath[] = "A:\\logs\\ARCADE.DAT";
 
 /* Anadir pantallas al final conserva los valores de los estados existentes. */
@@ -91,10 +99,14 @@ struct SceneFace {
 };
 struct ScoreEntry { char name[4]; long points; };
 
-static Mesh meshes[4];
+static Mesh meshes[5];
 static Body bodies[BODY_COUNT];
 /* Pickup fuera de Body[]: conserva el ABI de cuadros NAVIA y sus reservas. */
 static Body lifePickup;
+/* Fuera de Body[] para no reinterpretar paquetes ni experiencias guardadas. */
+static Body energyPickup;
+static int arcadeSpaceFlight, shieldCharged, shieldActive;
+static float energyWait, cameraFollowX, cameraFollowZ, cameraVelocityX, cameraVelocityZ;
 static float lifeWait, deathSeconds, hitFlash;
 static Vec3 deathPosition, worldVertex[MESH_VERTICES];
 static int arcadeInteractive, deathWasBot, botScoreAttempted;
@@ -478,6 +490,7 @@ static int reloadArcadeAI() {
 }
 
 static int toggleArcadeControl() {
+    if (arcadeSpaceFlight) return 0; /* Una red clasica no pilota las reglas nuevas. */
     if (!arcadeAiControl && !arcadeAiReady && !reloadArcadeAI()) return 0;
     arcadeAiControl = !arcadeAiControl; arcadeAiRemaining = 0;
     arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
@@ -506,7 +519,7 @@ static int arcadeFrontMenu() {
 }
 
 /* En inicio solo se elige el modelo; la pausa conserva el cambio de piloto. */
-static int arcadeAIModelButton() { return settingsReturn == PAUSED ? 1 : 0; }
+static int arcadeAIModelButton() { return settingsReturn == PAUSED && !arcadeSpaceFlight ? 1 : 0; }
 
 static int arcadeButtonCount() {
     if (state == MENU) return 4;
@@ -644,6 +657,8 @@ static void shadeMesh(Mesh *mesh, int kind) {
             (level == LIGHTGRAY ? LIGHTCYAN : (level == DARKGRAY ? CYAN : BLUE));
         else if (kind == 1) mesh->face[i].color = i%2 ? WHITE : YELLOW;
         else if (kind == 3) mesh->face[i].color = level == WHITE || level == LIGHTGRAY ? LIGHTGREEN : GREEN;
+        else if (kind == 4) mesh->face[i].color = level == WHITE ? WHITE :
+            (level == LIGHTGRAY ? LIGHTCYAN : (level == DARKGRAY ? CYAN : BLUE));
         else mesh->face[i].color = level == WHITE ? YELLOW :
             (level == LIGHTGRAY ? LIGHTGRAY : (level == DARKGRAY ? BROWN : DARKGRAY));
     }
@@ -654,6 +669,66 @@ static void resetCamera() {
     cameraYawCos = 1.0f;
     cameraSin = (float)sin(CAMERA_PITCH_DEG*PI/180.0f);
     cameraCos = (float)cos(CAMERA_PITCH_DEG*PI/180.0f);
+    if (arcadeSpaceFlight) { cameraY=-170.0f; cameraZ=100.0f; }
+}
+
+/* Vuelo nuevo: Z arriba, +Y profundidad. El perfil clasico conserva Y arriba. */
+static float viewDepth(float x,float y,float z) {
+    float forward=arcadeSpaceFlight ? y-cameraY : z-cameraZ;
+    float up=arcadeSpaceFlight ? z-cameraZ : y-cameraY;
+    return ((x-cameraX)*cameraYawSin+forward*cameraYawCos)*cameraCos-up*cameraSin;
+}
+
+/* Misma profundidad para conservar objetos mientras aun queda esfera delante. */
+static int behindFlightCamera(const Body *body) {
+    float depth=viewDepth(body->position.x,body->position.y,body->position.z);
+    return depth+body->radius < 0.0f;
+}
+
+static void updateFlightCamera(float dt) {
+    float dx=bodies[0].position.x-cameraFollowX, dz=bodies[0].position.z-cameraFollowZ;
+    float distance=(float)sqrt(dx*dx+dz*dz), blend, rate, alpha, step, length;
+    if (dt>0.0f && distance>CAMERA_DEAD_RADIUS) {
+        blend=clamp((distance-CAMERA_NEAR_RADIUS)/(CAMERA_FAR_RADIUS-CAMERA_NEAR_RADIUS),0.0f,1.0f);
+        blend=blend*blend*(3.0f-2.0f*blend);
+        rate=CAMERA_SLOW_RATE+(CAMERA_FAST_RATE-CAMERA_SLOW_RATE)*blend;
+        /* Suavizar tambien la velocidad; dt fijo evita depender de los FPS. */
+        alpha=1.0f-(float)exp(-10.0f*dt);
+        step=(distance-CAMERA_DEAD_RADIUS)*(1.0f-(float)exp(-rate*dt))/dt;
+        cameraVelocityX+=(dx/distance*step-cameraVelocityX)*alpha;
+        cameraVelocityZ+=(dz/distance*step-cameraVelocityZ)*alpha;
+        length=(float)sqrt(cameraVelocityX*cameraVelocityX+cameraVelocityZ*cameraVelocityZ)*dt;
+        step=length>distance-CAMERA_DEAD_RADIUS ? (distance-CAMERA_DEAD_RADIUS)/length : 1.0f;
+        cameraFollowX+=cameraVelocityX*dt*step; cameraFollowZ+=cameraVelocityZ*dt*step;
+    } else if (distance<=CAMERA_DEAD_RADIUS) cameraVelocityX=cameraVelocityZ=0.0f;
+    cameraX=cameraFollowX; cameraY=-170.0f; cameraZ=cameraFollowZ+100.0f;
+    cameraYawSin=0.0f; cameraYawCos=1.0f;
+}
+
+static float sweptHit(const Body *a, const Body *b, float radius);
+
+static void updateEnergyPickup(float dt,float speed) {
+    if (!arcadeSpaceFlight || !meshes[4].faceCount) return;
+    if (energyPickup.active) {
+        energyPickup.previous=energyPickup.position;
+        energyPickup.position.y-=speed*dt; energyPickup.yaw+=1.4f*dt;
+        energyPickup.pitch+=0.6f*dt;
+        if (sweptHit(&bodies[0],&energyPickup,bodies[0].radius+energyPickup.radius)>=0.0f) {
+            shieldCharged=1; energyPickup.active=0;
+            arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
+        } else if (behindFlightCamera(&energyPickup)) energyPickup.active=0;
+    } else if (!shieldCharged) {
+        energyWait-=dt;
+        if (energyWait<=0.0f) {
+            energyWait=8.0f+(rand()%7);
+            energyPickup.position.x=(float)(rand()%201-100);
+            energyPickup.position.y=650.0f; energyPickup.position.z=(float)(rand()%201-100);
+            energyPickup.previous=energyPickup.position;
+            energyPickup.scale.x=energyPickup.scale.y=energyPickup.scale.z=8.0f;
+            energyPickup.radius=8.0f; energyPickup.yaw=energyPickup.pitch=energyPickup.roll=0.0f;
+            energyPickup.active=1;
+        }
+    }
 }
 
 /* Orbitacion con velocidad cero en ambos extremos; sin cambiar la vista final. */
@@ -666,6 +741,9 @@ static void introCamera(float fraction) {
     cameraX = -170.0f*distance*cameraYawSin;
     cameraY = 5.0f+95.0f*distance; cameraZ = -170.0f*distance*cameraYawCos;
     cameraSin = (float)sin(pitch); cameraCos = (float)cos(pitch);
+    if (arcadeSpaceFlight) {
+        cameraY=-170.0f*distance*cameraYawCos; cameraZ=100.0f*distance;
+    }
 }
 
 /* Registrar todas las caras una sola vez, incluidas las balas ocultas.
@@ -676,9 +754,9 @@ static int buildScene() {
     SceneFace *face;
     resetCamera();
     sceneCount = 0;
-    for (i = 0; i < BODY_COUNT+(meshes[3].faceCount ? 1 : 0); ++i) {
-        body = i == BODY_COUNT ? &lifePickup : &bodies[i];
-        body->mesh = i == BODY_COUNT ? 3 : (i == 0 ? 0 : (i < FIRST_ROCK ? 1 : 2));
+    for (i = 0; i < BODY_COUNT+2; ++i) {
+        body = i == BODY_COUNT ? &lifePickup : (i == BODY_COUNT+1 ? &energyPickup : &bodies[i]);
+        body->mesh = i >= BODY_COUNT ? 3+i-BODY_COUNT : (i == 0 ? 0 : (i < FIRST_ROCK ? 1 : 2));
         body->firstFace = sceneCount;
         for (j = 0; j < meshes[body->mesh].faceCount; ++j) {
             if (sceneCount == SCENE_FACES) { strcpy(loadError,"No caben las caras de la escena."); return 0; }
@@ -695,6 +773,7 @@ static int buildScene() {
 static void resetShip() {
     Body *ship = &bodies[0];
     ship->position.x = 0.0f; ship->position.y = 5.0f; ship->position.z = 0.0f;
+    if (arcadeSpaceFlight) ship->position.y=0.0f;
     ship->previous = ship->position;
     ship->scale.x = ship->scale.y = ship->scale.z = 5.2f;
     ship->yaw = ship->pitch = ship->roll = 0.0f;
@@ -707,7 +786,16 @@ static void resetRock(int id, float z) {
     float scale = 7.0f + (rand()%31)/10.0f;
     rock->position.x = (float)(rand()%211-105);
     rock->position.y = (float)(rand()%11);
+    if (arcadeSpaceFlight) {
+        /* Anchura del volumen de rocas; Y es profundidad y Z es altura. */
+        rock->position.x=(float)(rand()%341-170);
+    }
     rock->position.z = z; rock->previous = rock->position;
+    if (arcadeSpaceFlight) {
+        rock->position.y=z; /* El argumento historico pasa a ser profundidad Y. */
+        rock->position.z=(float)(rand()%4 ? rand()%221-110 : rand()%341-170);
+        rock->previous=rock->position;
+    }
     rock->scale.x = rock->scale.y = rock->scale.z = scale;
     rock->radius = meshes[2].radius*scale;
     rock->yaw = (rand()%628)/100.0f; rock->pitch = (rand()%628)/100.0f;
@@ -813,10 +901,12 @@ static void updateMenuDemo(float dt) {
 
 static void enterMenu() {
     int i;
+    arcadeSpaceFlight=0;
     resetCamera();
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip(); state = MENU; menuChoice = 0;
     lifePickup.active = 0;
+    energyPickup.active=0; arcadeSpaceFlight=shieldActive=shieldCharged=0;
     if (arcadeInteractive) {
         menuSeconds = 0.0f; menuShotWait = 1.2f; menuRockSerial = 0;
         bodies[0].position = menuFlight(0.0f); bodies[0].previous = bodies[0].position;
@@ -828,6 +918,9 @@ static void enterMenu() {
 
 static void startGame() {
     int i;
+    arcadeSpaceFlight=arcadeInteractive && !arcadeAiControl && !arcadeDebugLab;
+    shieldCharged=arcadeSpaceFlight; shieldActive=0; energyPickup.active=0; energyWait=8.0f;
+    cameraFollowX=cameraFollowZ=cameraVelocityX=cameraVelocityZ=0.0f;
     resetCamera();
     for (i = 1; i < BODY_COUNT; ++i) bodies[i].active = 0;
     resetShip();
@@ -851,10 +944,11 @@ static void beginArcadeGame() {
     startGame();
     if (!arcadeInteractive) return; /* NAVIA y arneses conservan el inicio inmediato. */
     for (i = 0; i < ROCK_COUNT; ++i) {
-        bodies[FIRST_ROCK+i].position.z = 1100.0f+i*65.0f;
+        if (arcadeSpaceFlight) bodies[FIRST_ROCK+i].position.y=1100.0f+i*65.0f;
+        else bodies[FIRST_ROCK+i].position.z = 1100.0f+i*65.0f;
         bodies[FIRST_ROCK+i].previous = bodies[FIRST_ROCK+i].position;
     }
-    introSeconds = 0.0f; introPitchStart = (float)atan(95.0f/170.0f);
+    introSeconds = 0.0f; introPitchStart = (float)atan((arcadeSpaceFlight ? 100.0f : 95.0f)/170.0f);
     state = INTRO; introCamera(0.0f);
 }
 
@@ -896,7 +990,8 @@ static void updateIntro(float dt) {
     /* El decorado avanza; no ejecutar fisica, IA, disparo ni contadores del juego. */
     for(i = FIRST_ROCK; i < BODY_COUNT; ++i) {
         rock = &bodies[i]; rock->previous = rock->position;
-        rock->position.z -= 95.0f*dt;
+        if (arcadeSpaceFlight) rock->position.y-=95.0f*dt;
+        else rock->position.z -= 95.0f*dt;
         rock->yaw += rock->spin*dt; rock->pitch += rock->spin*0.6f*dt;
     }
     introCamera(introSeconds/INTRO_SECONDS);
@@ -912,7 +1007,9 @@ static int fireBullet() {
     for (i = 1; i < FIRST_ROCK; ++i) {
         bullet = &bodies[i];
         if (bullet->active) continue;
-        bullet->position = ship->position; bullet->position.z += 19.0f;
+        bullet->position = ship->position;
+        if (arcadeSpaceFlight) bullet->position.y+=19.0f;
+        else bullet->position.z += 19.0f;
         bullet->previous = bullet->position;
         bullet->scale.x = bullet->scale.y = 1.5f; bullet->scale.z = 6.0f;
         bullet->yaw = bullet->pitch = bullet->roll = 0.0f;
@@ -945,13 +1042,19 @@ static float sweptHit(const Body *a, const Body *b, float radius) {
 static void updateGame(float dt) {
     int i, j, best;
     float steer, forward;
-    float speed, hit, nearest;
+    float speed, hit, nearest, distance, ahead;
     Body *ship = &bodies[0], *bullet, *rock;
     if (state != PLAYING) return;
     arcadeAIControlTick();
     steer = (held[77] ? 1.0f : 0.0f)-(held[75] ? 1.0f : 0.0f);
     forward = (held[72] ? 1.0f : 0.0f)-(held[80] ? 1.0f : 0.0f);
-    playSeconds += dt; moveFloor(dt);
+    if (arcadeSpaceFlight) {
+        steer=(held[32] ? 1.0f : 0.0f)-(held[30] ? 1.0f : 0.0f);
+        forward=(held[17] ? 1.0f : 0.0f)-(held[31] ? 1.0f : 0.0f);
+        if (steer && forward) { steer*=0.70710678f; forward*=0.70710678f; }
+    }
+    playSeconds += dt;
+    if (!arcadeSpaceFlight) moveFloor(dt);
     /* Solo tiempo simulado en PLAYING: pausa y menus no recargan. */
     if (ammunition == 0) {
         emptyAmmoSeconds += dt;
@@ -963,8 +1066,17 @@ static void updateGame(float dt) {
     invulnerable = clamp(invulnerable-dt,0.0f,2.0f);
     scoreFlash = clamp(scoreFlash-dt,0.0f,1.0f);
     ship->previous = ship->position;
-    ship->position.x = clamp(ship->position.x+steer*100.0f*dt,-SHIP_X_LIMIT,SHIP_X_LIMIT);
-    ship->position.z = clamp(ship->position.z+forward*85.0f*dt,SHIP_Z_MIN,SHIP_Z_MAX);
+    if (arcadeSpaceFlight) {
+        ship->position.x+=steer*100.0f*dt; ship->position.z+=forward*100.0f*dt;
+        distance=(float)sqrt(ship->position.x*ship->position.x+ship->position.z*ship->position.z);
+        if (distance>FLIGHT_RADIUS) {
+            ship->position.x*=FLIGHT_RADIUS/distance; ship->position.z*=FLIGHT_RADIUS/distance;
+        }
+        updateFlightCamera(dt);
+    } else {
+        ship->position.x = clamp(ship->position.x+steer*100.0f*dt,-SHIP_X_LIMIT,SHIP_X_LIMIT);
+        ship->position.z = clamp(ship->position.z+forward*85.0f*dt,SHIP_Z_MIN,SHIP_Z_MAX);
+    }
     arcadeAudioMove(dt,ship->position.x != ship->previous.x || ship->position.z != ship->previous.z);
     ship->roll += (-steer*0.5f-ship->roll)*clamp(dt*8.0f,0.0f,1.0f);
     ship->yaw += (steer*0.22f-ship->yaw)*clamp(dt*8.0f,0.0f,1.0f);
@@ -976,8 +1088,10 @@ static void updateGame(float dt) {
     speed = 95.0f + clamp((float)score*0.015f,0.0f,65.0f);
     for (i = 1; i < FIRST_ROCK; ++i) {
         bullet = &bodies[i]; if (!bullet->active) continue;
-        bullet->previous = bullet->position; bullet->position.z += 480.0f*dt;
-        if (bullet->position.z > 1050.0f) bullet->active = 0;
+        bullet->previous = bullet->position;
+        if (arcadeSpaceFlight) bullet->position.y+=480.0f*dt;
+        else bullet->position.z += 480.0f*dt;
+        if ((arcadeSpaceFlight ? bullet->position.y : bullet->position.z) > 1050.0f) bullet->active=0;
     }
     for (i = FIRST_ROCK; i < BODY_COUNT; ++i) {
         rock = &bodies[i];
@@ -986,7 +1100,9 @@ static void updateGame(float dt) {
             if (rock->respawn <= 0.0f) resetRock(i,800.0f+(rand()%151));
             continue;
         }
-        rock->previous = rock->position; rock->position.z -= speed*dt;
+        rock->previous = rock->position;
+        if (arcadeSpaceFlight) rock->position.y-=speed*dt;
+        else rock->position.z -= speed*dt;
         rock->yaw += rock->spin*dt; rock->pitch += rock->spin*0.6f*dt;
         if (rock->yaw > 2.0f*PI) rock->yaw -= 2.0f*PI;
         if (rock->yaw < -2.0f*PI) rock->yaw += 2.0f*PI;
@@ -1021,12 +1137,19 @@ static void updateGame(float dt) {
         rock = &bodies[i]; if (!rock->active) continue;
         /* Premiar una esquiva exige que antes hubiera riesgo real de choque
            al seguir recto. Una roca que pasa lejos no constituye una esquiva. */
-        if (rock->position.z > ship->position.z && rock->position.z-ship->position.z < 160.0f &&
-            fabs(rock->position.x-ship->position.x) < ship->radius+rock->radius)
+        ahead=arcadeSpaceFlight ? rock->position.y-ship->position.y : rock->position.z-ship->position.z;
+        if (ahead>0.0f && ahead<160.0f && fabs(rock->position.x-ship->position.x)<ship->radius+rock->radius &&
+            (!arcadeSpaceFlight || fabs(rock->position.z-ship->position.z)<ship->radius+rock->radius))
             rock->threatenedShip = 1;
         if (sweptHit(ship,rock,ship->radius+rock->radius) >= 0.0f) {
             rock->touchedShip = 1; /* Tampoco premiar contactos durante invulnerabilidad. */
             if (invulnerable <= 0.0f) {
+                if (arcadeSpaceFlight && shieldActive) {
+                    /* Una carga absorbe exactamente un contacto, sin sumar dano. */
+                    shieldActive=shieldCharged=0; energyWait=8.0f;
+                    rock->active=0; rock->respawn=1.0f;
+                    arcadeAudioEffect(ARCADE_CONFIRM_SOUND); continue;
+                }
                 rock->active = 0; rock->respawn = 1.0f; --lives; ++shipHits; invulnerable = 1.4f;
                 hitFlash = 0.25f; arcadeAudioEffect(ARCADE_HIT_SOUND);
                 if (lives == 0) {
@@ -1044,11 +1167,13 @@ static void updateGame(float dt) {
         /* La esfera completa debe pasar por detras. Marcar evita premiarla otra
            vez si la nave retrocede y vuelve a avanzar respecto de esa roca. */
         if (rock->active && !rock->passedShip &&
-            rock->position.z+rock->radius < ship->position.z-ship->radius) {
+            (arcadeSpaceFlight ? rock->position.y+rock->radius < ship->position.y-ship->radius :
+                rock->position.z+rock->radius < ship->position.z-ship->radius)) {
             rock->passedShip = 1;
             if (rock->threatenedShip && !rock->touchedShip && lives > 0) ++dodges;
         }
-        if (rock->active && rock->position.z < (arcadeInteractive || aiShortSensors ? -220.0f : -75.0f)) {
+        if (rock->active && (arcadeSpaceFlight ? behindFlightCamera(rock) :
+            rock->position.z < (arcadeInteractive || aiShortSensors ? -220.0f : -75.0f))) {
             rock->active = 0; rock->respawn = 0.2f;
         }
     }
@@ -1056,11 +1181,14 @@ static void updateGame(float dt) {
     if ((arcadeInteractive || aiSectorSensors) && meshes[3].faceCount && state == PLAYING) {
         if (lifePickup.active) {
             lifePickup.previous = lifePickup.position;
-            lifePickup.position.z -= speed*dt; lifePickup.yaw += 1.2f*dt;
+            if (arcadeSpaceFlight) lifePickup.position.y-=speed*dt;
+            else lifePickup.position.z -= speed*dt;
+            lifePickup.yaw += 1.2f*dt;
             if (sweptHit(ship,&lifePickup,ship->radius+lifePickup.radius) >= 0.0f) {
                 if (lives < shipLifeCapacity()) { ++lives; ++lifeGains; }
                 lifePickup.active = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
-            } else if (lifePickup.position.z < -220.0f) lifePickup.active = 0;
+            } else if (arcadeSpaceFlight ? behindFlightCamera(&lifePickup) : lifePickup.position.z < -220.0f)
+                lifePickup.active = 0;
         } else {
             lifeWait -= dt;
             if (lifeWait <= 0.0f) {
@@ -1068,6 +1196,9 @@ static void updateGame(float dt) {
                 if (lives < shipLifeCapacity()) {
                     lifePickup.position.x = (float)(rand()%181-90);
                     lifePickup.position.y = 8.0f; lifePickup.position.z = 700.0f;
+                    if (arcadeSpaceFlight) {
+                        lifePickup.position.y=700.0f; lifePickup.position.z=(float)(rand()%201-100);
+                    }
                     lifePickup.previous = lifePickup.position;
                     lifePickup.scale.x = lifePickup.scale.y = lifePickup.scale.z = 8.0f;
                     lifePickup.yaw = lifePickup.pitch = lifePickup.roll = 0.0f;
@@ -1076,9 +1207,10 @@ static void updateGame(float dt) {
             }
         }
     }
+    if (arcadeSpaceFlight && state==PLAYING) updateEnergyPickup(dt,speed);
 }
 
-/* Camara fija: Y arriba y mirada hacia +Z desde atras de la nave.
+/* Camara: Y arriba y mirada hacia +Z desde atras de la nave.
    projectBodies recorta las caras que atraviesan el plano cercano. */
 static int projectWorld(float x, float y, float z, PPPoint *point, float *depth) {
     float dx, dy = y-100.0f, dz = z+170.0f, side = x, forward = dz;
@@ -1088,7 +1220,11 @@ static int projectWorld(float x, float y, float z, PPPoint *point, float *depth)
         *depth = 10000.0f-y; sx = 320.0f+x; sy = 220.0f-z;
     } else {
     /* El vuelo normal conserva el calculo original, sin el coste de orbitacion. */
-    if (state == INTRO || (arcadeInteractive && arcadeFrontMenu())) {
+    if (arcadeSpaceFlight) {
+        dx=x-cameraX; dy=z-cameraZ; dz=y-cameraY;
+        side=dx*cameraYawCos-dz*cameraYawSin;
+        forward=dx*cameraYawSin+dz*cameraYawCos;
+    } else if (state == INTRO || (arcadeInteractive && arcadeFrontMenu())) {
         dx = x-cameraX; dy = y-cameraY; dz = z-cameraZ;
         side = dx*cameraYawCos-dz*cameraYawSin;
         forward = dx*cameraYawSin+dz*cameraYawCos;
@@ -1134,7 +1270,9 @@ static int compareDepth(const void *a, const void *b) {
     return left < right ? -1 : left != right;
 }
 
-static Body *sceneBody(int id) { return id == BODY_COUNT ? &lifePickup : &bodies[id]; }
+static Body *sceneBody(int id) {
+    return id == BODY_COUNT ? &lifePickup : (id == BODY_COUNT+1 ? &energyPickup : &bodies[id]);
+}
 
 /* Recortar caras contra el plano cercano evita que desaparezcan de golpe
    cuando solo uno de sus vertices pasa por detras de la camara. */
@@ -1143,10 +1281,10 @@ static int clipNearFace(const MeshFace *source, SceneFace *face) {
     float da, db, t, depth;
     int i, count = 0;
     a = worldVertex[source->vertex[source->count-1]];
-    da = ((a.x-cameraX)*cameraYawSin+(a.z-cameraZ)*cameraYawCos)*cameraCos-(a.y-cameraY)*cameraSin;
+    da=viewDepth(a.x,a.y,a.z);
     for (i = 0; i < source->count; ++i) {
         b = worldVertex[source->vertex[i]];
-        db = ((b.x-cameraX)*cameraYawSin+(b.z-cameraZ)*cameraYawCos)*cameraCos-(b.y-cameraY)*cameraSin;
+        db=viewDepth(b.x,b.y,b.z);
         if ((da >= 40.5f) != (db >= 40.5f)) {
             t = (40.5f-da)/(db-da);
             intersection.x = a.x+(b.x-a.x)*t; intersection.y = a.y+(b.y-a.y)*t;
@@ -1172,7 +1310,7 @@ static void projectBodies() {
     Mesh *mesh;
     SceneFace *face;
     visibleCount = 0;
-    for (i = 0; i < BODY_COUNT+(meshes[3].faceCount ? 1 : 0); ++i) {
+    for (i = 0; i < BODY_COUNT+2; ++i) {
         body = sceneBody(i); mesh = &meshes[body->mesh];
         ok = body->active && !(i == 0 && state == PLAYING &&
                               invulnerable > 0.0f && ((int)(invulnerable*12.0f) & 1));
@@ -1187,6 +1325,8 @@ static void projectBodies() {
                 t = y*cp-z*sp; z = y*sp+z*cp; y = t;
                 t = x*cy+z*sy; z = -x*sy+z*cy; x = t;
                 t = x*cr-y*sr; y = x*sr+y*cr; x = t;
+                /* OBJ clasicos: Y arriba/+Z nariz. En vuelo nuevo: Z arriba/+Y nariz. */
+                if (arcadeSpaceFlight) { t=y; y=z; z=t; }
                 worldVertex[j].x = x+body->position.x; worldVertex[j].y = y+body->position.y;
                 worldVertex[j].z = z+body->position.z;
                 projectedOk[j] = projectWorld(x+body->position.x,y+body->position.y,
@@ -1395,6 +1535,7 @@ static void handleUI() {
     } else if (state == INTRO) {
         if (pressed[1]) enterMenu(); /* Cancelar la entrada no registra una partida. */
     } else if (state == PLAYING) {
+        if (arcadeSpaceFlight && pressed[34] && shieldCharged) shieldActive=1; /* G, sin repeticion. */
         if (pressed[1] || pressed[25]) {
             state = PAUSED; menuChoice = 0; arcadeAudioEffect(ARCADE_CONFIRM_SOUND);
         }
@@ -1480,6 +1621,11 @@ static void drawHUD() {
         setcolor(LIGHTGRAY); outtextxy(78,336,text);
     }
     if(arcadeAiControl) drawNeuralSprite();
+    if(arcadeSpaceFlight) {
+        setcolor(shieldCharged ? LIGHTCYAN : DARKGRAY);
+        outtextxy(370,335,shieldActive ? "ESCUDO ACTIVO" :
+            (shieldCharged ? "G: ESCUDO LISTO" : "ESCUDO: BUSCAR ORBE"));
+    }
     if(hitFlash>0.0f) { setcolor(LIGHTRED); rectangle(0,0,639,349); }
 }
 
@@ -1528,7 +1674,7 @@ static void drawMenu() {
     drawArcadeButton(0,"INICIO"); drawArcadeButton(1,"CONFIGURACION");
     drawArcadeButton(2,"PUNTUACIONES"); drawArcadeButton(3,"EXIT");
     arcadeMenuText(284,"FLECHAS / ENTER O CLIC",CYAN,1);
-    arcadeMenuText(318,scoreMessage[0] ? scoreMessage : "ESPACIO: FUEGO  /  3 VIDAS",LIGHTGRAY,1);
+    arcadeMenuText(318,scoreMessage[0] ? scoreMessage : "WASD: VOLAR  ESPACIO: FUEGO  G: ESCUDO",LIGHTGRAY,1);
 #ifdef ARCADE_HAS_AUDIO
     arcadeMenuText(338,arcadeAudioNotice,arcadeAudioReady ? LIGHTGRAY : LIGHTRED,1);
 #endif
@@ -1562,8 +1708,9 @@ static void drawSettings() {
 static void drawPilotSelection() {
     arcadeMenuText(38,"NEON RAID",LIGHTCYAN,2); arcadeMenuPanel(80,88,560,308);
     arcadeMenuText(90,"QUIEN PILOTARA LA NAVE?",YELLOW,1);
-    drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,"IA"); drawArcadeButton(2,"VOLVER");
+    drawArcadeButton(0,"PERSONA"); drawArcadeButton(1,"IA (CLASICA)"); drawArcadeButton(2,"VOLVER");
     if(!arcadeAiReady) arcadeMenuText(253,"IA REQUIERE UN MODELO ENTRENADO",LIGHTGRAY,1);
+    else arcadeMenuText(253,"IA: CONSERVA REGLAS CLASICAS",LIGHTGRAY,1);
     arcadeMenuText(282,"FLECHAS / ENTER O CLIC",CYAN,1);
 }
 
@@ -1643,8 +1790,11 @@ static void renderFrame() {
     setactivepage(page); cleardevice();
     if (!geometryOnly) {
         /* El inicio es vuelo en el espacio; la partida y el laboratorio mantienen suelo. */
-        if (!arcadeInteractive || !arcadeFrontMenu()) drawFloor();
+        if (!arcadeInteractive) drawFloor();
         drawBodies();
+        if (arcadeSpaceFlight && shieldActive && bodies[0].active) {
+            Body shield=bodies[0]; shield.radius+=4.0f; debugSphere(&shield,LIGHTCYAN);
+        }
     }
     if ((arcadeCollisionDebug || geometryOnly) && (state == PLAYING || state == PAUSED || state == DYING)) drawCollisionDebug();
     if (arcadeDebugLab) drawDebugLabPanel();
@@ -1737,6 +1887,11 @@ int main(int argc, char *argv[]) {
     shadeMesh(&meshes[2],2);
     if (!loadMesh(lifePath,&meshes[3])) goto loadFailure;
     shadeMesh(&meshes[3],3);
+    /* Observador y laboratorio conservan sus cuatro recursos/protocolos previos. */
+    if (argc<2 || (strcmp(argv[1],"--live") && strcmp(argv[1],"--debug") && strcmp(argv[1],"--debug-capture"))) {
+        if (!loadMesh(energyPath,&meshes[4])) goto loadFailure;
+        shadeMesh(&meshes[4],4);
+    }
     if (!buildScene()) goto loadFailure;
     loadingScreen(100,"LISTO");
     if (argc >= 2 && !strcmp(argv[1],"--live")) {

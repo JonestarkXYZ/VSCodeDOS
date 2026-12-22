@@ -41,17 +41,25 @@ class ArcadeTests(unittest.TestCase):
                 ('models/bala.obj', 'models/bala.obj'),
                 ('models/roca.obj', 'models/roca.obj'),
                 ('models/vida.obj', 'models/vida.obj'),
+                ('models/energia.obj', 'models/energia.obj'),
             ):
                 shutil.copy2(ROOT/source, root/target)
             audio = runpy.run_path(str(WORKSPACE/'tools/audio_compile.py'))
             audio['compile_bank'](ROOT/'audio/sounds.json', root/'TURBOC3/BUILD/AUDIO')
+            # El vuelo nuevo se compila aparte para respetar tablas de Turbo C.
+            (root/'FLIGHT.CPP').write_text('#define ARCADE_FLIGHT_TEST 1\n#define ARCADE_NO_AUDIO 1\n#include "ARCTEST.CPP"\n', encoding='ascii')
+            (root/'RENDER.CPP').write_text('#define ARCADE_RENDER_TEST 1\n#include "ARCTEST.CPP"\n', encoding='ascii')
             batch = ['config -set "cpu cycles=30000"',
                      'config -set "sblaster sbtype=sb16"', 'config -set "sblaster sbbase=220"',
                      'config -set "sblaster irq=7"', 'config -set "sblaster dma=1"',
                      't:', 'cd BIN',
                      # Compactar codigo y literales evita agotar tablas de Turbo C.
                      'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\ARCTEST.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\BUILD.LOG',
-                     'cd ..', 'C:\\ARCTEST.EXE', 'exit']
+                     'cd ..', 'C:\\ARCTEST.EXE', 'cd BIN',
+                     'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\RENDER.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\RBUILD.LOG',
+                     'cd ..', 'C:\\RENDER.EXE', 'cd BIN',
+                     'TCC.EXE -mm -O -Z -d -IT:\\INCLUDE;C:\\ -LT:\\LIB -nC:\\ C:\\FLIGHT.CPP C:\\PPOLY.C GRAPHICS.LIB > C:\\logs\\FLBUILD.LOG',
+                     'cd ..', 'C:\\FLIGHT.EXE', 'exit']
             (root/'RUNTEST.BAT').write_bytes(('\r\n'.join(batch)+'\r\n').encode('ascii'))
             command = [builder.find_dosbox(), '-machine', 'vgaonly']
             if os.name == 'nt':
@@ -66,12 +74,20 @@ class ArcadeTests(unittest.TestCase):
             log = (root/'logs/BUILD.LOG').read_text(encoding='cp437')
             report = root/'logs/ARCTEST.LOG'
             self.assertTrue(report.is_file(), log)
-            result = report.read_text()
+            render = root/'logs/RENDER.LOG'
+            self.assertTrue(render.is_file(), (root/'logs/RBUILD.LOG').read_text(encoding='cp437'))
+            result = report.read_text()+render.read_text()
             self.assertNotIn('FAIL', result, result + '\n' + log)
             self.assertIn('failures=0', result)
             self.assertIn('caras=378', result)
             self.assertEqual(len((root/'logs/ARCADE.DAT').read_text().splitlines()), 4)
+            flight = root/'logs/FLIGHT.LOG'
+            flight_build = (root/'logs/FLBUILD.LOG').read_text(encoding='cp437')
+            self.assertTrue(flight.is_file(), flight_build)
+            self.assertNotIn('FAIL', flight.read_text(), flight.read_text()+'\n'+flight_build)
+            self.assertIn('failures=0', flight.read_text())
             print(result.strip())
+            print(flight.read_text().strip())
 
 
 if __name__ == '__main__':

@@ -70,7 +70,7 @@ DESCRIPTIONS = {
     "projects/Arcade_IA/src/NAVNET.H": "Arquitectura/persistencia N/v13, M, L/K y redes antiguas aisladas",
     "projects/Arcade_IA/src/NAVKEY.H": "Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales",
     "projects/Arcade_IA/src/NAVCAT.H": "Catalogo paginado L/M, carga validada y eleccion DOS persistente",
-    "projects/Arcade_IA/src/NAVDBG.H": "F3/F6 y laboratorio cenital X/Z: rayos, contacto, limites laterales y BMP/LOG",
+    "projects/Arcade_IA/src/NAVDBG.H": "F3/F6, disco y anillos de camara; laboratorio cenital de sensores y BMP/LOG",
     "projects/Arcade_IA/config/DEBUG.INI": "Plantilla de laboratorio: nave X, rocas XYZ/radio y perfil M/N",
     "projects/Arcade_IA/tools/windows/debug_arcade.py": "Compila ARCADE, abre laboratorio o contrasta escenas y capturas BGI reales",
     "projects/Arcade_IA/docs/DEPURACION_GEOMETRIA.md": "Controles F6, escenas exactas y contraste de prediccion frente a contacto",
@@ -89,7 +89,7 @@ DESCRIPTIONS = {
     "tests/fixtures/AITEST.CPP": "Prueba DOS de sensores, recompensas, Q-learning y persistencia",
     "tests/test_arcade_ai.py": "Compila y verifica NAVIA en un montaje DOS temporal",
     "projects/Arcade_IA/docs/IA_ARCADE.md": "Diseno, recompensas, comandos y limites del aprendizaje de NAVIA",
-    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D, inicio cinematografico, audio y selector persistente de entrenamientos",
+    "projects/Arcade_IA/src/ARCADE.CPP": "Arcade 3D, vuelo circular WASD, camara suave, escudo e IA clasica aislada",
     "projects/Arcade_IA/models/bala.obj": "Proyectil octaedrico de 6 vertices y 8 triangulos OBJ",
     "projects/Arcade_IA/models/roca.obj": "Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ",
     "projects/Arcade_IA/docs/JUEGO_ARCADE.md": "Plan, controles, persistencia y validacion del arcade 3D",
@@ -119,6 +119,7 @@ DESCRIPTIONS = {
     ".vscode/tasks.json": "Tareas de compilacion y entrenamiento NAVIA con el Python local por sistema",
     "config/fullscreen.conf": "Perfil Windows completo privado: escritorio, DirectDraw y proporcion DOS",
     "projects/Arcade_IA/models/vida.obj": "Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado",
+    "projects/Arcade_IA/models/energia.obj": "Orbe azul 3D, icosaedro de radio 1 y 20 caras, recarga de escudo",
     "config/settings.ini": "Selector, plazo, ejecutable, perfil VGA y ciclos de DOSBox",
     "licenses/LICENSE": "Licencia del código propio",
     "README.md": "Instalación, ejecución, limpieza y mapa",
@@ -349,6 +350,10 @@ def collect_edges(paths, ids):
             "Carga esta malla una sola vez antes de iniciar el juego")
         add("tests/test_arcade.py", "r", f"projects/Arcade_IA/models/{model}.obj", f"projects/Arcade_IA/models/{model}.obj",
             "Copia el modelo real al montaje desechable de la prueba")
+    add("projects/Arcade_IA/src/ARCADE.CPP", "r", "projects/Arcade_IA/models/energia.obj", "energia.obj",
+        "Precarga la quinta malla; la orbe usa una reserva ajena al ABI NAVIA")
+    add("tests/test_arcade.py", "r", "projects/Arcade_IA/models/energia.obj", "models/energia.obj",
+        "Copia la geometria real para probar recogida y recarga de escudo en DOS")
     add("tests/test_arcade.py", "t", "projects/Arcade_IA/src/ARCADE.CPP", "projects/Arcade_IA/src/ARCADE.CPP",
         "Copia el juego como GAME.CPP y compila el arnes con Turbo C/DOSBox")
     add("tests/test_arcade.py", "r", "tests/fixtures/ARCTEST.CPP", "tests/fixtures/ARCTEST.CPP",
@@ -773,7 +778,7 @@ def build_bundle(date, old_revision=None):
          "salidas": ["projects/Arcade_IA/logs/ai/{modelo}.CUR", "projects/Arcade_IA/logs/ai/{modelo}.CUT", "projects/Arcade_IA/logs/ai/{modelo}.CUB"],
          "evidencia": "loadCurriculum, saveCurriculum, curriculumPhase, aiCurriculumRock y checkCurriculum"},
         {"id": "arcade_diagnostico", "origen": "projects/Arcade_IA/src/NAVDBG.H", "entrada": "F3/F6 durante partida/pausa; apagados al iniciar",
-         "regla": "F3 dibuja esferas y sensores; F6 oculta carretera, mallas, HUD y cursor sin cambiar tiempo/fisica. "
+         "regla": "F3 dibuja esferas; en vuelo circular limite/anillos X/Z, y en clasico/laboratorio sensores; F6 oculta carretera, mallas, HUD y cursor sin cambiar tiempo/fisica. "
                   "N y alas M separan rayo fisico cian (radio objeto), prediccion amarilla punteada y envolvente gris "
                   "(radio objeto+nave, M conserva margen8). Rojo indica contacto actual calculado por sweptHit. "
                   "L/M mantienen apertura de sectores/eje gris, con deteccion hacia objeto real. "
@@ -795,12 +800,15 @@ def build_bundle(date, old_revision=None):
                      "projects/Arcade_IA/logs/diagnostics/geometry-{session}/{scene}.LOG",
                      "projects/Arcade_IA/logs/diagnostics/geometry-{session}/RESULTADO.json"],
          "evidencia": "debugLabLoad, debugLabPlace, debugLabSave, handleDebugLabInput, runDebugLab, verify_scene y reference_ray"},
-        {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas, Espacio, P, Esc, Enter, F3 y tres letras",
-         "regla": "Cuatro mallas precargadas, 402 caras (378 sin pickup); 27 cuerpos ABI y una vida reservada aparte, 15 tramos, camara CAMERA_PITCH_DEG y rejilla sin horizonte horizontal fijo. Rojas/amarillas destructibles, gris absorbe; amarillo repone o recarga tras 10 s en cero. Vida verde cada 35..60 s si faltan vidas, contacto hasta tres, en juego y L/v11. HUD: corazones arriba izquierda, puntos derecha, balas llenas/vacias abajo izquierda y red BOT derecha. Sin boton/Tab/R ni info tecnica en vuelo. Impacto HIT/destello; muerte DEATH y explosion .85 s, DYING espera 2.5 s con fisica congelada; PERSONA pide iniciales y BOT se guarda una vez/reintenta con Enter ante error. Rocas se retiran a -220 en partida/perfil corto; perfiles antiguos conservan -75; caras recortadas al plano cercano. BOT usa sensores internos; F3 permite verlos en juego y el observador los dibuja siempre. INT09 se restaura y LivePacket conserva 2114 bytes",
+        {"id": "arcade_partidas", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "WASD, Espacio, G, P, Esc, Enter, F3/F6 y tres letras; IA clasica aislada",
+         "regla": "Cinco mallas precargadas, 422 caras (402 sin orbe, 378 sin pickups); 27 cuerpos ABI, vida y energia reservadas aparte. PERSONA usa vuelo circular; IA CLASICA mantiene reglas anteriores. Sin terreno en juego interactivo; observador y entrenamiento conservan rejilla y perfiles historicos. Rojas/amarillas destructibles, gris absorbe; amarillo repone o recarga tras 10 s en cero. Vida verde cada 35..60 s si faltan vidas, contacto hasta tres, en juego y L/v11. HUD: corazones arriba izquierda, puntos derecha, balas llenas/vacias abajo izquierda y red BOT derecha. Sin boton/Tab/R ni info tecnica en vuelo. Impacto HIT/destello; muerte DEATH y explosion .85 s, DYING espera 2.5 s con fisica congelada; PERSONA pide iniciales y BOT se guarda una vez/reintenta con Enter ante error. En vuelo circular rocas/pickups se retiran segun profundidad de camara mas radio negativa; IA clasica usa -220 y perfiles antiguos -75; caras recortadas al plano cercano. BOT usa sensores internos; F3 permite verlos en juego y el observador los dibuja siempre. INT09 se restaura y LivePacket conserva 2114 bytes",
          "salidas": ["projects/Arcade_IA/logs/ARCADE.DAT"], "evidencia": "buildScene, updateGame, installKeyboard, restoreKeyboard y appendScore"},
-        {"id": "arcade_intro", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Inicio > PERSONA/IA, solo arcade interactivo", "regla": "INTRO dura 4 s: nave centrada, rocas desde Z=1100 que avanzan a 95 unidades/s y rejilla en movimiento. Camara desde 2.4 veces la distancia y 45 grados de giro, interpolacion suave a posicion e inclinacion CAMERA_PITCH_DEG originales, restituidas exactamente al terminar. Proyeccion y clipping comparten la base orbital. Movimiento/disparo/IA, colisiones y contadores de partida no se ejecutan hasta PLAYING. Esc cancela al menu y restablece camara sin guardar. startGame sigue inmediato para entrenar; observador conserva vista normal. Sin lineas horizontales decorativas fijas", "evidencia": "beginArcadeGame, introCamera, updateIntro, resetCamera, projectWorld, clipNearFace y test_real_arcade"},
+        {"id": "arcade_vuelo_circular", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Inicio > PERSONA; WASD/Espacio/G y F3",
+         "regla": "Partida manual nueva: W/S suben/bajan en Z, A/D en X, Y profundidad, diagonales normalizadas y disco de radio120 centrado en0,0. Sin terreno; rocas XYZ, balas y pickups avanzan en profundidad Y. Nave y circulos en X/Z con Y=0. Camara sigue X/Z con radio muerto12, cercano35/lento1.2 por segundo y lejano80/rapido6; transicion smoothstep y velocidad filtrada por dt. F3 muestra limite magenta y anillos gris/cian/verde, sin atribuir sensores N al modo nuevo. G activa carga inicial hasta un solo contacto; absorber no resta vida ni suma shipHits, y agota la carga. Contacto con orbe azul repone una carga sin apilar; aparece si falta carga, primera espera8s. Quinta malla energia.obj, radio fuente1/escalado8, Body propio fuera de Body[] y LivePacket. Pausa congela camara/escudo/apariciones. IA CLASICA/NAVIA/laboratorio mantienen reglas y formatos; no se activa una red clasica sobre una partida circular. Regresion en tres ejecutables temporales respeta tablas de Turbo C",
+         "evidencia": "startGame, updateGame, updateFlightCamera, updateEnergyPickup, behindFlightCamera, drawCollisionDebug, checkSpaceFlight y test_real_arcade"},
+        {"id": "arcade_intro", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Inicio > PERSONA/IA, solo arcade interactivo", "regla": "INTRO dura 4 s: nave centrada y rocas desde profundidad1100 (Y en PERSONA, Z en clasico) a 95 unidades/s; sin terreno interactivo. Camara desde 2.4 veces la distancia y 45 grados de giro, interpolacion suave a base del perfil e inclinacion CAMERA_PITCH_DEG, restituidas exactamente al terminar (Z arriba/Y profundidad en PERSONA). Proyeccion y clipping comparten la base orbital. Movimiento/disparo/IA, colisiones y contadores de partida no se ejecutan hasta PLAYING. Esc cancela al menu y restablece camara sin guardar. startGame sigue inmediato para entrenar; observador conserva vista normal. Sin lineas horizontales decorativas fijas", "evidencia": "beginArcadeGame, introCamera, updateIntro, resetCamera, projectWorld, clipNearFace y test_real_arcade"},
         {"id": "arcade_menus", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Flechas/Enter, Esc/P y clic izquierdo",
-         "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. Inicio y submenus tienen botones compactos a la izquierda sin panel/relleno negro; comparten limites de dibujo/clic. Decorado interactivo continuo sin terreno: trayectoria programada X/Y/Z, rocas con pasadas cercanas, disparos visuales cada 2.4 s y camara cercana con giro/inclinacion suaves. Rocas se reciclan cuando profundidad respecto a la vista mas radio es negativa, sin corte fijo en Z=-120. No ejecuta IA ni altera contadores/pesos/RNG de aprendizaje; no acredita capacidad del modelo. INICIO abre PERSONA/IA/VOLVER y requiere modelo valido para IA; elegir piloto inicia INTRO antes de PLAYING. Configuracion inicial: audio, IA y volver; IA ofrece elegir entrenamiento/volver sin selector de control duplicado. En pausa conserva cambio de control y modelo, partida congelada y retorno al origen. Esc/P abre REANUDAR/CONFIGURACION/SALIR; salir registra puntaje. Puntuaciones muestra cinco mejores. Clic sostenido no repite. ARCADE_NO_MAIN excluye entrada/carga/observador solo en el arnes; sus fases numerica/grafica separadas y -O -Z -d respetan tablas de Turbo C",
+         "regla": "MENU: INICIO, CONFIGURACION, PUNTUACIONES, EXIT. Inicio y submenus tienen botones compactos a la izquierda sin panel/relleno negro; comparten limites de dibujo/clic. Decorado interactivo continuo sin terreno: trayectoria programada X/Y/Z, rocas con pasadas cercanas, disparos visuales cada 2.4 s y camara cercana con giro/inclinacion suaves. Rocas se reciclan cuando profundidad respecto a la vista mas radio es negativa, sin corte fijo en Z=-120. No ejecuta IA ni altera contadores/pesos/RNG de aprendizaje; no acredita capacidad del modelo. INICIO abre PERSONA/IA/VOLVER y requiere modelo valido para IA; elegir piloto inicia INTRO antes de PLAYING. Configuracion inicial: audio, IA y volver; IA ofrece elegir entrenamiento/volver sin selector de control duplicado. En pausa clasica conserva cambio de control/modelo; en vuelo circular solo cambia modelo sin activar IA incompatible. Partida congelada y retorno al origen. Esc/P abre REANUDAR/CONFIGURACION/SALIR; salir registra puntaje. Puntuaciones muestra cinco mejores. Clic sostenido no repite. ARCADE_NO_MAIN excluye entrada/carga/observador solo en el arnes; sus fases numerica/grafica separadas y -O -Z -d respetan tablas de Turbo C",
          "evidencia": "arcadeButtonCount, arcadeButtonTop, activateArcadeButton, handleUI, handleArcadeControlClick y renderFrame"},
         {"id": "arcade_musica", "origen": "projects/Arcade_IA/src/ARCADE.CPP", "entrada": "Estado MENU, PLAYING, PAUSED, ENTER_NAME o SAVED y tecla M",
          "regla": "Precarga MENUMUS/GAMEMUS/SHOT/BOOM/NAV/CONFIRM/MOVE/EMPTY/HIT/DEATH. Menu/fin usa MENUMUS, partida/pausa GAMEMUS. Solo voz 0 cambia de musica, sin reiniciar DMA ni disco. M silencia/reactiva la pista actual. NAV al cambiar opcion; CONFIRM al activar; MOVE leve ante desplazamiento real cada 250 ms. Prioridades: interfaz/movimiento 0, disparo 1, BOOM/EMPTY 2, HIT 3, DEATH 4. EMPTY suena por intento sin balas cada 180 ms; consumir la ultima usa SHOT. DEATH detiene voz de fondo durante DYING. Exit espera 160 ms",
@@ -1025,6 +1033,10 @@ se describen en `contratos.json`, sin inventar nodos para EXE o logs excluidos.
   decorado X/Y/Z sin terreno, camara cercana, rocas y disparos ocasionales.
   Rocas se reciclan al quedar toda su esfera detras de la camara real.
   No representa la politica entrenada ni cambia contadores de juego/aprendizaje.
+  PERSONA: WASD en disco X/Z de radio120, sin terreno; Espacio dispara y G activa
+  escudo de un impacto, recargado por orbe 3D azul (energia.obj). Camara: zona
+  muerta12, cerca35/lento1.2, lejos80/rapido6, interpolacion y velocidad filtradas.
+  F3 muestra circulos. IA (CLASICA) mantiene reglas anteriores, sin mezclar modelos.
   INTRO de 4 s: acercamiento/giro, rocas lejanas y controles bloqueados; Esc cancela.
   HUD con corazones, balas y red BOT; vida 3D verde rara y rocas de recarga amarillas.
   Muerte: explosion y espera de 2.5 s; BOT se registra automaticamente una vez.

@@ -49,12 +49,13 @@ F	114	projects/Arcade_IA/docs/RANGO_RED.md	Contrato de softsign, Q transformado,
 F	89	projects/Arcade_IA/docs/REORGANIZACION.md	Plan previo, alcance y contrato de rutas DOS del traslado
 F	90	projects/Arcade_IA/logs/.gitkeep	Conserva el directorio local de datos del juego
 F	59	projects/Arcade_IA/models/bala.obj	Proyectil octaedrico de 6 vertices y 8 triangulos OBJ
+F	140	projects/Arcade_IA/models/energia.obj	Orbe azul 3D, icosaedro de radio 1 y 20 caras, recarga de escudo
 F	57	projects/Arcade_IA/models/nave.obj	Nave delta cerrada de 7 vertices y 10 triangulos OBJ
 F	60	projects/Arcade_IA/models/roca.obj	Roca estrellada cerrada de 14 vertices y 24 triangulos OBJ
 F	119	projects/Arcade_IA/models/vida.obj	Corazon verde 3D de 18 vertices y 24 caras, recogible y precargado
-F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, inicio cinematografico, audio y selector persistente de entrenamientos
+F	61	projects/Arcade_IA/src/ARCADE.CPP	Arcade 3D, vuelo circular WASD, camara suave, escudo e IA clasica aislada
 F	132	projects/Arcade_IA/src/NAVCAT.H	Catalogo paginado L/M, carga validada y eleccion DOS persistente
-F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6 y laboratorio cenital X/Z: rayos, contacto, limites laterales y BMP/LOG
+F	134	projects/Arcade_IA/src/NAVDBG.H	F3/F6, disco y anillos de camara; laboratorio cenital de sensores y BMP/LOG
 F	78	projects/Arcade_IA/src/NAVFAST.H	Inferencia nativa v9 de alcance 180; conserva lectores v5/7 de alcance 360
 F	65	projects/Arcade_IA/src/NAVIA.CPP	Entrenador BGI L/v11 mixto, sectores, vidas, experiencias y resumen auditado
 F	120	projects/Arcade_IA/src/NAVKEY.H	Inferencia N de 19 entradas, M de 25 y L/K de 21; controles N horizontales
@@ -326,6 +327,7 @@ E	61	r	59
 E	61	r	60
 E	61	r	111
 E	61	r	119
+E	61	r	140
 E	62	i	50
 E	62	t	61
 E	62	t	69
@@ -342,6 +344,7 @@ E	63	r	111
 E	63	r	119
 E	63	r	132
 E	63	r	134
+E	63	r	140
 E	63	t	61
 E	64	d	23
 E	64	d	38

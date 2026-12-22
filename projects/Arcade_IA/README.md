@@ -6,7 +6,7 @@ Las pruebas y sus fixtures se centralizan en `tests/` en la raiz de VSBOX:
 | Carpeta | Contenido |
 | --- | --- |
 | `src` | ARCADE, NAVIA y sus headers compartidos |
-| `models` | Mallas OBJ de nave, bala, roca y vida verde |
+| `models` | Mallas OBJ de nave, bala, roca, vida verde y orbe de energia |
 | `tools/ai` | Simulacion numerica, red y entrenador nativo |
 | `tools/windows`, `tools/linux` | Entradas por sistema y observador Windows |
 | `config` | Parametros compartidos y seleccion local del modelo |
@@ -21,6 +21,12 @@ visual DOS. --native-v12 conserva M y --native-v11 conserva L.
 N usa siete rayos exactos sin traseros, movimiento A/D y disparo.
 La calibracion y las ramas costosas estan desactivadas; mantiene repaso y evaluaciones.
 El juego conserva su selector de pantalla.
+PERSONA usa W/S para subir/bajar en Z y A/D en X, dentro de un circulo X/Z;
+Y es profundidad. Espacio dispara y G permite activar
+un escudo de un impacto; recoger una orbe azul lo recarga. La camara tiene
+zona muerta, seguimiento cercano lento y lejano rapido, sin rejilla del terreno.
+F3 permite ver el limite circular y los anillos de camara. IA (CLASICA) conserva
+las reglas de los modelos entrenados; esas redes no controlan el vuelo nuevo.
 F3 alterna el dibujo de colisiones y sensores durante el juego/pausa; F6 oculta
 las mallas/HUD para inspeccionar solo geometria. El laboratorio congelado se abre
 con tools/windows/debug_arcade.py; uso en docs/DEPURACION_GEOMETRIA.md. La terminal

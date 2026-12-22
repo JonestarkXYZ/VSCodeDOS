@@ -1,5 +1,46 @@
 # NEON RAID: arcade 3D para Turbo C++ y DOSBox
 
+## Plan previo: vuelo circular, camara y escudo (22/12/2026)
+
+1. Nueva partida PERSONA: W/S suben/bajan en Z y A/D mueven en X, Y es profundidad, diagonales normalizadas,
+   disco de radio 120 centrado en el origen y Espacio para disparar. Sin rejilla.
+2. Seguimiento de camara en X/Z: radio muerto 12, anillo lento hasta 35,
+   transicion suave hasta 80 y seguimiento lejano mas rapido. Velocidad filtrada
+   por tiempo simulado; F3 muestra los circulos para poder ajustar la sensacion.
+3. Rocas distribuidas en XYZ, con encuentros en el area de vuelo. Retirarlas
+   segun profundidad real de la camara, no Z fijo.
+4. G activa una carga inicial de escudo. Absorbe un impacto y se agota; recoger
+   una orbe de energia restaura una carga sin apilar. Modelo OBJ nuevo generado
+   por geometria y precargado; reserva independiente de cuerpos y protocolos NAVIA.
+5. Las redes existentes conservan su modo IA clasico y sus reglas. No alternar
+   una partida nueva a una red incompatible desde pausa. Entrenamiento, pesos,
+   formatos y laboratorio de sensores conservan su contrato anterior.
+6. Probar limite circular, teclas, zonas de camara, pausa, un impacto de escudo,
+   recarga por contacto y separacion clasica; compilar y revisar capturas BGI.
+   Actualizar mapas y submapas con las relaciones verificadas.
+
+Aplicado en Inicio > PERSONA. W es +Z, S es -Z, A es -X y D es +X; el centro
+del disco es (0,0), con Y=0 fijo. Rocas, balas y pickups avanzan en profundidad Y.
+Las diagonales mantienen la misma velocidad que un eje.
+Los ajustes estan junto a `FLIGHT_RADIUS` y `CAMERA_*` en ARCADE.CPP: radios
+12/35/80 y tasas cercana 1.2, lejana 6 por segundo, con velocidad filtrada.
+F3 muestra el disco magenta, zona muerta gris, anillo cercano cian y lejano verde.
+La partida en pausa y sus submenus congelan camara, escudo y apariciones.
+
+El escudo empieza listo y G lo activa hasta recibir un impacto. Se consume sin
+perder vida ni contar dano; una segunda colision ya aplica las reglas de dano.
+La orbe azul `models/energia.obj` es un icosaedro de 12 vertices y 20 caras,
+de radio 1, escalado a radio 8 en juego. Solo el contacto lo recoge; devuelve
+una carga sin apilar. Vida verde y recarga de municion siguen siendo distintas.
+Cinco mallas, 422 caras, con orbe/vida fuera de Body[] y LivePacket sin cambios.
+IA (CLASICA) conserva sus reglas y no puede activarse sobre una partida nueva
+desde pausa. El laboratorio y los entrenamientos anteriores conservan sus perfiles.
+
+Regresion separada en tres ejecutables DOS (numerico, raster/audio y vuelo) para
+respetar las tablas de Turbo C, sin omitir las comprobaciones existentes. Incluye
+WASD con una N lateral cargada, diagonales, disco, camara muerta/lenta/rapida,
+pausa, escudo de una colision, recogida real y conservacion de LivePacket.
+
 ## Ajuste previo: encuadre del inicio (22/12/2026)
 
 1. Acercar ligeramente la camara de la demostracion, conservando el encuadre lateral.

@@ -21,7 +21,8 @@ static void quietGame() {
 }
 
 static void rockAt(int id, float x, float z) {
-    resetRock(id,z); bodies[id].position.x = x; bodies[id].position.y = 5.0f;
+    resetRock(id,z); bodies[id].position.x=x; bodies[id].position.y=arcadeSpaceFlight ? 0.0f : 5.0f;
+    bodies[id].position.z=z;
     bodies[id].previous = bodies[id].position;
     bodies[id].rockKind = ROCK_RED; /* Tipo estable para casos de impacto anteriores. */
 }
@@ -30,6 +31,7 @@ static void inputEvent(unsigned char key) {
     processScan(key); processScan(key | 0x80); readInput(); handleUI();
 }
 
+#ifdef ARCADE_RENDER_TEST
 static int hasAudioSample(int sound) {
     int i, found = 0;
     disable();
@@ -77,6 +79,83 @@ static void checkMenuDemo() {
     fprintf(report,"inicio_cinematico=30s contactos=%d contadores_aislados=OK submenus=OK\n",contacts);
 }
 
+#endif
+
+#ifdef ARCADE_FLIGHT_TEST
+/* Reglas nuevas y separacion de los modelos clasicos; geometria/fisica reales. */
+static void checkSpaceFlight() {
+    int i,oldLateral=aiLateralSensors;
+    float distance,nearFraction,seconds,follow,wait,depth;
+    PPPoint origin,moved;
+    unsigned long hits;
+    CHECK(loadMesh(energyPath,&meshes[4])); shadeMesh(&meshes[4],4);
+    CHECK(meshes[4].vertexCount==12 && meshes[4].faceCount==20 && fabs(meshes[4].radius-1.0f)<0.001f);
+    CHECK(buildScene() && sceneCount==422 && energyPickup.mesh==4);
+    arcadeInteractive=1; arcadeAiControl=0; quietGame();
+    CHECK(arcadeSpaceFlight && shieldCharged && !shieldActive && !energyPickup.active);
+    CHECK(projectWorld(0,0,0,&origin,&depth));
+    aiLateralSensors=1; held[17]=held[32]=1; updateGame(0.02f);
+    distance=(float)sqrt(bodies[0].position.x*bodies[0].position.x+bodies[0].position.z*bodies[0].position.z);
+    CHECK(fabs(distance-2.0f)<0.01f && bodies[0].position.x>0 && bodies[0].position.z>0);
+    CHECK(projectWorld(bodies[0].position.x,bodies[0].position.y,bodies[0].position.z,&moved,&depth));
+    CHECK(moved.x>origin.x && moved.y<origin.y && bodies[0].position.y==0);
+    for(i=0;i<200;++i) updateGame(0.02f);
+    distance=(float)sqrt(bodies[0].position.x*bodies[0].position.x+bodies[0].position.z*bodies[0].position.z);
+    CHECK(fabs(distance-FLIGHT_RADIUS)<0.01f);
+    quietGame(); held[30]=held[31]=1; updateGame(0.02f);
+    CHECK(bodies[0].position.x<0 && bodies[0].position.z<0);
+    /* Un disparo debe viajar en profundidad Y sin cambiar la altura Z. */
+    quietGame(); resetRock(FIRST_ROCK,90);
+    bodies[FIRST_ROCK].position.x=bodies[FIRST_ROCK].position.z=0;
+    bodies[FIRST_ROCK].previous=bodies[FIRST_ROCK].position; bodies[FIRST_ROCK].rockKind=ROCK_RED;
+    CHECK(fireBullet());
+    for(i=0;i<12 && bodies[FIRST_ROCK].active;++i) updateGame(0.02f);
+    CHECK(kills==1 && score==100 && lives==3 && bodies[1].position.z==0);
+    quietGame(); bodies[0].position.x=10; updateFlightCamera(0.02f);
+    CHECK(cameraFollowX==0 && cameraFollowZ==0);
+    bodies[0].position.x=30; updateFlightCamera(0.02f); nearFraction=cameraFollowX/18.0f;
+    quietGame(); bodies[0].position.x=100; updateFlightCamera(0.02f);
+    CHECK(cameraFollowX/88.0f > nearFraction*2.0f);
+    quietGame(); bodies[0].position.x=60; bodies[0].position.z=20;
+    for(i=0;i<300;++i) updateFlightCamera(0.02f);
+    distance=(float)sqrt((60-cameraFollowX)*(60-cameraFollowX)+(20-cameraFollowZ)*(20-cameraFollowZ));
+    CHECK(distance>=CAMERA_DEAD_RADIUS-0.01f && distance<CAMERA_DEAD_RADIUS+0.5f);
+    state=PAUSED; seconds=playSeconds; follow=cameraFollowX; wait=energyWait;
+    updateGame(2.0f); CHECK(playSeconds==seconds && cameraFollowX==follow && energyWait==wait);
+    quietGame(); hits=shipHits; inputEvent(34); CHECK(shieldActive && shieldCharged);
+    rockAt(FIRST_ROCK,0,0); updateGame(0.02f);
+    CHECK(lives==3 && shipHits==hits && !shieldActive && !shieldCharged);
+    rockAt(FIRST_ROCK+1,0,0); updateGame(0.02f);
+    CHECK(lives==2 && shipHits==hits+1);
+    energyPickup.active=1; energyPickup.radius=8; energyPickup.position=bodies[0].position;
+    energyPickup.position.x+=60; energyPickup.previous=energyPickup.position;
+    updateEnergyPickup(0.02f,0); CHECK(!shieldCharged && energyPickup.active);
+    energyPickup.position=energyPickup.previous=bodies[0].position;
+    updateEnergyPickup(0.02f,0); CHECK(shieldCharged && !energyPickup.active && lives==2);
+    inputEvent(34); CHECK(shieldActive && shieldCharged);
+    CHECK(!toggleArcadeControl() && !arcadeAiControl);
+    shieldCharged=shieldActive=0; energyWait=0; updateEnergyPickup(0.02f,95);
+    CHECK(energyPickup.active && energyPickup.position.y==650 && fabs(energyPickup.position.z)<=100);
+    aiLateralSensors=oldLateral; arcadeAiControl=1; startGame();
+    CHECK(!arcadeSpaceFlight && !shieldCharged && !energyPickup.active && sizeof(LivePacket)==2114);
+    arcadeAiControl=0;
+    fprintf(report,"vuelo_circular=WASD diagonal=OK camara=MUERTA_LENTA_RAPIDA pausa=OK escudo=1 orbe=OK IA_clasica=OK\n");
+}
+
+/* Ejecutable pequeno separado: Turbo C limita las tablas por unidad compilada. */
+int main() {
+    int gd=VGA,gm=VGAMED,i;
+    report=fopen("A:\\logs\\FLIGHT.LOG","w"); if(!report) return 1;
+    CHECK(loadMesh(shipPath,&meshes[0]) && loadMesh(bulletPath,&meshes[1]));
+    CHECK(loadMesh(rockPath,&meshes[2]) && loadMesh(lifePath,&meshes[3]));
+    for(i=0;i<4;++i) shadeMesh(&meshes[i],i);
+    CHECK(buildScene());
+    initgraph(&gd,&gm,"BGI"); CHECK(graphresult()==grOk);
+    if(!failures) checkSpaceFlight();
+    closegraph(); fprintf(report,"failures=%d\n",failures); fclose(report);
+    return failures ? 1 : 0;
+}
+#elif defined(ARCADE_RENDER_TEST)
 /* Separar las fases limita las tablas internas de Turbo C. */
 static void checkRendering() {
     int gd=VGA,gm=VGAMED,i,j,count,samples,observation;
@@ -208,25 +287,26 @@ static void checkRendering() {
         CHECK(meshes[3].vertexCount == 18 && meshes[3].faceCount == 24);
         CHECK(buildScene() && sceneCount == 402 && sizeof(LivePacket) == 2114);
         /* Inicio real: camara animada, controles y contadores bloqueados. */
-        CHECK(projectWorld(0.0f,5.0f,0.0f,&normalShip,&floorDepth));
+        arcadeSpaceFlight=1; resetCamera();
+        CHECK(projectWorld(0.0f,0.0f,0.0f,&normalShip,&floorDepth));
         state=SELECT_PILOT; menuChoice=0; activateArcadeButton();
         CHECK(state==INTRO && introSeconds==0.0f && !arcadeAiControl);
-        CHECK(bodies[FIRST_ROCK].position.z==1100.0f && cameraZ < -250.0f);
-        CHECK(projectWorld(0.0f,5.0f,0.0f,&introShip,&floorDepth));
+        CHECK(bodies[FIRST_ROCK].position.y==1100.0f && cameraY < -250.0f);
+        CHECK(projectWorld(0.0f,0.0f,0.0f,&introShip,&floorDepth));
         CHECK(introShip.x==320 && abs(introShip.y-190)<=1);
         held[77]=held[57]=1; floor=gridZ[0];
         updateGame(1.0f); updateIntro(0.02f); renderFrame();
         CHECK(state==INTRO && bodies[0].position.x==0.0f && shotsFired==0UL);
         CHECK(playSeconds==0.0f && ammunition==3 && lives==3 && score==0L);
-        CHECK(gridZ[0]!=floor && bodies[FIRST_ROCK].position.z<1100.0f);
+        CHECK(gridZ[0]!=floor && bodies[FIRST_ROCK].position.y<1100.0f);
         /* El plano cercano gira y se desplaza con la misma base de proyeccion. */
         clipFace.count=4;
         for(i=0;i<4;++i) {
             clipFace.vertex[i]=i; nearDepth=i<2 ? 20.0f : 80.0f;
             side=(i==1 || i==2) ? 1.0f : -1.0f; ahead=nearDepth*cameraCos;
             worldVertex[i].x=cameraX+side*cameraYawCos+ahead*cameraYawSin;
-            worldVertex[i].y=cameraY-nearDepth*cameraSin;
-            worldVertex[i].z=cameraZ-side*cameraYawSin+ahead*cameraYawCos;
+            worldVertex[i].z=cameraZ-nearDepth*cameraSin;
+            worldVertex[i].y=cameraY-side*cameraYawSin+ahead*cameraYawCos;
         }
         CHECK(clipNearFace(&clipFace,&clipped) && clipped.count==4);
         for(i=0;i<clipped.count;++i) CHECK(abs(clipped.point[i].y-190)<=1);
@@ -234,13 +314,13 @@ static void checkRendering() {
         CHECK(state==INTRO && introSeconds>3.97f && playSeconds==0.0f);
         updateIntro(0.02f); renderFrame();
         CHECK(state==PLAYING && introSeconds==INTRO_SECONDS && shotsFired==0UL);
-        CHECK(cameraX==0.0f && cameraY==100.0f && cameraZ==-170.0f);
+        CHECK(cameraX==0.0f && cameraY==-170.0f && cameraZ==100.0f);
         CHECK(cameraYawSin==0.0f && cameraYawCos==1.0f);
-        CHECK(projectWorld(0.0f,5.0f,0.0f,&introShip,&floorDepth));
+        CHECK(projectWorld(0.0f,0.0f,0.0f,&introShip,&floorDepth));
         CHECK(introShip.x==normalShip.x && introShip.y==normalShip.y);
-        CHECK(bodies[FIRST_ROCK].position.z>719.0f && bodies[FIRST_ROCK].position.z<721.0f);
+        CHECK(bodies[FIRST_ROCK].position.y>719.0f && bodies[FIRST_ROCK].position.y<721.0f);
         CHECK(getpixel(10,58)==BLACK && getpixel(628,60)==BLACK);
-        updateGame(0.02f); CHECK(bodies[0].position.x>0.0f && shotsFired==1UL);
+        held[32]=1; updateGame(0.02f); CHECK(bodies[0].position.x>0.0f && shotsFired==1UL);
         /* IA tambien espera; cancelar restablece la camara y no guarda puntajes. */
         state=SELECT_PILOT; menuChoice=1; arcadeAiReady=1; activateArcadeButton();
         CHECK(state==INTRO && arcadeAiControl);
@@ -248,7 +328,7 @@ static void checkRendering() {
         inputEvent(1); CHECK(state==MENU && cameraYawSin==0.0f && cameraZ==-165.0f);
         arcadeAiControl=0;
         fprintf(report,"intro=4s controles_bloqueados=OK camara_final=EXACTA horizonte_fijo=NO\n");
-        checkMenuDemo(); startGame();
+        checkMenuDemo(); startGame(); arcadeSpaceFlight=0; resetCamera();
         /* Una cara que cruza el plano cercano se conserva con nuevos vertices. */
         clipFace.count=4;
         for(i=0;i<4;++i) {
@@ -259,12 +339,14 @@ static void checkRendering() {
         quietGame(); lifeWait = 0.0f; updateGame(0.02f);
         CHECK(!lifePickup.active && lifeWait >= 35.0f);
         lives = 2; lifeWait = 0.0f; updateGame(0.02f);
-        CHECK(lifePickup.active && lifePickup.position.z > 690.0f);
+        CHECK(lifePickup.active && lifePickup.position.y > 690.0f);
         lifePickup.position = lifePickup.previous = bodies[0].position;
         updateGame(0.02f); CHECK(lives == 3 && !lifePickup.active);
         quietGame(); rockAt(FIRST_ROCK,60.0f,-80.0f); updateGame(0.02f);
         CHECK(bodies[FIRST_ROCK].active);
-        bodies[FIRST_ROCK].position.z = -221.0f; updateGame(0.02f);
+        bodies[FIRST_ROCK].position.z=cameraZ;
+        bodies[FIRST_ROCK].position.y=cameraY-2.0f*bodies[FIRST_ROCK].radius-10.0f;
+        updateGame(0.02f);
         CHECK(!bodies[FIRST_ROCK].active);
         /* Las teclas antiguas no alternan piloto ni reinician la partida. */
         score = 17L; inputEvent(15); inputEvent(19);
@@ -295,7 +377,7 @@ static void checkRendering() {
         CHECK(state == DYING && playSeconds == seconds && gridZ[0] == floor);
         updateDeath(0.04f); CHECK(state == ENTER_NAME && initialsLength == 0);
         /* BOT se captura al morir y se escribe una sola vez, sin pedir iniciales. */
-        quietGame(); arcadeAiControl = 1; lives = 1;
+        arcadeAiControl=1; quietGame(); arcadeAiReady=0; lives=1;
         rockAt(FIRST_ROCK,0.0f,0.0f); updateGame(0.02f);
         CHECK(state == DYING && deathWasBot);
         arcadeAiControl = 0; updateDeath(2.6f);
@@ -309,6 +391,20 @@ static void checkRendering() {
         setactivepage(0); setvisualpage(0); closegraph();
     }
 }
+
+/* El historial de la fase numerica permanece en el montaje compartido. */
+int main() {
+    int i;
+    report=fopen("A:\\logs\\RENDER.LOG","w"); if(!report) return 1;
+    CHECK(loadMesh(shipPath,&meshes[0]) && loadMesh(bulletPath,&meshes[1]));
+    CHECK(loadMesh(rockPath,&meshes[2]));
+    for(i=0;i<3;++i) shadeMesh(&meshes[i],i);
+    CHECK(buildScene() && loadScores(scorePath));
+    if(!failures) checkRendering();
+    fprintf(report,"failures=%d\n",failures); fclose(report);
+    return failures ? 1 : 0;
+}
+#else
 
 int main() {
     int i, j, count, savedScene, observation;
@@ -495,7 +591,7 @@ int main() {
     for (i = 0; i < 30; ++i) startGame();
     CHECK(sceneCount == savedScene);
     for (i = 0; i < BODY_COUNT; ++i) CHECK(bodies[i].firstFace == firstFaces[i]);
-    checkRendering();
     fprintf(report,"failures=%d\n",failures); fclose(report);
     return failures ? 1 : 0;
 }
+#endif
